@@ -162,6 +162,7 @@ body{font-family:'VT323',ui-monospace,Consolas,monospace;font-size:20px;user-sel
 #party .pl{font-family:'Press Start 2P',monospace;font-size:7px;color:#ef7d57}
 #partyCv{width:32px;height:32px;image-rendering:pixelated;background:#2e2440}
 #party .pn{font-size:18px}
+#party.down{border-color:#566c86}#party.down #partyCv{opacity:.35}#party.down .pn{color:#b13e53}
 /* ---- pop-up ITEM BARU (di bawah minimap) ---- */
 #newItem{position:fixed;right:16px;top:170px;width:250px;padding:8px 10px;border-color:#ffcd75;opacity:0;transform:translateX(40px);transition:opacity .3s,transform .3s;pointer-events:none;z-index:19}
 #newItem.show{opacity:1;transform:none}

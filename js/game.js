@@ -26,7 +26,7 @@ addEventListener('resize', resize); resize();
 // ---------------- STATE ----------------
 const SAVE_KEY = 'cyberworld_save_v1';
 const G = {
-  mode: 'title', t: 0, lv: 1, exp: 0, alk: 0, btc: 0, hp: 100, cpu: 50, flags: {}, inv: { ping: 1 }, invOrder: ['ping'], seen: ['ping'], borrowed: null,
+  mode: 'title', t: 0, lv: 1, exp: 0, alk: 0, btc: 0, hp: 100, cpu: 50, flags: {}, inv: { ping: 1 }, invOrder: ['ping'], seen: ['ping'], johnWeapon: null, dangerT: 99, borrowed: null,
   hot: ['ping', null, null, null, null, null, null, null, null, null], sel: 0, bombs: [], press: false, skill: null, anims: [], scanned: [],
   region: -1, regPend: -1, regT: 0, dark: 0, cam: { x: 0, y: 0 }, shake: 0,
   parts: [], shots: [], fx: [], texts: [], cds: {}, sinceHit: 99, stealth: 0, crit: false, lowClueAt: 0, invSel: 0,
@@ -92,6 +92,7 @@ const SHOP = {
     { from: 'btc', to: 'alk' },
   ],
 };
+const owned = n => G.inv[n] > 0 || G.johnWeapon === n;
 const buyOnce = n => !!GEAR[n] && GEAR[n].kind !== 'heal';
 // item Mythic dari Locked Box Lv 25+: satu peluang per box, item dipilih acak dari yang belum dimiliki
 const MYTHIC_BOX = { items: ['Pedang Zettabyte', 'Busur Terabit'], minLv: 25, chance: .05, dropChance: .015 };
@@ -165,7 +166,7 @@ function hasSave() { try { return !!localStorage.getItem(SAVE_KEY); } catch (e) 
 function save() {
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify({
-      x: G.p.x, y: G.p.y, lv: G.lv, exp: G.exp, alk: G.alk, btc: G.btc, flags: G.flags, inv: G.inv, invOrder: G.invOrder, seen: G.seen, hot: G.hot, sel: G.sel, skill: G.skill,
+      x: G.p.x, y: G.p.y, lv: G.lv, exp: G.exp, alk: G.alk, btc: G.btc, flags: G.flags, inv: G.inv, invOrder: G.invOrder, seen: G.seen, johnWeapon: G.johnWeapon, hot: G.hot, sel: G.sel, skill: G.skill,
       opened: W.boxes.filter(b => b.opened && !b.drop).map(b => b.id),
     }));
     return true;
@@ -180,6 +181,7 @@ function load() {
     for (const id of s.opened || []) { const b = W.boxes.find(b => b.id === id); if (b) b.opened = true; }
     if (!G.inv.ping) { G.inv.ping = 1; G.invOrder.unshift('ping'); }
     G.skill = s.skill || null;
+    G.johnWeapon = s.johnWeapon || null;
     if (s.hot) { G.hot = s.hot; G.sel = s.sel || 0; }
     else { // save lama: susun hotbar dari item yang dimiliki
       G.hot = Array(10).fill(null); let k = 0;
@@ -443,10 +445,160 @@ function johnTip() {
   johnClue(tips[(G.t * 10 | 0) % tips.length]);
 }
 
+// ---------------- JOHN IKUT BERTARUNG ----------------
+// Saat pemain dalam bahaya (malware mengejar, pemain diserang, atau pemain menyerang), John muncul dan bertarung jarak dekat.
+// Tanpa senjata dia meninju; dengan pedang dari pemain dia memakai stat pedang itu (damage 70%, sedikit lebih lambat).
+const JOHN_FIST = { dmg: .8, rad: 16, cd: .9, col: C.lgr };
+const JOHN_DMG = .7, JOHN_SLOW = 1.3, JOHN_CALM = 4; // 4 detik tanpa bahaya = John pergi
+const JOHN_CD = 20; // John tumbang: baru bisa muncul lagi setelah 20 detik
+const JOHN_SPD = { chase: 55, follow: 55, catchUp: 80 };
+const johnMaxHP = () => 40 + G.lv * 10;
+let JF = null;
+function johnGear() {
+  const g = G.johnWeapon && GEAR[G.johnWeapon];
+  return g ? { ...g, dmg: g.dmg * JOHN_DMG, cd: g.cd * JOHN_SLOW, name: G.johnWeapon } : { ...JOHN_FIST, name: null };
+}
+function johnStats() {
+  const g = johnGear(), f = v => String(Math.round(v * 100) / 100).replace('.', ',');
+  const l = [`HP ${johnMaxHP()} · damage ${f(g.dmg)}x · jangkauan ${g.rad} · jeda ${f(g.cd)} dtk`, 'Tidak memakai CPU-mu'];
+  if (G.johnCD > 0) l.unshift(`TUMBANG · siap lagi dalam ${Math.ceil(G.johnCD)} dtk`);
+  if (g.crit) l.push(`${Math.round(g.crit * 100)}% peluang CRITICAL x2`);
+  if (g.wave) l.push('Tebasan melepas gelombang');
+  if (g.cpuHit) l.push(`+${g.cpuHit} CPU untukmu tiap malware terkena`);
+  return l.join('\n');
+}
+function giveJohnWeapon(n) {
+  const old = G.johnWeapon;
+  G.inv[n]--; if (G.inv[n] <= 0) { const i = G.hot.indexOf(n); if (i >= 0) G.hot[i] = null; }
+  G.johnWeapon = n;
+  if (old) addItem(old);
+  buildHotbar(); chime();
+  toast(`${n} diberikan ke John`, old ? `${old} kembali ke inventory-mu.` : 'John akan memakainya saat ikut bertarung.', 2500);
+}
+function takeJohnWeapon() {
+  const n = G.johnWeapon; if (!n) return;
+  G.johnWeapon = null; addItem(n); beep(500, .05);
+  toast(`${n} diambil dari John`, 'John kembali bertarung dengan tangan kosong.', 2200);
+}
+function johnTarget() {
+  const p = G.p; let best = null, bd = 1e9;
+  for (const m of W.mons) {
+    if (m.dead || m.disguised || m.type === 'warden') continue;
+    if (m.type === 'shade' && m.scan <= 0 && Math.hypot(m.x - p.x, m.y - p.y) > 45) continue;
+    const dp = Math.hypot(m.x - p.x, m.y - p.y), dj = Math.hypot(m.x - JF.x, m.y - JF.y);
+    if (dp > 120 || dj > 170) continue;
+    if (dj < bd) { bd = dj; best = m; }
+  }
+  return best;
+}
+function johnSpawn() {
+  const p = G.p; let x = p.x - 18, y = p.y;
+  if (hitP(x, y)) x = p.x + 18; if (hitP(x, y)) { x = p.x; y = p.y + 14; } if (hitP(x, y)) { x = p.x; y = p.y; }
+  JF = { x, y, face: 1, t: 0, cd: .4, swing: null, out: 0, calm: 0, moving: false, anim: 0, hp: johnMaxHP(), hit: 0 };
+  burst(x, y - 8, [C.lgr, C.w, C.pu], 16, 50);
+  floatText(x, y - 24, 'JOHN!', C.lvio);
+  beep(300, .06, 'triangle', .04); setTimeout(() => beep(600, .08, 'triangle', .04), 70);
+}
+function johnLeave(now) {
+  if (!JF) return;
+  burst(JF.x, JF.y - 8, [C.lgr, C.w, C.pu], 14, 45);
+  if (now) { JF = null; return; }
+  JF.out = .001; beep(500, .06, 'triangle', .03);
+}
+function johnStrike(m) {
+  const g = johnGear(), dx0 = m.x - JF.x, dy0 = m.y - 7 - (JF.y - 7), l = Math.hypot(dx0, dy0) || 1, dx = dx0 / l, dy = dy0 / l;
+  const ox = JF.x, oy = JF.y - 7, cx = ox + dx * 10, cy = oy + dy * 10;
+  JF.cd = g.cd; JF.swing = { t: 0, dur: .22, a: Math.atan2(dy, dx) }; JF.face = dx < 0 ? -1 : 1;
+  const tier = g.tier || 'common', big = tier === 'epic' || tier === 'mythic';
+  G.fx.push({ k: 'arc', x: ox, y: oy, a: Math.atan2(dy, dx), max: 8 + g.rad * .22, col: g.col, t: 0, dur: .2, glow: g.name && big ? TIERS[tier].col : null });
+  const crit = g.crit && Math.random() < g.crit;
+  let hits = 0;
+  for (const mm of liveMons()) if (Math.hypot(mm.x - cx, mm.y - 7 - cy) < g.rad && hurt(mm, g.dmg, g.name || 'john-fist', crit, false, JF)) hits++;
+  if (crit && hits) floatText(JF.x, JF.y - 28, 'CRITICAL!', TIERS[tier].col);
+  if (g.cpuHit && hits) { G.cpu = Math.min(maxCPU(), G.cpu + g.cpuHit * hits); floatText(G.p.x + 10, G.p.y - 18, `+${g.cpuHit * hits} CPU`, C.c); }
+  if (g.wave) G.shots.push({ x: ox + dx * 12, y: oy + dy * 12, vx: dx * 260, vy: dy * 260, left: 60, dmg: g.dmg * .5, col: g.col, size: 3, tool: g.name, wave: Math.atan2(dy, dx) });
+  beep(g.name ? 640 : 330, .05, g.name ? 'sawtooth' : 'square', .025);
+}
+function damageJohn(n, m) {
+  if (!JF || JF.out) return;
+  JF.hp -= n; JF.hit = .12;
+  floatText(JF.x, JF.y - 22, '-' + n, C.o); beep(160, .08, 'sawtooth', .03);
+  if (JF.hp <= 0) johnDown();
+}
+function johnDown() {
+  burst(JF.x, JF.y - 8, [C.r, C.lgr, C.pu, C.w], 22, 60);
+  floatText(JF.x, JF.y - 28, 'JOHN TUMBANG', C.r);
+  beep(260, .15, 'triangle', .04); setTimeout(() => beep(130, .25, 'triangle', .04), 120);
+  JF = null; G.johnCD = JOHN_CD; updParty();
+  toast('John tumbang!', `Dia bisa membantu lagi dalam ${JOHN_CD} detik.`, 2500);
+}
+// HUD party: hitung mundur saat John tumbang
+function updParty() {
+  const el = $('party'), pn = el.querySelector('.pn'), t = G.johnCD > 0 ? `John · ${Math.ceil(G.johnCD)}s` : 'John';
+  if (pn.textContent !== t) pn.textContent = t;
+  el.classList.toggle('down', G.johnCD > 0);
+}
+function updJohn(dt) {
+  G.dangerT += dt;
+  if (!G.flags.john) { if (JF) johnLeave(true); return; }
+  if (G.johnCD > 0) {
+    G.johnCD -= dt;
+    if (G.johnCD <= 0) { G.johnCD = 0; toast('John siap bertarung lagi', '', 1600); }
+    updParty();
+  }
+  if (!JF) { if (G.dangerT < .2 && !(G.johnCD > 0)) johnSpawn(); return; }
+  if (JF.hit > 0) JF.hit -= dt;
+  JF.t += dt; JF.anim += dt; if (JF.cd > 0) JF.cd -= dt;
+  if (JF.swing) { JF.swing.t += dt; if (JF.swing.t >= JF.swing.dur) JF.swing = null; }
+  if (JF.out) { JF.out += dt; if (JF.out > .3) JF = null; return; }
+  const p = G.p;
+  if (Math.hypot(p.x - JF.x, p.y - JF.y) > 220) { JF.x = p.x - 18; JF.y = p.y; if (hitP(JF.x, JF.y)) JF.x = p.x; } // tertinggal jauh: menyusul
+  const m = johnTarget(), g = johnGear();
+  if (m) JF.calm = 0; else JF.calm += dt;
+  if (!m && JF.calm > JOHN_CALM && G.dangerT > JOHN_CALM) return johnLeave(); // tidak ada target & 4 detik aman
+  let tx, ty, stop;
+  if (m) { tx = m.x; ty = m.y; stop = Math.max(8, g.rad - 6); }
+  else { tx = p.x - (p.dir === 'left' ? -16 : 16); ty = p.y + (p.dir === 'up' ? 10 : -2); stop = 6; }
+  const dx = tx - JF.x, dy = ty - JF.y, d = Math.hypot(dx, dy);
+  JF.moving = d > stop;
+  if (JF.moving) {
+    const sp = (m ? JOHN_SPD.chase : d > 60 ? JOHN_SPD.catchUp : JOHN_SPD.follow) * dt, ux = dx / d, uy = dy / d;
+    tryMove(JF, ux * sp, 0, hitP); tryMove(JF, 0, uy * sp, hitP);
+    if (Math.abs(ux) > .2) JF.face = ux < 0 ? -1 : 1;
+  }
+  if (m && Math.hypot(m.x - JF.x, m.y - JF.y) < g.rad + 4 && JF.cd <= 0) johnStrike(m);
+}
+function drawJohnFighter(L, b, cx, cy) {
+  const J = JF, k = J.out ? Math.max(0, 1 - J.out / .3) : Math.min(1, J.t / .3);
+  const img = J.face < 0 ? (drawJohnFighter.l = drawJohnFighter.l || flipH(SPR.npc.john)) : SPR.npc.john;
+  const bob = J.moving && Math.floor(J.anim * 8) % 2 ? -1 : 0, g = G.johnWeapon && GEAR[G.johnWeapon];
+  L.push({ y: J.y + .3, f: () => {
+    b.globalAlpha = k; shadow(Math.round(J.x - cx), Math.round(J.y + 1 - cy), 10);
+    if (J.hit > 0) b.globalAlpha = k * .5;
+    b.drawImage(img, Math.round(J.x - 8 - cx), Math.round(J.y - 15 + bob - cy));
+    b.globalAlpha = k;
+    if (J.hp < johnMaxHP()) { // HP bar John
+      const w = 14, hx = Math.round(J.x - w / 2 - cx), hy = Math.round(J.y - 19 - cy), f = Math.max(0, J.hp / johnMaxHP());
+      b.fillStyle = C.k; b.fillRect(hx - 1, hy - 1, w + 2, 4); b.fillStyle = C.dgr; b.fillRect(hx, hy, w, 2);
+      b.fillStyle = f > .35 ? C.lvio : C.r; b.fillRect(hx, hy, Math.round(w * f), 2);
+    }
+    if (g) { // pedang di tangan John, diayun saat menyerang
+      const a = J.swing ? J.swing.a : (J.face < 0 ? Math.PI : 0), u = J.swing ? J.swing.t / J.swing.dur : 0;
+      const rot = a + Math.PI / 4 + (J.swing ? -1.4 + 2.8 * u : -.7), sz = 12, sc = sz / 16;
+      b.save(); b.translate(Math.round(J.x + Math.cos(a) * 4 - cx), Math.round(J.y - 6 + bob - cy)); b.rotate(rot);
+      b.drawImage(SPR.item[g.icon], Math.round(-2 * sc), Math.round(-13 * sc), sz, sz); b.restore();
+    } else if (J.swing) { // tinju
+      const u = J.swing.t / J.swing.dur, r = 4 + Math.sin(u * Math.PI) * 6;
+      b.fillStyle = C.skin; b.fillRect(Math.round(J.x + Math.cos(J.swing.a) * r - 1 - cx), Math.round(J.y - 7 + Math.sin(J.swing.a) * r - 1 - cy), 3, 3);
+    }
+    b.globalAlpha = 1;
+  } });
+}
+
 // ---------------- INVENTORY ----------------
 const ITEMS = {
   'John the Ripper': { icon: 'john', type: 'Party', party: true, act: 'Panggil John (minta petunjuk)',
-    desc: "Cracker password veteran yang ikut party-mu. Dia muncul sendiri saat kamu butuh petunjuk.\n\n\"I'm not the strongest, but at least I can work.\"",
+    desc: "Cracker password veteran yang ikut party-mu. Dia muncul sendiri saat kamu butuh petunjuk, dan ikut bertarung jarak dekat saat kamu dalam bahaya.\n\n\"I'm not the strongest, but at least I can work.\"",
     use: () => { closeInv(); johnTip(); return false; } },
   'rockyou.txt': { icon: 'txt', type: 'Key item', desc: 'Wordlist legendaris berisi 14 juta password bocoran. Bahan bakar hydra dan john.' },
   'wordlist.txt': { icon: 'txt2', type: 'Material', desc: 'Wordlist kecil hasil rampasan. Bisa dijual ke Proxy si Pedagang.' },
@@ -523,6 +675,13 @@ function renderInv() {
   add('dt', def.type); add('dd', def.desc);
   if (hasStats(name)) add('dstat', gearStats(GEAR[name]));
   if (def.use) add('da', '[E] ' + def.act);
+  if (name === 'John the Ripper') {
+    const w = G.johnWeapon;
+    add('dt', w ? `Senjata John: ${w}` : 'Senjata John: tangan kosong');
+    add('dstat', johnStats());
+    add('da', w ? '[G] ambil kembali senjatanya' : 'Pilih pedang lalu tekan [G] untuk memberikannya ke John');
+  }
+  if (G.flags.john && GEAR[name] && GEAR[name].sword) add('da', '[G] berikan ke John' + (G.johnWeapon ? ` (${G.johnWeapon} kembali ke inventory)` : ''));
   if (GEAR[name]) {
     const at = G.hot.indexOf(name);
     add('dt', at >= 0 ? `Terpasang di hotbar slot ${(at + 1) % 10}` : 'Belum dipasang di hotbar');
@@ -557,6 +716,11 @@ function invKey(code) {
   const cur = invList()[G.invSel];
   if (/^Digit\d$/.test(code) && GEAR[cur]) { const d = +code.slice(5); equip(cur, d === 0 ? 9 : d - 1); return renderInv(); }
   if ((code === 'KeyX' || code === 'Backspace') && GEAR[cur]) { unequip(cur); return renderInv(); }
+  if (code === 'KeyG' && G.flags.john) {
+    if (cur === 'John the Ripper' && G.johnWeapon) { takeJohnWeapon(); return renderInv(); }
+    if (GEAR[cur] && GEAR[cur].sword) { giveJohnWeapon(cur); return renderInv(); }
+    beep(140, .08); return;
+  }
   const mv = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1, ArrowUp: -4, KeyW: -4, ArrowDown: 4, KeyS: 4 }[code];
   if (mv && n) { G.invSel = Math.max(0, Math.min(n - 1, G.invSel + mv)); renderInv(); beep(700, .02); }
 }
@@ -570,7 +734,7 @@ const priceTxt = (n, cur) => `${fmt(n)} ${COINS[cur].sym}`;
 // alasan baris tidak bisa dipakai ('' = bisa)
 function shopBlock(tab, e) {
   if (tab === 'buy') {
-    if (buyOnce(e.item) && G.inv[e.item] > 0) return 'Sudah punya';
+    if (buyOnce(e.item) && owned(e.item)) return 'Sudah punya';
     if (e.lv && G.lv < e.lv) return `Butuh Lv ${e.lv}`;
     if (G[e.cur] < e.price) return 'Saldo kurang';
   } else if (tab === 'sell') { if (!(G.inv[e.item] > 0)) return 'Tidak punya'; }
@@ -835,10 +999,10 @@ function openBoxReward(b) {
   b.opened = true;
   const exp = b.tut ? 60 : 12 + b.lv * 4;
   let item = b.tut ? 'rockyou.txt' : LOOT[(b.id * 7 + (b.drop ? 3 : 0)) % LOOT.length];
-  if (GEAR[item] && GEAR[item].kind !== 'heal' && G.inv[item] > 0) item = 'Patch Kit'; // senjata yang sudah dimiliki diganti
+  if (GEAR[item] && GEAR[item].kind !== 'heal' && owned(item)) item = 'Patch Kit'; // senjata yang sudah dimiliki diganti
 
   addItem(item);
-  const M = MYTHIC_BOX, myth = M.items.filter(n => !G.inv[n]);
+  const M = MYTHIC_BOX, myth = M.items.filter(n => !owned(n));
   if (!b.tut && b.lv >= M.minLv && myth.length && Math.random() < (b.drop ? M.dropChance : M.chance)) {
     const mi = myth[Math.floor(Math.random() * myth.length)];
     addItem(mi);
@@ -1230,7 +1394,7 @@ const SKILL_FX = {
   },
 };
 
-function hurt(m, mult, tool, crit2, noKb) {
+function hurt(m, mult, tool, crit2, noKb, from) {
   if (m.dead) return false;
   if (m.disguised) revealTrojan(m);
   if (m.type === 'warden' && tool !== 'metasploit') { floatText(m.x, m.y - 34, 'IMMUNE', C.lgr); return false; } // hanya skill metasploit
@@ -1240,10 +1404,12 @@ function hurt(m, mult, tool, crit2, noKb) {
   if (def.weak === wk) { d *= 2; tag = 'WEAK '; }
   if (crit2) { d *= 2; tag += 'CRIT '; }
   if (m.scan > 0) d *= 1.3;
-  if (G.crit) { d *= 3; G.crit = false; tag += 'CRIT '; G.shake = .2; }
+  if (G.crit && !from) { d *= 3; G.crit = false; tag += 'CRIT '; G.shake = .2; }
+  if (!from) G.dangerT = 0; // pemain sedang bertarung
+  else m.jAggro = 3; // malware yang dipukul John balas mengejarnya
   d = Math.max(1, Math.round(d)); m.hp -= d; m.hit = .1; m.stun = Math.max(m.stun, .15);
   if (!noKb) { // knockback (ping hotbar tidak mendorong malware)
-    const a = Math.atan2(m.y - G.p.y, m.x - G.p.x);
+    const o = from || G.p, a = Math.atan2(m.y - o.y, m.x - o.x);
     for (let k = 0; k < 4; k++) { tryMove(m, Math.cos(a) * 1.5, 0, hitM); tryMove(m, 0, Math.sin(a) * 1.5, hitM); }
   }
   floatText(m.x + (Math.random() - .5) * 8, m.y - SPR.mon[m.type].r[0].height, tag + d, tag ? C.y : C.w);
@@ -1281,7 +1447,7 @@ function dropBox(m) {
 function damagePlayer(n, from) {
   const p = G.p; if (p.inv > 0 || G.mode !== 'play') return;
   if (G.shield > 0) { n = Math.max(1, Math.round(n * .25)); floatText(p.x + 8, p.y - 30, 'BLOCK', C.lg); }
-  G.hp -= n; p.inv = .7; G.sinceHit = 0; G.shake = .2; flash(true);
+  G.hp -= n; p.inv = .7; G.sinceHit = 0; G.dangerT = 0; G.shake = .2; flash(true);
   floatText(p.x, p.y - 22, '-' + n, C.r); beep(110, .12, 'sawtooth', .05);
   if (from) {
     const dx = p.x - from.x, dy = p.y - from.y, d = Math.hypot(dx, dy) || 1;
@@ -1292,6 +1458,7 @@ function damagePlayer(n, from) {
   updateBars();
 }
 function crash() {
+  if (JF) johnLeave(true);
   G.hp = 0; G.mode = 'crash'; G.crashT = 2.2; G.shots = []; G.anims = []; G.bombs = [];
   banner('SYSTEM CRASH', 'Integrity habis. Memulihkan dari checkpoint terakhir...', '#b13e53');
   beep(220, .3, 'sawtooth', .05); setTimeout(() => beep(110, .5, 'sawtooth', .05), 250);
@@ -1528,7 +1695,11 @@ function updMonsters(dt) {
     const def = MON[m.type];
     const aggro = d < 72 && G.stealth <= 0 && Math.hypot(m.x - m.hx, m.y - m.hy) < 170;
     let tx, ty, sp = def.spd;
+    if (aggro && G.flags.john) G.dangerT = 0;
+    if (m.jAggro > 0) m.jAggro -= dt;
+    const jx = JF && !JF.out ? JF.x - m.x : 0, jy = JF && !JF.out ? JF.y - m.y : 0, jd = Math.hypot(jx, jy);
     if (aggro) { tx = dx / d; ty = dy / d; sp *= 1.25; if (d < 10) { tx = 0; ty = 0; } }
+    else if (m.jAggro > 0 && jd > 0 && jd < 120) { tx = jx / jd; ty = jy / jd; sp *= 1.15; if (jd < 10) { tx = 0; ty = 0; } } // balas mengejar John
     else {
       m.t -= dt;
       if (m.t <= 0) {
@@ -1547,6 +1718,7 @@ function updMonsters(dt) {
     }
     const reach = def.sz > 16 ? 18 : 13;
     if (d < reach && m.cd <= 0 && G.stealth <= 0) { m.cd = 1.1; damagePlayer(Math.round((4 + m.lv * 2) * (def.dm || 1)), m); }
+    else if (jd > 0 && jd < reach && m.cd <= 0) { m.cd = 1.1; damageJohn(Math.round((4 + m.lv * 2) * (def.dm || 1)), m); }
   }
 }
 
@@ -1591,7 +1763,7 @@ function updParticles(dt) {
 
 function update(dt) {
   G.t += dt;
-  if (G.mode === 'play') { movePlayer(dt); combat(dt); updAnims(dt); updMonsters(dt); updRegion(dt); }
+  if (G.mode === 'play') { movePlayer(dt); combat(dt); updAnims(dt); updMonsters(dt); updJohn(dt); updRegion(dt); }
   else if (G.mode === 'dialog') updDialog(dt);
   else if (G.mode === 'clue') updClue(dt);
   else if (G.mode === 'crash') { G.crashT -= dt; if (G.crashT <= 0) respawnPlayer(); }
@@ -1727,6 +1899,7 @@ function render() {
       if (G.shield > 0) { b.strokeStyle = C.lg; b.globalAlpha = .35 + Math.sin(G.t * 12) * .15; b.lineWidth = 1; b.beginPath(); b.arc(Math.round(p.x - cx), Math.round(p.y - 7 - cy), 12, 0, Math.PI * 2); b.stroke(); b.globalAlpha = 1; }
     } });
   }
+  if (JF && !CLUE) drawJohnFighter(L, b, cx, cy);
   if (CLUE) {
     const k = CLUE.phase === 'in' ? Math.min(1, CLUE.t / .35) : CLUE.phase === 'out' ? Math.max(0, 1 - CLUE.t / .3) : 1;
     const off = CLUE.phase === 'in' ? Math.round((1 - k) * -18) : 0;

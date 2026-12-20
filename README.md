@@ -14,7 +14,7 @@ Dibuat dengan **HTML5 Canvas + JavaScript murni**, tanpa library dan tanpa file 
 - **Tier item:** Common, Rare, Epic, dan Mythic, dengan warna masing-masing di inventory dan hotbar. Ada 4 pedang: Pedang Byte (Common), Kilobyte (Rare, shop), Gigabyte (Epic, shop), dan Zettabyte (Mythic, langka di Locked Box Lv 25+). Tiap pedang punya ikon, stat, dan efek sendiri (critical, gelombang tebasan, isi ulang CPU). Busur juga punya 4 tier: Panah Paket (Common), Busur Megabit (Rare, shop), Busur Gigabit (Epic, shop, panah tembus), dan Busur Terabit (Mythic, langka di Locked Box Lv 25+, 3 panah menyebar).
 - **Shop Proxy si Pedagang:** tab BELI (consumable, senjata, pedang & busur Rare dan Epic dengan syarat level), JUAL (wordlist, SSH key, fragmen 0-day), dan TUKAR KOIN (1.000 ALK ⇄ 1 BTC).
 - **Pop-up ITEM BARU:** saat pertama kali mendapat sebuah item atau koin (Alkoin, Botcoin), kartu kecil muncul di bawah minimap dengan ikon, nama berwarna tier, dan deskripsi singkat. Beberapa item baru sekaligus muncul bergantian.
-- **Party John the Ripper:** memberi petunjuk setelah kamu gagal membuka box 3 kali.
+- **Party John the Ripper:** memberi petunjuk setelah kamu gagal membuka box 3 kali. Saat kamu dalam bahaya, John otomatis muncul dan ikut bertarung jarak dekat. Dia punya HP sendiri; kalau tumbang, dia baru bisa membantu lagi setelah 20 detik. Tanpa senjata dia meninju, dan kamu bisa memberinya pedang dari inventory dengan tombol [G].
 - **Profile:** stat, perkembangan rank, dan daftar skill beserta fungsi aslinya.
 - Progres disimpan di Checkpoint Terminal (localStorage).
 
@@ -26,7 +26,7 @@ Dibuat dengan **HTML5 Canvas + JavaScript murni**, tanpa library dan tanpa file 
 | Klik kanan / R | Pakai skill |
 | Scroll / 1–0 | Ganti item yang dipegang |
 | E | Interaksi |
-| I | Inventory (atur hotbar: 1–0 pasang, X lepas) |
+| I | Inventory (atur hotbar: 1–0 pasang, X lepas, G beri pedang ke John) |
 | P | Profile (E pasang skill) |
 | M | Peta |
 
