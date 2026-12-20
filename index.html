@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cyberworld</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="screen"></canvas>
+
+<div id="hud" hidden>
+  <div id="stat" class="panel">
+    <canvas id="avaCv" width="16" height="16"></canvas>
+    <div class="info">
+      <div class="nm"><span id="ptitle">Script Kiddie</span><span id="plv">Lv 1</span></div>
+      <div class="bar hp"><i id="hpBar"></i><span>INTEGRITY</span><b id="hpTxt"></b></div>
+      <div class="bar cpu"><i id="cpuBar"></i><span>CPU</span><b id="cpuTxt"></b></div>
+      <div class="bar exp"><i id="expBar"></i><span>EXP</span><b id="expTxt"></b></div>
+    </div>
+  </div>
+  <div id="party" class="panel" hidden><span class="pl">PARTY</span><canvas id="partyCv" width="16" height="16"></canvas><span class="pn">John</span></div>
+  <div id="buffs"></div>
+  <div id="region" class="panel"><div id="regName"></div><div id="regLv"></div></div>
+  <div id="mini" class="panel"><canvas id="miniCv" width="132" height="100"></canvas><div id="coord"></div></div>
+  <div id="heldName"></div>
+  <div id="skills" class="panel"></div>
+  <div id="help">WASD jalan · SHIFT lari · klik kiri pakai item · klik kanan / R skill · scroll / 1–0 ganti item<br>E interaksi · I inventory · P profile · M peta</div>
+</div>
+
+<div id="banner"><div class="b1"></div><div class="b2"></div></div>
+
+<div id="dialog" class="panel" hidden>
+  <div class="who"></div>
+  <div class="txt"></div>
+  <div class="next">▼</div>
+</div>
+
+<div id="clue" class="panel" hidden>
+  <canvas id="clueCv" width="16" height="16"></canvas>
+  <div class="cbody"><div class="cwho">JOHN THE RIPPER <span>CLUE</span></div><div class="ctxt"></div></div>
+  <div class="next">▼</div>
+</div>
+
+<div id="inv" hidden>
+  <div class="panel invwin">
+    <div class="ihead">INVENTORY <span>[I] tutup · panah pilih · [E] pakai/pasang · [1–0] pasang ke slot · [X] lepas</span></div>
+    <div class="ibody">
+      <div class="grid" id="invGrid"></div>
+      <div class="detail" id="invDetail"></div>
+    </div>
+  </div>
+</div>
+
+<div id="prof" hidden>
+  <div class="panel invwin">
+    <div class="ihead">PROFILE <span>[P] tutup · panah pilih skill · [E] pasang ke slot skill · [X] lepas</span></div>
+    <div class="pstat" id="profStat"></div>
+    <div class="psec">PERKEMBANGAN RANK</div>
+    <div class="ranks" id="profRank"></div>
+    <div class="psec">SKILL <span id="profCnt"></span></div>
+    <div class="ibody"><div class="sgrid" id="profSkills"></div><div class="detail" id="profDetail"></div></div>
+  </div>
+</div>
+
+<div id="toast" class="panel"><div class="t1"></div><div class="t2"></div></div>
+
+<div id="bigmap" hidden>
+  <div class="panel mapwrap">
+    <div class="maphead">PETA CYBERWORLD <span>[M] tutup</span></div>
+    <canvas id="bigCv"></canvas>
+    <div class="legend" id="legend"></div>
+  </div>
+</div>
+
+<div id="hack" hidden>
+  <div class="panel hwin">
+    <div class="htitle" id="htitle"></div>
+    <div class="hbody">
+      <canvas id="lockCv" width="24" height="24"></canvas>
+      <div class="term" id="term"></div>
+    </div>
+    <div class="hfoot" id="hfoot"></div>
+  </div>
+</div>
+
+<div id="titleScr">
+  <div class="tbg"></div>
+  <h1 class="glitch" data-t="CYBERWORLD">CYBERWORLD</h1>
+  <p class="sub">pixel RPG · cybersecurity · open world</p>
+  <div class="menu">
+    <button id="btnNew">MULAI BARU</button>
+    <button id="btnLoad" disabled>LANJUTKAN</button>
+  </div>
+  <p class="hint">ENTER untuk mulai</p>
+</div>
+
+<div id="flash"></div>
+
+<script src="js/sprites.js"></script>
+<script src="js/world.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>

@@ -1,0 +1,40 @@
+# CYBERWORLD
+
+Game **pixel RPG 2D open world** (top-down) bertema cybersecurity. Kamu memulai sebagai *Script Kiddie* dan naik level sampai menjadi *ROOT*. Senjatamu adalah item serang dan bertahan, sedangkan tools hacking (ping, nmap, hydra, john, dan lainnya) menjadi skill yang membuka Locked Box dan memberi serangan khusus.
+
+Dibuat dengan **HTML5 Canvas + JavaScript murni**, tanpa library dan tanpa file gambar. Semua pixel art digambar lewat kode.
+
+## Fitur
+- **Dunia terbuka 180×140 tile** dengan 5 region: Localhost Village, Packet Plains, Hash Caverns, SQL Swamp, dan Kernel Citadel.
+- **Combat real-time** dengan auto-lock ke malware terdekat. Ada 8 jenis monster (Spam Slime, Worm, Trojan Horse, Rootkit Shade, Botnet Bug, Phish Frog, Ransomware Golem, Firewall Warden), masing-masing punya kelemahan.
+- **Hotbar ala Minecraft:** 10 slot item (ping, Pedang Byte, Panah Paket, Bom Logika, Perisai Firewall, Patch Kit). Ganti item dengan scroll atau angka, dan atur isinya dari inventory. Karakter memegang dan memakai itemnya, lengkap dengan animasi.
+- **Slot skill:** pasang satu tool dari Profile untuk serangan unik, misalnya naga 7 kepala (hydra), radar (nmap), kucing GPU berantai (hashcat), DROP TABLE (sqlmap), dan sinar exploit (metasploit). Cooldown tiap skill sesuai bobotnya.
+- **Locked Box:** pilih sendiri tool yang cocok dengan gemboknya (PASSWORD, HASH, PORT, DATABASE). Tool yang salah gagal dan ada penjelasan kenapa, supaya pemain belajar.
+- **Party John the Ripper:** memberi petunjuk setelah kamu gagal membuka box 3 kali.
+- **Profile:** stat, perkembangan rank, dan daftar skill beserta fungsi aslinya.
+- Progres disimpan di Checkpoint Terminal (localStorage).
+
+## Kontrol
+| Tombol | Aksi |
+|---|---|
+| WASD / panah | Jalan (Shift = lari) |
+| Klik kiri | Pakai item yang dipegang |
+| Klik kanan / R | Pakai skill |
+| Scroll / 1–0 | Ganti item yang dipegang |
+| E | Interaksi |
+| I | Inventory (atur hotbar: 1–0 pasang, X lepas) |
+| P | Profile (E pasang skill) |
+| M | Peta |
+
+## Cara menjalankan
+Jalankan server lokal di folder ini, lalu buka `http://localhost:5230`:
+
+```
+python -m http.server 5230
+```
+
+## Struktur
+- `index.html`, `style.css`: halaman dan HUD
+- `js/sprites.js`: sprite, tile, dan ikon (semua digambar lewat kode)
+- `js/world.js`: generator dunia, data tools, monster, dan skill
+- `js/game.js`: game loop, combat, item, skill, dialog, inventory, dan animasi tools

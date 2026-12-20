@@ -1,0 +1,1590 @@
+'use strict';
+// ============================================================
+//  CYBERWORLD - game.js
+//  Loop game, input, kamera, render, NPC & dialog, combat real-time,
+//  skill tools, inventory, party John the Ripper + clue, Locked Box.
+// ============================================================
+
+buildSprites();
+buildTiles();
+const W = genWorld();
+bakeWorld(W);
+
+const $ = id => document.getElementById(id);
+const cvs = $('screen'), sctx = cvs.getContext('2d');
+const buf = mkCanvas(1, 1), bctx = buf.getContext('2d');
+let S = 3, VW = 0, VH = 0;
+function resize() {
+  cvs.width = innerWidth; cvs.height = innerHeight;
+  S = Math.max(2, Math.round(innerHeight / (16 * 14)));
+  VW = Math.ceil(innerWidth / S); VH = Math.ceil(innerHeight / S);
+  buf.width = VW; buf.height = VH;
+  sctx.imageSmoothingEnabled = false; bctx.imageSmoothingEnabled = false;
+}
+addEventListener('resize', resize); resize();
+
+// ---------------- STATE ----------------
+const SAVE_KEY = 'cyberworld_save_v1';
+const G = {
+  mode: 'title', t: 0, lv: 1, exp: 0, hp: 100, cpu: 50, flags: {}, inv: { ping: 1 }, invOrder: ['ping'], borrowed: null,
+  hot: ['ping', null, null, null, null, null, null, null, null, null], sel: 0, bombs: [], press: false, skill: null, anims: [], scanned: [],
+  region: -1, regPend: -1, regT: 0, dark: 0, cam: { x: 0, y: 0 }, shake: 0,
+  parts: [], shots: [], fx: [], texts: [], cds: {}, sinceHit: 99, stealth: 0, crit: false, lowClueAt: 0, invSel: 0,
+  p: { x: VIL.x * TS + 8, y: (VIL.y + 3) * TS + 10, dir: 'down', moving: false, anim: 0, inv: 0, atkT: 0 },
+};
+const expNeed = lv => 40 + lv * 20;
+const maxHP = () => 90 + G.lv * 10, maxCPU = () => 45 + G.lv * 5;
+const atk = () => 8 + G.lv * 2;
+const rankOf = lv => lv < 5 ? 'Script Kiddie' : lv < 12 ? 'Pentester' : lv < 18 ? 'Red Teamer' : lv < 25 ? 'Exploit Dev' : lv < 30 ? 'Elite Hacker' : 'ROOT';
+const hasTool = n => { const t = TOOLS.find(t => t.n === n); return (t && G.lv >= t.lv) || G.borrowed === n; };
+const DIRV = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+
+for (const m of W.mons) { const d = MON[m.type]; m.maxhp = Math.round((20 + m.lv * 12) * (d.hpm || 1)); m.hp = m.maxhp; m.cd = 0; m.hit = 0; m.scan = 0; m.dead = false; }
+
+// ---------------- AUDIO ----------------
+let AC = null;
+function beep(f, d = .06, type = 'square', v = .035) {
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    const o = AC.createOscillator(), g = AC.createGain();
+    o.type = type; o.frequency.value = f; g.gain.value = v;
+    g.gain.exponentialRampToValueAtTime(.0001, AC.currentTime + d);
+    o.connect(g); g.connect(AC.destination); o.start(); o.stop(AC.currentTime + d);
+  } catch (e) { }
+}
+const chime = () => { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => beep(f, .12, 'square', .04), i * 80)); };
+
+// ---------------- INPUT ----------------
+const keys = {};
+addEventListener('keydown', e => {
+  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+  keys[e.code] = true;
+  if (e.repeat) return;
+  const act = e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter';
+  if (G.mode === 'title') { if (e.code === 'Enter') startGame(hasSave()); return; }
+  if (G.mode === 'play') {
+    if (act) interact();
+    else if (e.code === 'KeyM') openMap();
+    else if (e.code === 'KeyI') openInv();
+    else if (e.code === 'KeyP') openProfile();
+    else if (e.code === 'KeyR') useSkill();
+    else if (/^Digit\d$/.test(e.code)) { const n = +e.code.slice(5); selectSlot(n === 0 ? 9 : n - 1); }
+    else if (e.code === 'Backquote') gainExp(expNeed(G.lv) - G.exp); // cheat tes: naik 1 level
+  } else if (G.mode === 'dialog') {
+    const L = DLG.lines[DLG.i];
+    if (L.choices && DLG.shown >= L.text.length && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyA', 'KeyD', 'KeyW', 'KeyS'].includes(e.code)) {
+      const d = ['ArrowLeft', 'ArrowUp', 'KeyA', 'KeyW'].includes(e.code) ? -1 : 1;
+      DLG.sel = (DLG.sel + d + L.choices.length) % L.choices.length; renderDialog(); beep(700, .03);
+    } else if (act) advanceDialog();
+  }
+  else if (G.mode === 'clue') { if (act) advanceClue(); }
+  else if (G.mode === 'inv') invKey(e.code);
+  else if (G.mode === 'prof') profKey(e.code);
+  else if (G.mode === 'map') { if (e.code === 'KeyM' || e.code === 'Escape' || act) closeMap(); }
+  else if (G.mode === 'hack') { if (act && G.hackDone) closeHack(); }
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+// Mouse: klik kiri = serang, kursor = arah bidikan
+const mouse = { x: 0, y: 0, on: false };
+cvs.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.on = true; });
+cvs.addEventListener('mousedown', e => { if (e.button === 2 && G.mode === 'play') { mouse.x = e.clientX; mouse.y = e.clientY; mouse.on = true; useSkill(); } if (e.button === 0) { keys.Mouse0 = true; if (G.mode === 'play') G.press = true; mouse.x = e.clientX; mouse.y = e.clientY; mouse.on = true; } });
+addEventListener('mouseup', e => { if (e.button === 0) keys.Mouse0 = false; });
+cvs.addEventListener('contextmenu', e => e.preventDefault());
+// scroll mouse = ganti slot hotbar (seperti Minecraft)
+let wheelT = 0;
+addEventListener('wheel', e => {
+  if (G.mode !== 'play') return;
+  e.preventDefault();
+  const now = performance.now(); if (now - wheelT < 70 || !e.deltaY) return; wheelT = now;
+  selectSlot((G.sel + (e.deltaY > 0 ? 1 : -1) + 10) % 10);
+}, { passive: false });
+const down = (...c) => c.some(k => keys[k]);
+
+// ---------------- SAVE ----------------
+function hasSave() { try { return !!localStorage.getItem(SAVE_KEY); } catch (e) { return false; } }
+function save() {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify({
+      x: G.p.x, y: G.p.y, lv: G.lv, exp: G.exp, flags: G.flags, inv: G.inv, invOrder: G.invOrder, hot: G.hot, sel: G.sel, skill: G.skill,
+      opened: W.boxes.filter(b => b.opened && !b.drop).map(b => b.id),
+    }));
+    return true;
+  } catch (e) { return false; }
+}
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (!s) return;
+    G.p.x = s.x; G.p.y = s.y; G.lv = s.lv; G.exp = s.exp; G.flags = s.flags || {}; G.inv = s.inv || {};
+    G.invOrder = s.invOrder || Object.keys(G.inv);
+    for (const id of s.opened || []) { const b = W.boxes.find(b => b.id === id); if (b) b.opened = true; }
+    if (!G.inv.ping) { G.inv.ping = 1; G.invOrder.unshift('ping'); }
+    G.skill = s.skill || null;
+    if (s.hot) { G.hot = s.hot; G.sel = s.sel || 0; }
+    else { // save lama: susun hotbar dari item yang dimiliki
+      G.hot = Array(10).fill(null); let k = 0;
+      for (const n of Object.keys(GEAR)) if (hasGear(n)) G.hot[k++] = n;
+    }
+    if (G.flags.tutBox && !G.inv['Pedang Byte']) addItem('Pedang Byte');
+    if (G.flags.john) removeJohnNPC();
+  } catch (e) { }
+}
+
+// ---------------- HUD ----------------
+// Hotbar bawah: item serang & bertahan yang dipasang pemain. Slot terpilih = item yang dipegang.
+function buildHotbar() {
+  const el = $('skills'); el.innerHTML = '';
+  for (let i = 0; i < 10; i++) {
+    const n = G.hot[i], g = n && GEAR[n], d = document.createElement('div');
+    d.className = 'sk ' + (g ? (g.type === 'serang' ? 'atk' : 'def') : 'empty') + (i === G.sel ? ' held' : '') + (g && !hasGear(n) ? ' none' : '');
+    if (g) {
+      d.dataset.item = n; d.title = n + ' (' + (g.type === 'serang' ? 'serang' : 'bertahan') + ')';
+      const c = mkCanvas(16, 16); c.getContext('2d').drawImage(SPR.item[g.icon], 0, 0); d.appendChild(c);
+    }
+    d.insertAdjacentHTML('beforeend', `<span class="key">${(i + 1) % 10}</span>` +
+      (g ? `<span class="cnt">${g.kind === 'heal' ? 'x' + (G.inv[n] || 0) : g.cpu ? g.cpu : ''}</span><i class="cd" style="height:0"></i>` : ''));
+    d.onclick = () => { if (G.mode === 'play') selectSlot(i); };
+    el.appendChild(d);
+  }
+  // 1 slot khusus skill (tools), dipakai dengan klik kanan / R
+  const n = G.skill, ss = document.createElement('div');
+  ss.className = 'sk skill' + (n ? '' : ' empty') + (n && !hasTool(n) ? ' none' : '');
+  if (n) { ss.dataset.skill = n; ss.title = `Skill: ${n} (klik kanan / R)`; const c = mkCanvas(16, 16); c.getContext('2d').drawImage(SPR.skill[n], 0, 0); ss.appendChild(c); }
+  else ss.title = 'Slot skill kosong. Pasang di Profile [P].';
+  ss.insertAdjacentHTML('beforeend', `<span class="key">R</span><span class="cnt"></span><i class="cd" style="height:0"></i>`);
+  ss.onclick = () => { if (G.mode === 'play') useSkill(); };
+  el.appendChild(ss);
+}
+function updateHUD() {
+  $('ptitle').textContent = rankOf(G.lv); $('plv').textContent = 'Lv ' + G.lv;
+  const need = expNeed(G.lv);
+  $('expBar').style.width = Math.min(100, G.exp / need * 100) + '%'; $('expTxt').textContent = G.exp + '/' + need;
+  buildHotbar();
+  $('party').hidden = !G.flags.john;
+  updateBars();
+}
+let lastBars = '';
+function updateBars() {
+  const hp = Math.max(0, Math.ceil(G.hp)), cpu = Math.floor(G.cpu), mh = maxHP(), mc = maxCPU();
+  const key = hp + '|' + cpu + '|' + mh;
+  if (key !== lastBars) {
+    lastBars = key;
+    $('hpBar').style.width = (hp / mh * 100) + '%'; $('hpTxt').textContent = hp + '/' + mh;
+    $('hpBar').style.filter = hp < mh * .3 ? 'hue-rotate(-90deg) saturate(2)' : '';
+    $('cpuBar').style.width = (cpu / mc * 100) + '%'; $('cpuTxt').textContent = cpu + '/' + mc;
+  }
+  for (const d of $('skills').children) {
+    if (d.dataset.skill) {
+      const k = d.dataset.skill, cd = G.cds['@' + k] || 0;
+      d.lastChild.style.height = (cd > 0 ? cd / SKILLS[k].cd * 100 : 0) + '%';
+      const c = d.querySelector('.cnt'), t = cd > 0 ? Math.ceil(cd) + 's' : ''; if (c.textContent !== t) c.textContent = t;
+      continue;
+    }
+    const n = d.dataset.item; if (!n) continue;
+    const cd = G.cds[n] || 0; d.lastChild.style.height = (cd > 0 ? cd / GEAR[n].cd * 100 : 0) + '%';
+  }
+  const b = [];
+  if (G.crit) b.push('⚡ exploit.py: serangan berikutnya CRIT');
+  if (G.stealth > 0) b.push(`🕶 proxy chain: ${Math.ceil(G.stealth)} dtk`);
+  if (G.shield > 0) b.push(`🛡 Perisai Firewall: ${Math.ceil(G.shield)} dtk`);
+  const bt = b.join('\n'); if ($('buffs').textContent !== bt) { $('buffs').textContent = bt; $('buffs').style.whiteSpace = 'pre'; }
+}
+let toastT = 0;
+function toast(a, b = '', ms = 3000) {
+  const el = $('toast'); el.querySelector('.t1').textContent = a; el.querySelector('.t2').textContent = b;
+  el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), ms);
+}
+function banner(a, b, col) {
+  const el = $('banner'); el.querySelector('.b1').textContent = a; el.querySelector('.b2').textContent = b;
+  el.querySelector('.b1').style.color = col || '#f4f4f4';
+  el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+}
+function flash(red) { const f = $('flash'); f.className = red ? 'red' : ''; void f.offsetWidth; f.classList.add('go'); }
+function floatText(x, y, s, col) { G.texts.push({ x, y, s, col, life: .9 }); }
+function burst(x, y, cols, n = 14, sp = 60) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, v = sp * (.3 + Math.random());
+    G.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: .5, max: .5, col: cols[i % cols.length], drag: true });
+  }
+}
+
+// ---------------- DIALOG ----------------
+let DLG = null;
+function dialog(lines, done) {
+  DLG = { lines, i: 0, shown: 0, done, sel: 0 }; G.mode = 'dialog';
+  $('dialog').hidden = false; renderDialog();
+}
+const say = (who, text, done) => dialog([{ who, text }], done);
+function renderDialog() {
+  const L = DLG.lines[DLG.i], el = $('dialog');
+  el.querySelector('.who').textContent = L.who || '';
+  el.querySelector('.txt').textContent = L.text.slice(0, Math.floor(DLG.shown));
+  let ch = el.querySelector('.choices'); if (ch) ch.remove();
+  const full = DLG.shown >= L.text.length;
+  if (L.choices && full) {
+    ch = document.createElement('div'); ch.className = 'choices';
+    L.choices.forEach((c, i) => {
+      const d = document.createElement('div'); d.textContent = c; if (i === DLG.sel) d.className = 'sel';
+      d.onclick = () => { DLG.sel = i; advanceDialog(); }; ch.appendChild(d);
+    });
+    el.insertBefore(ch, el.querySelector('.next'));
+  }
+  el.querySelector('.next').style.visibility = full && !L.choices ? 'visible' : 'hidden';
+}
+function updDialog(dt) {
+  const L = DLG.lines[DLG.i]; if (DLG.shown >= L.text.length) return;
+  const before = Math.floor(DLG.shown); DLG.shown = Math.min(L.text.length, DLG.shown + dt * 55);
+  if (Math.floor(DLG.shown) !== before && before % 3 === 0) beep(640 + Math.random() * 120, .025, 'square', .015);
+  renderDialog();
+}
+function advanceDialog() {
+  const L = DLG.lines[DLG.i];
+  if (DLG.shown < L.text.length) { DLG.shown = L.text.length; renderDialog(); return; }
+  beep(880, .04);
+  if (L.choices) { const pick = DLG.sel; closeDialog(); L.choose(pick); return; }
+  DLG.i++; DLG.shown = 0; DLG.sel = 0;
+  if (DLG.i >= DLG.lines.length) { const cb = DLG.done; closeDialog(); if (cb) cb(); }
+  else renderDialog();
+}
+function closeDialog() { $('dialog').hidden = true; const c = $('dialog').querySelector('.choices'); if (c) c.remove(); DLG = null; G.mode = 'play'; }
+
+// ---------------- JOHN THE RIPPER: PARTY & CLUE ----------------
+$('clueCv').getContext('2d').drawImage(SPR.npc.john, 0, 0);
+$('partyCv').getContext('2d').drawImage(SPR.npc.john, 0, 0);
+
+let CLUE = null;
+// John muncul sebentar di samping pemain, memberi clue, lalu menghilang; baru aksi dimulai.
+function johnClue(lines, cb) {
+  if (!G.flags.john) { if (cb) cb(); return; }
+  const p = G.p; let sx = p.x + 20;
+  if (hitP(sx, p.y)) sx = p.x - 20;
+  CLUE = { lines: Array.isArray(lines) ? lines : [lines], i: 0, shown: 0, cb, x: sx, y: p.y, t: 0, phase: 'in' };
+  G.mode = 'clue';
+  burst(sx, p.y - 8, [C.lgr, C.w, C.pu], 16, 50);
+  beep(300, .06, 'triangle', .04); setTimeout(() => beep(600, .08, 'triangle', .04), 70);
+}
+function updClue(dt) {
+  CLUE.t += dt;
+  if (CLUE.phase === 'in' && CLUE.t > .35) { CLUE.phase = 'talk'; CLUE.t = 0; $('clue').hidden = false; renderClue(); }
+  else if (CLUE.phase === 'talk') {
+    const L = CLUE.lines[CLUE.i];
+    if (CLUE.shown < L.length) { const b = Math.floor(CLUE.shown); CLUE.shown = Math.min(L.length, CLUE.shown + dt * 55); if (Math.floor(CLUE.shown) !== b && b % 3 === 0) beep(420 + Math.random() * 80, .025, 'square', .015); renderClue(); }
+  } else if (CLUE.phase === 'out' && CLUE.t > .3) {
+    const cb = CLUE.cb; CLUE = null; G.mode = 'play'; if (cb) cb();
+  }
+}
+function renderClue() {
+  const L = CLUE.lines[CLUE.i];
+  $('clue').querySelector('.ctxt').textContent = L.slice(0, Math.floor(CLUE.shown));
+  $('clue').querySelector('.next').style.visibility = CLUE.shown >= L.length ? 'visible' : 'hidden';
+}
+function advanceClue() {
+  if (CLUE.phase !== 'talk') return;
+  const L = CLUE.lines[CLUE.i];
+  if (CLUE.shown < L.length) { CLUE.shown = L.length; renderClue(); return; }
+  CLUE.i++; CLUE.shown = 0; beep(880, .04);
+  if (CLUE.i >= CLUE.lines.length) {
+    $('clue').hidden = true; CLUE.phase = 'out'; CLUE.t = 0;
+    burst(CLUE.x, CLUE.y - 8, [C.lgr, C.w, C.pu], 16, 50); beep(500, .06, 'triangle', .04);
+  } else renderClue();
+}
+function removeJohnNPC() {
+  const n = W.npcs.find(n => n.id === 'john'); if (!n || n.gone) return;
+  n.gone = true; const i = idx(n.x, n.y); W.solid[i] = 0; W.occ[i] = 0;
+  const k = INTER.findIndex(it => it.ref === n); if (k >= 0) INTER.splice(k, 1);
+}
+function johnJoin() {
+  const n = W.npcs.find(n => n.id === 'john');
+  dialog([{ who: 'John the Ripper', text: "I'm not the strongest, but at least I can work." }], () => {
+    G.flags.john = true;
+    addItem('John the Ripper', 1, true);
+    burst(n.x * TS + 8, n.y * TS + 4, [C.lgr, C.w, C.pu], 18, 50);
+    removeJohnNPC(); updateHUD(); chime();
+    toast('John the Ripper bergabung ke party!', 'Item pertama di inventory [I]. Kalau kamu gagal membuka box 3x, dia akan muncul memberi petunjuk.', 4500);
+  });
+}
+
+const CLUES = {
+  box: {
+    password: ['Gemboknya password biasa. Brute force pakai hydra: coba satu per satu dari wordlist sampai benar.', 'Password box murahan biasanya lemah: admin, 123456, qwerty... hydra pasti menemukannya.'],
+    hash: ['Ini bukan password, ini HASH. Brute force online percuma, harus di-crack offline. Itu keahlianku: john.', 'Hash bcrypt. Lambat dipecahkan, tapi wordlist yang bagus mempersingkat waktunya.'],
+    port: ['Box ini tidak dikunci password, tapi port-nya ditutup. Scan dulu pakai nmap, cari port yang terbuka.', 'Ada satu port yang lupa ditutup pemiliknya. nmap akan menemukannya.'],
+    db: ['Box database. Cari parameter yang bisa di-inject pakai sqlmap. \' OR 1=1 -- biasanya ampuh di box murahan.', 'Database yang tidak memfilter input itu ibarat pintu tanpa engsel. sqlmap, ayo.'],
+  },
+  noTool: (tool, lv) => `Tapi kita belum punya ${tool}. Kamu perlu Lv ${lv} dulu. Tandai tempat ini, nanti kita kembali.`,
+  gate: 'Firewall Warden bukan lawan brute force. Kita butuh metasploit (Lv 30) dan level minimal 25 untuk masuk. Jangan nekat... aku bukan yang terkuat.',
+  mon: {
+    slime: 'Spam Slime. Lemah, tapi suka bergerombol. Tahan klik kiri untuk ping beruntun. Lingkaran merah di bawahnya artinya dia sudah ter-lock, seranganmu pasti mengarah ke sana.',
+    worm: 'Worm! Dia gesit dan suka menyebar. Tebasan Pedang Byte memukulnya dua kali lebih keras.',
+    trojan: 'Sudah kubilang, box yang terlalu gampang ditemukan itu jebakan. Trojan lemah terhadap Panah Paket.',
+    shade: 'Rootkit Shade hampir tak terlihat. Ledakkan Bom Logika supaya dia terlihat jelas dan lebih rentan.',
+    bug: 'Botnet Bug selalu berkerumun. Bom Logika mengenai mereka sekaligus, dan dua kali lebih sakit.',
+    frog: 'Phish Frog. Jangan sentuh umpan kuningnya! Serang dari jauh pakai Panah Paket.',
+    golem: 'Ransomware Golem lambat tapi keras. Dekati dan tebas pakai Pedang Byte, pasang Perisai Firewall kalau dia membalas.',
+    warden: 'Itu Firewall Warden. Senjata biasa tidak mempan. Hanya skill metasploit (Lv 30) di slot skill yang bisa menembusnya.',
+  },
+  low: 'Integrity-mu kritis! Buka inventory [I] dan pakai Patch Kit, atau mundur dulu ke Checkpoint Terminal.',
+};
+function johnTip() {
+  const r = Math.max(0, G.region);
+  const tips = [
+    ['Di desa ini aman. Latihan dulu melawan Spam Slime di luar desa, lalu kumpulkan box.', 'Checkpoint Terminal (layar hijau) menyimpan progres dan jadi titik respawn kalau kamu crash.'],
+    ['Seberangi sungai data lewat jembatan. Hati-hati dengan box di pinggir jalan, bisa jadi Trojan.', 'Worm di sini lebih kuat dari Slime. Kalau HP menipis, mundur ke desa.'],
+    ['Di gua ini gelap. Rootkit Shade baru terlihat kalau dekat... atau kalau kena Bom Logika.', 'Box di sini berkunci hash. Itu wilayahku, tapi kamu harus Lv 10 dulu.'],
+    ['Jalan papan di rawa ini aman. Airnya tidak bisa dilewati.', 'Phish Frog suka memancing. Jangan biarkan dia terlalu dekat.'],
+    ['Kernel Citadel. Kalau kamu sudah sampai sini, aku bangga padamu.'],
+  ][r];
+  johnClue(tips[(G.t * 10 | 0) % tips.length]);
+}
+
+// ---------------- INVENTORY ----------------
+const ITEMS = {
+  'John the Ripper': { icon: 'john', type: 'Party', party: true, act: 'Panggil John (minta petunjuk)',
+    desc: "Cracker password veteran yang ikut party-mu. Dia muncul sendiri saat kamu butuh petunjuk.\n\n\"I'm not the strongest, but at least I can work.\"",
+    use: () => { closeInv(); johnTip(); return false; } },
+  'rockyou.txt': { icon: 'txt', type: 'Key item', desc: 'Wordlist legendaris berisi 14 juta password bocoran. Bahan bakar hydra dan john.' },
+  'wordlist.txt': { icon: 'txt2', type: 'Material', desc: 'Wordlist kecil hasil rampasan. Proxy si Pedagang mungkin mau membelinya nanti.' },
+  'exploit.py': { icon: 'py', type: 'Consumable', act: 'Muat exploit', desc: 'Script exploit sekali pakai. Serangan berikutnya menjadi CRITICAL (x3).',
+    use: () => { if (G.crit) { toast('exploit.py sudah dimuat'); return false; } G.crit = true; toast('exploit.py dimuat', 'Serangan berikutnya CRITICAL x3.'); return true; } },
+  'fragmen 0-day': { icon: 'zero', type: 'Material', desc: 'Pecahan exploit 0-day yang belum diketahui siapa pun. Kumpulkan, mungkin berguna melawan Kernel.' },
+  'proxy chain': { icon: 'chain', type: 'Consumable', act: 'Aktifkan', desc: 'Sembunyikan jejakmu. Malware mengabaikanmu selama 20 detik.',
+    use: () => { G.stealth = 20; toast('proxy chain aktif', 'Malware tidak bisa melacakmu selama 20 detik.'); return true; } },
+  'SSH key': { icon: 'key', type: 'Key item', desc: 'Kunci SSH milik seseorang. Mungkin cocok dengan pintu rumah warga... tapi itu tidak sopan.' },
+  'ransum CPU': { icon: 'cpu', type: 'Consumable', act: 'Pakai', desc: 'Memulihkan 40 CPU.',
+    use: () => { if (G.cpu >= maxCPU()) { toast('CPU sudah penuh'); return false; } G.cpu = Math.min(maxCPU(), G.cpu + 40); floatText(G.p.x, G.p.y - 22, '+40 CPU', C.c); return true; } },
+  ping: { icon: 'ping', type: 'Serang · item hotbar', desc: 'Pinger genggam. Serangan dasar: mengirim paket ICMP ke malware. Gratis, tanpa CPU, bisa ditahan.' },
+  'Pedang Byte': { icon: 'sword', type: 'Serang · item hotbar', desc: 'Tebasan jarak dekat ke arah bidikan. Damage besar, tapi kamu harus mendekat.\n5 CPU · jeda 0,55 dtk.' },
+  'Panah Paket': { icon: 'bow', type: 'Serang · item hotbar', desc: 'Paket cepat jarak jauh. Cocok untuk mengincar malware dari kejauhan.\n8 CPU · jeda 1,1 dtk.' },
+  'Bom Logika': { icon: 'bomb', type: 'Serang · item hotbar', desc: 'Dilempar ke target lalu meledak, mengenai semua malware di sekitarnya. Rootkit Shade yang kena jadi terlihat dan lebih rentan.\n22 CPU · jeda 4 dtk.' },
+  'Perisai Firewall': { icon: 'shield', type: 'Bertahan · item hotbar', desc: 'Pasang firewall sementara selama 3,5 detik. Damage yang masuk berkurang 75%.\n15 CPU · jeda 9 dtk.' },
+  'Patch Kit': { icon: 'patch', type: 'Bertahan · item hotbar', act: 'Pakai', desc: 'Menambal celah keamanan. Memulihkan 50 Integrity.',
+    use: () => { if (G.hp >= maxHP()) { toast('Integrity sudah penuh'); return false; } G.hp = Math.min(maxHP(), G.hp + 50); floatText(G.p.x, G.p.y - 22, '+50', C.lg); return true; } },
+};
+function addItem(name, n = 1, front = false) {
+  if (!G.invOrder.includes(name)) { if (front) G.invOrder.unshift(name); else G.invOrder.push(name); }
+  G.inv[name] = (G.inv[name] || 0) + n;
+  if (GEAR[name]) {
+    if (!G.hot.includes(name)) { const e = G.hot.indexOf(null); if (e >= 0) G.hot[e] = name; }
+    buildHotbar();
+  }
+}
+function invList() {
+  const l = G.invOrder.filter(n => G.inv[n] > 0);
+  const j = l.indexOf('John the Ripper'); if (j > 0) { l.splice(j, 1); l.unshift('John the Ripper'); }
+  return l;
+}
+function openInv() { G.mode = 'inv'; G.invSel = 0; $('inv').hidden = false; renderInv(); beep(600, .04); }
+function closeInv() { $('inv').hidden = true; G.mode = 'play'; }
+function renderInv() {
+  const list = invList(), grid = $('invGrid'); grid.innerHTML = '';
+  if (G.invSel >= list.length) G.invSel = Math.max(0, list.length - 1);
+  for (let i = 0; i < 16; i++) {
+    const s = document.createElement('div'); s.className = 'slot';
+    const name = list[i];
+    if (name) {
+      const def = ITEMS[name] || { icon: 'txt' };
+      const c = mkCanvas(16, 16); c.getContext('2d').drawImage(SPR.item[def.icon], 0, 0); s.appendChild(c);
+      if (G.inv[name] > 1) { const n = document.createElement('span'); n.className = 'cnt'; n.textContent = 'x' + G.inv[name]; s.appendChild(n); }
+      if (def.party) s.classList.add('party');
+      if (GEAR[name] && G.hot.includes(name)) { const q = document.createElement('span'); q.className = 'eq'; q.textContent = (G.hot.indexOf(name) + 1) % 10; s.appendChild(q); }
+      if (i === G.invSel) s.classList.add('sel');
+      s.onclick = () => { if (G.invSel === i) useItem(); else { G.invSel = i; renderInv(); } };
+    }
+    grid.appendChild(s);
+  }
+  const d = $('invDetail'), name = list[G.invSel];
+  d.innerHTML = '';
+  const add = (cls, t) => { const e = document.createElement('div'); e.className = cls; e.textContent = t; d.appendChild(e); };
+  if (!name) { add('dd', 'Inventory masih kosong.\nCari John the Ripper di alun-alun, buka box, dan kalahkan malware untuk mendapat item.'); return; }
+  const def = ITEMS[name] || { type: 'Item', desc: '' };
+  add('dn', name + (G.inv[name] > 1 ? `  x${G.inv[name]}` : '')); add('dt', def.type); add('dd', def.desc);
+  if (def.use) add('da', '[E] ' + def.act);
+  if (GEAR[name]) {
+    const at = G.hot.indexOf(name);
+    add('dt', at >= 0 ? `Terpasang di hotbar slot ${(at + 1) % 10}` : 'Belum dipasang di hotbar');
+    add('da', '[1–0] pasang ke slot itu' + (def.use ? '' : ` · [E] pasang ke slot ${(G.sel + 1) % 10}`) + (at >= 0 ? ' · [X] lepas' : ''));
+  }
+}
+function useItem() {
+  const name = invList()[G.invSel], def = name && ITEMS[name];
+  if (def && !def.use && GEAR[name]) { equip(name, G.sel); renderInv(); return; }
+  if (!def || !def.use) { beep(140, .08); return; }
+  const used = def.use();
+  if (used) { G.inv[name]--; chime(); if (GEAR[name]) buildHotbar(); }
+  if (G.mode === 'inv') renderInv();
+  updateBars();
+}
+function invKey(code) {
+  const n = invList().length;
+  if (code === 'KeyI' || code === 'Escape') return closeInv();
+  if (code === 'KeyE' || code === 'Enter' || code === 'Space') return useItem();
+  const cur = invList()[G.invSel];
+  if (/^Digit\d$/.test(code) && GEAR[cur]) { const d = +code.slice(5); equip(cur, d === 0 ? 9 : d - 1); return renderInv(); }
+  if ((code === 'KeyX' || code === 'Backspace') && GEAR[cur]) { unequip(cur); return renderInv(); }
+  const mv = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1, ArrowUp: -4, KeyW: -4, ArrowDown: 4, KeyS: 4 }[code];
+  if (mv && n) { G.invSel = Math.max(0, Math.min(n - 1, G.invSel + mv)); renderInv(); beep(700, .02); }
+}
+
+// ---------------- PROFILE (P) ----------------
+// Stat karakter, perkembangan rank, dan semua skill (tools). Tools hanya untuk membuka box.
+function openProfile() { G.mode = 'prof'; G.profSel = G.profSel || 0; $('prof').hidden = false; renderProfile(); beep(600, .04); }
+function closeProfile() { $('prof').hidden = true; G.mode = 'play'; }
+function renderProfile() {
+  const need = expNeed(G.lv), open = TOOLS.filter(t => hasTool(t.n)).length;
+  const boxes = W.boxes.filter(b => b.opened).length;
+  const st = $('profStat'); st.innerHTML = '';
+  const av = mkCanvas(16, 16); av.getContext('2d').drawImage(SPR.player.down[0], 0, 0); st.appendChild(av);
+  const info = document.createElement('div');
+  info.innerHTML = `<div class="pn">${rankOf(G.lv)} · Lv ${G.lv}</div><div class="pv">
+    <span>EXP <b>${G.exp}/${need}</b></span><span>Integrity <b>${maxHP()}</b></span><span>CPU <b>${maxCPU()}</b></span>
+    <span>Damage <b>${atk()}</b></span><span>Skill <b>${open}/${TOOLS.length}</b></span><span>Box dibuka <b>${boxes}</b></span></div>`;
+  st.appendChild(info);
+  const cur = RANKS.filter(r => G.lv >= r[0]).length - 1;
+  $('profRank').innerHTML = RANKS.map((r, i) => `<div class="${i < cur ? 'done' : i === cur ? 'now' : ''}">${r[1]}<i>Lv ${r[0]}</i></div>`).join('');
+  $('profCnt').textContent = `${open} dari ${TOOLS.length} terbuka · dipakai untuk membuka Locked Box`;
+  const grid = $('profSkills'); grid.innerHTML = '';
+  TOOLS.forEach((t, i) => {
+    const d = document.createElement('div');
+    d.className = 'sk ' + (G.borrowed === t.n && G.lv < t.lv ? 'lend' : G.lv >= t.lv ? 'on' : 'off') + (i === G.profSel ? ' sel' : '');
+    d.innerHTML = `<div class="n">${t.n}</div><div class="l">Lv ${t.lv}${G.skill === t.n ? ' · R' : ''}</div>`;
+    const ic = mkCanvas(16, 16); ic.getContext('2d').drawImage(SPR.skill[t.n], 0, 0); d.prepend(ic);
+    if (G.skill === t.n) d.classList.add('eqd');
+    d.onclick = () => { G.profSel = i; renderProfile(); };
+    grid.appendChild(d);
+  });
+  const t = TOOLS[G.profSel], det = $('profDetail'); det.innerHTML = '';
+  const add = (cls, x) => { const e = document.createElement('div'); e.className = cls; e.textContent = x; det.appendChild(e); };
+  const locks = Object.keys(LOCK_TOOLS).filter(k => LOCK_TOOLS[k].includes(t.n)).map(k => LOCK_NAME[k]);
+  add('dn', t.n);
+  add('dt', G.borrowed === t.n && G.lv < t.lv ? 'Dipinjam dari Sudo Sensei' : G.lv >= t.lv ? 'Terbuka' : `Terkunci · terbuka di Lv ${t.lv} (kurang ${t.lv - G.lv} level)`);
+  const sk = SKILLS[t.n];
+  add('dd', SKILL_INFO[t.n] + '\n\n' + (locks.length ? 'Membuka gembok: ' + locks.join(', ') : 'Belum ada gembok yang membutuhkan skill ini.'));
+  add('dt', `Serangan skill: ${sk.name}`);
+  add('dd', `${sk.desc}\n${sk.cpu} CPU · cooldown ${sk.cd} dtk`);
+  if (G.skill === t.n) add('da', 'Terpasang di slot skill [R] · [X] lepas');
+  else if (hasTool(t.n)) add('da', '[E] pasang ke slot skill (klik kanan / R)');
+}
+function profKey(code) {
+  if (code === 'KeyP' || code === 'Escape') return closeProfile();
+  const t = TOOLS[G.profSel];
+  if (code === 'KeyE' || code === 'Enter') {
+    if (!hasTool(t.n)) { toast(`${t.n} masih terkunci`, `Terbuka di Lv ${t.lv}.`, 1500); beep(140, .08); return; }
+    G.skill = t.n; buildHotbar(); renderProfile(); chime(); toast(`Skill ${t.n} terpasang`, 'Klik kanan atau R untuk memakainya.', 2000); return;
+  }
+  if (code === 'KeyX' && G.skill === t.n) { G.skill = null; buildHotbar(); renderProfile(); beep(400, .04); return; }
+  const mv = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1, ArrowUp: -5, KeyW: -5, ArrowDown: 5, KeyS: 5 }[code];
+  if (mv) { G.profSel = Math.max(0, Math.min(TOOLS.length - 1, G.profSel + mv)); renderProfile(); beep(700, .02); }
+}
+
+// ---------------- NPC ----------------
+const NPC_TALK = {
+  sensei() {
+    if (!G.flags.metSensei) {
+      return dialog([
+        { who: 'Sudo Sensei', text: 'Hohoho... akhirnya kamu bangun juga, Script Kiddie.\nSelamat datang di CYBERWORLD.' },
+        { who: 'Sudo Sensei', text: 'Dunia ini adalah jaringan. Kota-kotanya server, hutannya aliran data, dan monsternya malware yang lepas kendali.' },
+        { who: 'Sudo Sensei', text: 'Untuk bertarung, pakai item di hotbar bawah. Scroll mouse atau angka [1]-[0] untuk memilih item yang dipegang, klik kiri untuk memakainya. Isi hotbar bisa kamu atur di inventory [I]. Malware terdekat otomatis di-lock.' },
+        { who: 'Sudo Sensei', text: 'Tools hacking adalah SKILL-mu. Lihat di Profile [P], terbuka seiring naiknya level. Skill dipakai untuk membuka Locked Box, dan satu skill bisa kamu pasang di slot SKILL untuk serangan khusus (klik kanan / R).\nPilih tool yang cocok dengan gemboknya.' },
+        { who: 'Sudo Sensei', text: 'Lihat box di sebelah kananku? Kuncinya password.\nKupinjamkan HYDRA sebentar. Dekati box itu, tekan [E], lalu pilih sendiri tool yang menurutmu cocok.' },
+        { who: 'Sudo Sensei', text: 'Oh, dan ada pria bertopi tinggi di alun-alun. Namanya John. Sepertinya dia sedang mencari partner.' },
+      ], () => { G.flags.metSensei = true; G.borrowed = 'hydra'; updateHUD(); toast('Skill dipinjamkan: hydra', 'Buka box latihan di dekat Sudo Sensei.'); chime(); });
+    }
+    if (!G.flags.tutBox) return say('Sudo Sensei', 'Box latihannya di sebelah kananku. Dekati, tekan [E], lalu pilih tool-nya. Gemboknya PASSWORD, tool mana yang menebak password?');
+    const tips = [
+      'Utara desa ada Packet Plains. Di ujung jalannya berdiri Kernel Citadel, tapi gerbangnya hanya terbuka untuk Root.',
+      'Barat itu Hash Caverns, gelap dan penuh kristal hash. Timur itu SQL Swamp. Keduanya bukan tempat untuk pemula.',
+      'Ingat: brute force itu bising. Di dunia nyata, IDS akan menangkapmu kalau kamu mencoba terlalu banyak password.',
+      'Cari Checkpoint Terminal (layar hijau) untuk menyimpan progres. Kalau kamu crash, kamu bangun di sana.',
+    ];
+    say('Sudo Sensei', tips[(G.flags.tip = ((G.flags.tip || 0) + 1)) % tips.length]);
+  },
+  john() {
+    dialog([
+      { who: 'John the Ripper', text: 'Hm? Kamu Script Kiddie yang baru bangun itu, ya.\nNamaku John. John the Ripper.' },
+      { who: 'John the Ripper', text: 'Aku cracker password. Dulu aku terkenal... sekarang aku cuma berdiri di alun-alun, menunggu seseorang yang butuh bantuan.' },
+      { who: 'John the Ripper', text: 'Bagaimana? Mau aku ikut party-mu?', choices: ['Ya, ayo party!', 'Nanti dulu'],
+        choose: i => i === 0 ? johnJoin() : say('John the Ripper', 'Tidak apa-apa. Aku tetap di sini kalau kamu berubah pikiran.') },
+    ]);
+  },
+  proxy() { say('Proxy si Pedagang', 'Selamat datang di tokoku! ...yang belum buka.\nNanti di sini kamu bisa jual wordlist dan beli exploit serta ransum CPU.'); },
+  ani() { say('Admin Ani', 'Kudengar Firewall Warden menjaga gerbang Kernel Citadel.\nKatanya dia tidak bisa ditembus brute force biasa. Butuh exploit sungguhan.'); },
+  bit() { say('Bit', 'Psst! Di Packet Plains ada box yang bisa JALAN SENDIRI.\nByte bilang itu namanya Trojan. Aku nggak percaya.'); },
+  byte() { say('Byte', 'Bit penakut. Tapi serius, box yang terlalu gampang ditemukan itu mencurigakan.\nBox asli biasanya ada di tempat terpencil.'); },
+};
+
+// ---------------- INTERAKSI ----------------
+const INTER = [];
+for (const n of W.npcs) INTER.push({ kind: 'npc', ref: n, x: n.x * TS + 8, y: n.y * TS + 12, label: 'Bicara' });
+for (const b of W.boxes) INTER.push({ kind: 'box', ref: b, x: b.x * TS + 8, y: b.y * TS + 12, label: 'Buka' });
+for (const s of W.signs) INTER.push({ kind: 'sign', ref: s, x: s.x * TS + 8, y: s.y * TS + 12, label: 'Baca' });
+for (const k of W.kiosks) INTER.push({ kind: 'kiosk', ref: k, x: k.x * TS + 8, y: k.y * TS + 12, label: 'Simpan' });
+for (const d of W.doors) INTER.push({ kind: 'door', ref: d, x: d.x * TS + 8, y: d.y * TS + 14, label: 'Ketuk' });
+INTER.push({ kind: 'gate', x: CIT.gx * TS + 8, y: CIT.y1 * TS + 14, label: 'Periksa', r: 30 });
+for (const m of W.mons) if (m.type === 'trojan') INTER.push({ kind: 'trojan', ref: m, x: m.x, y: m.y, label: 'Buka' });
+
+function nearestInter() {
+  const px = G.p.x, py = G.p.y - 4; let best = null, bd = 1e9;
+  for (const it of INTER) {
+    if (it.kind === 'trojan' && !it.ref.disguised) continue;
+    const d = Math.hypot(it.x - px, it.y - py);
+    if (d < (it.r || 22) && d < bd) { bd = d; best = it; }
+  }
+  return best;
+}
+function interact() {
+  const it = nearestInter(); if (!it) return;
+  beep(520, .04);
+  const p = G.p;
+  if (it.kind === 'npc') {
+    const n = it.ref, dx = p.x - it.x, dy = p.y - it.y;
+    n.face = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down');
+    NPC_TALK[n.id]();
+  } else if (it.kind === 'box') boxInteract(it.ref);
+  else if (it.kind === 'sign') say('Papan Petunjuk', it.ref.text);
+  else if (it.kind === 'kiosk') {
+    G.hp = maxHP(); G.cpu = maxCPU(); G.flags.cp = [it.ref.x, it.ref.y + 1];
+    const ok = save();
+    say('Checkpoint Terminal', `> rsync progress ke ${it.ref.label}... ${ok ? 'OK' : 'GAGAL'}\n` + (ok ? 'Progres tersimpan. Integrity dan CPU dipulihkan.\nTitik respawn dipindah ke sini.' : 'Penyimpanan browser tidak tersedia.'));
+    chime();
+  } else if (it.kind === 'door') {
+    const lines = ['Terkunci. Ada tulisan: "Masuk pakai SSH key, bukan dobrakan."', 'Dari dalam terdengar: "Jangan ganggu! Lagi compile kernel!"', 'Tidak ada yang menjawab. Lampu router di jendela berkedip-kedip.', 'Ada stiker di pintu: "Password WiFi: tanya Sudo Sensei."', 'Pintunya bergetar pelan. Sepertinya ada server yang kepanasan di dalam.', 'Tertempel kertas: "Sedang update. Jangan matikan komputer."'];
+    say('Rumah Warga', lines[it.ref.k % lines.length]);
+  } else if (it.kind === 'gate') {
+    johnClue(CLUES.gate, () => {
+      if (G.lv < 25) dialog([
+        { who: 'Gerbang Firewall', text: `ACCESS DENIED.\nKredensial: ${rankOf(G.lv)} (Lv ${G.lv}). Dibutuhkan: Root (Lv 25).` },
+        { who: 'Firewall Warden', text: 'Kembalilah saat kau sudah layak, bocah. Paketmu akan kubuang sebelum menyentuh kernel.' },
+      ]);
+      else say('Gerbang Firewall', 'Gerbang bergetar... (pertarungan melawan Firewall Warden akan hadir di tahap berikutnya)');
+    });
+  } else if (it.kind === 'trojan') revealTrojan(it.ref);
+}
+
+function boxInteract(b) {
+  if (b.opened) return say('Locked Box', 'Box ini sudah terbuka. Isinya sudah kamu ambil.');
+  if (b.tut && !G.flags.metSensei) return say('Locked Box', 'Sebuah Locked Box dengan gembok PASSWORD.\nMungkin Sudo Sensei tahu cara membukanya.');
+  // Pemain memilih tool sendiri. Tool yang benar membuka box, tool yang salah gagal.
+  const owned = TOOLS.filter(t => hasTool(t.n)).map(t => t.n);
+  const fails = b.fails || 0;
+  dialog([{
+    who: 'Locked Box',
+    text: `Gembok: ${LOCK_NAME[b.lock]}   ·   Level box: ${b.lv}` + (fails ? `   ·   Gagal: ${fails}x` : '') + '\nPilih tool untuk membukanya:',
+    choices: [...owned, 'Batal'],
+    choose: i => { if (i < owned.length) tryTool(owned[i], b); },
+  }]);
+}
+function tryTool(tool, b) {
+  const ok = (LOCK_TOOLS[b.lock] || [LOCK_TOOL[b.lock]]).includes(tool);
+  runHack(tool, b, ok, () => ok ? openBoxReward(b) : boxFailed(b));
+}
+// Gagal 3 kali atau lebih di box yang sama: baru John muncul memberi petunjuk.
+function boxFailed(b) {
+  b.fails = (b.fails || 0) + 1;
+  if (b.fails < 3) return toast(`Box masih terkunci (${b.fails}x gagal)`, 'Perhatikan jenis gemboknya, lalu coba tool lain.', 2500);
+  if (!G.flags.john) return toast(`Sudah ${b.fails}x gagal`, 'Butuh petunjuk? Cari John the Ripper di alun-alun desa.', 3500);
+  const tool = LOCK_TOOL[b.lock], td = TOOLS.find(t => t.n === tool), pool = CLUES.box[b.lock];
+  const clue = [`Sudah ${b.fails} kali gagal, ya. Coba perhatikan: gemboknya ${LOCK_NAME[b.lock]}.`, pool[(b.fails - 3) % pool.length]];
+  if (!hasTool(tool)) clue.push(CLUES.noTool(tool, td.lv));
+  setTimeout(() => { if (G.mode === 'play') johnClue(clue); }, 200);
+}
+const LOOT = ['wordlist.txt', 'Panah Paket', 'exploit.py', 'Perisai Firewall', 'fragmen 0-day', 'proxy chain', 'Bom Logika', 'SSH key', 'ransum CPU', 'Patch Kit', 'Patch Kit'];
+function openBoxReward(b) {
+  b.opened = true;
+  const exp = b.tut ? 60 : 12 + b.lv * 4;
+  let item = b.tut ? 'rockyou.txt' : LOOT[(b.id * 7 + (b.drop ? 3 : 0)) % LOOT.length];
+  if (GEAR[item] && GEAR[item].kind !== 'heal' && G.inv[item] > 0) item = 'Patch Kit'; // senjata yang sudah dimiliki diganti
+
+  addItem(item);
+  if (b.tut) { addItem('Pedang Byte'); addItem('Patch Kit', 2); }
+  toast(`+${exp} EXP`, 'Item didapat: ' + item + (b.tut ? ' + Patch Kit x2 + Pedang Byte' : ''), 3500);
+  gainExp(exp);
+  if (b.tut) {
+    G.flags.tutBox = true; G.borrowed = null; updateHUD();
+    setTimeout(() => dialog([
+      { who: 'Sudo Sensei', text: 'Bagus! Begitulah cara kerja hydra: brute force.\nCoba satu per satu password dari wordlist sampai ada yang benar.' },
+      { who: 'Sudo Sensei', text: 'Hydra kuambil kembali, ya. Kamu akan menguasainya sendiri di Lv 8.\nBonus: Pedang Byte, sudah terpasang di hotbar slot 2. Scroll atau tekan [2] untuk memegangnya. Sekarang latihan melawan Spam Slime di luar desa!' },
+    ]), 600);
+  }
+}
+
+function revealTrojan(m) {
+  if (!m.disguised) return;
+  m.disguised = false;
+  const i = idx(m.tx, m.ty); W.solid[i] = 0; W.occ[i] = 0;
+  G.shake = .3; flash(); beep(120, .25, 'sawtooth', .05);
+  toast('ITU TROJAN!', `Box palsu berubah jadi ${MON.trojan.name} Lv ${m.lv}.`);
+  m.stun = .6;
+  if (G.flags.john && !G.flags.seen_trojan) { G.flags.seen_trojan = true; setTimeout(() => { if (G.mode === 'play') johnClue(CLUES.mon.trojan); }, 400); }
+}
+
+function gainExp(n) {
+  G.exp += n;
+  while (G.exp >= expNeed(G.lv)) {
+    G.exp -= expNeed(G.lv); G.lv++;
+    G.hp = maxHP(); G.cpu = maxCPU();
+    const t = TOOLS.find(t => t.lv === G.lv);
+    setTimeout(() => { banner('LEVEL UP!', `Lv ${G.lv} · ${rankOf(G.lv)}` + (t ? ` · skill baru: ${t.n} (lihat Profile [P])` : ''), '#ffcd75'); chime(); }, 300);
+  }
+  updateHUD();
+}
+
+// ---------------- COMBAT ----------------
+// ---- Item combat (hotbar 1-0). Tools TIDAK dipakai menyerang, hanya untuk membuka box. ----
+// type: serang / bertahan. kind: proj (peluru), slash (tebasan dekat), wave (ledakan area), shield (perisai), heal (pulihkan)
+const GEAR = {
+  ping: { icon: 'ping', type: 'serang', cpu: 0, cd: .35, kind: 'proj', dmg: 1, spd: 230, range: 130, col: C.c, size: 3 },
+  'Pedang Byte': { icon: 'sword', type: 'serang', cpu: 5, cd: .55, kind: 'slash', dmg: 1.8, rad: 28, col: C.lb },
+  'Panah Paket': { icon: 'bow', type: 'serang', cpu: 8, cd: 1.1, kind: 'proj', dmg: 2.2, spd: 330, range: 210, col: C.y, size: 2, arrow: true },
+  'Bom Logika': { icon: 'bomb', type: 'serang', cpu: 22, cd: 4, kind: 'throw', dmg: 2, rad: 50, range: 110, col: C.o, scan: 6 },
+  'Perisai Firewall': { icon: 'shield', type: 'bertahan', cpu: 15, cd: 9, kind: 'shield', dur: 3.5, col: C.lg },
+  'Patch Kit': { icon: 'patch', type: 'bertahan', cpu: 0, cd: 1, kind: 'heal', col: C.lg },
+};
+const USE_DUR = { proj: .15, slash: .22, throw: .3, shield: .3, heal: .45 };
+const hasGear = n => !!n && (n === 'ping' || G.inv[n] > 0);
+// Hotbar ala Minecraft: 10 slot yang diatur pemain dari inventory, satu slot dipegang (G.sel).
+function equip(name, slot) {
+  const i = G.hot.indexOf(name), prev = G.hot[slot];
+  if (i === slot) return;
+  if (i >= 0) G.hot[i] = prev; // tukar posisi kalau item sudah ada di slot lain
+  G.hot[slot] = name; buildHotbar(); beep(900, .04);
+  toast(`${name} → slot ${(slot + 1) % 10}`, prev && i < 0 ? `${prev} dilepas dari hotbar.` : '', 1500);
+}
+function unequip(name) { const i = G.hot.indexOf(name); if (i < 0) return; G.hot[i] = null; buildHotbar(); beep(400, .04); toast(`${name} dilepas dari hotbar`, '', 1500); }
+function selectSlot(i) {
+  if (i === G.sel) return;
+  G.sel = i; buildHotbar(); beep(820, .02, 'square', .02);
+  const n = G.hot[i], el = $('heldName');
+  el.textContent = n ? n + (GEAR[n].type === 'serang' ? '  ·  serang' : '  ·  bertahan') : '(slot kosong)';
+  el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+  clearTimeout(selectSlot.t); selectSlot.t = setTimeout(() => el.classList.remove('show'), 1400);
+}
+const liveMons = () => W.mons.filter(m => !m.dead && Math.abs(m.x - G.p.x) < 260 && Math.abs(m.y - G.p.y) < 220);
+function distSeg(px, py, x0, y0, x1, y1) {
+  const dx = x1 - x0, dy = y1 - y0, l = dx * dx + dy * dy || 1;
+  const t = Math.max(0, Math.min(1, ((px - x0) * dx + (py - y0) * dy) / l));
+  return Math.hypot(px - (x0 + dx * t), py - (y0 + dy * t));
+}
+// ---- Auto-lock: monster terdekat dalam jangkauan otomatis dibidik ----
+const LOCK_R = 110;
+function findLock() {
+  const p = G.p; let best = null, bd = LOCK_R;
+  for (const m of W.mons) {
+    if (m.dead || m.disguised || m.type === 'warden') continue;
+    const d = Math.hypot(m.x - p.x, m.y - p.y);
+    if (m.type === 'shade' && m.scan <= 0 && d > 45) continue; // Rootkit Shade baru bisa di-lock kalau dekat / sudah di-scan
+    if (d < bd) { bd = d; best = m; }
+  }
+  return best;
+}
+const mouseWorld = () => [G.cam.x + mouse.x / S, G.cam.y + mouse.y / S];
+// arah bidikan: ke target lock kalau ada, kalau tidak ke kursor, kalau tidak ke arah hadap
+function aimVec() {
+  const p = G.p, ox = p.x, oy = p.y - 7;
+  let tx, ty;
+  if (G.lock) { tx = G.lock.x; ty = G.lock.y - SPR.mon[G.lock.type].r[0].height * .4; }
+  else if (mouse.on) [tx, ty] = mouseWorld();
+  else return DIRV[p.dir];
+  const dx = tx - ox, dy = ty - oy, l = Math.hypot(dx, dy);
+  return l < 2 ? DIRV[p.dir] : [dx / l, dy / l];
+}
+function faceAim(dx, dy) { G.p.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down'); G.p.aimT = .35; }
+
+function useGear(n) {
+  const s = GEAR[n]; if (!s || (G.cds[n] || 0) > 0) return;
+  if (!hasGear(n)) { toast(`${n} habis`, 'Cari lagi dari box atau monster.', 1200); G.cds[n] = .8; return; }
+  if (G.cpu < s.cpu) { toast('CPU tidak cukup', 'Tunggu CPU terisi, atau pakai ransum CPU [I].', 1500); beep(120, .1); return; }
+  const p = G.p;
+  if (s.kind === 'heal') {
+    if (ITEMS[n].use()) { G.inv[n]--; G.cds[n] = s.cd; p.use = { n, t: 0, dur: USE_DUR.heal }; chime(); buildHotbar(); }
+    updateBars(); return;
+  }
+  G.cpu -= s.cpu; G.cds[n] = s.cd; p.use = { n, t: 0, dur: USE_DUR[s.kind] };
+  if (s.kind === 'shield') {
+    G.shield = s.dur; floatText(p.x, p.y - 24, 'FIREWALL', s.col);
+    burst(p.x, p.y - 8, [C.lg, C.w], 14, 40); beep(400, .15, 'triangle', .04); updateBars(); return;
+  }
+  const [dx, dy] = aimVec(), ox = p.x, oy = p.y - 7; p.atkT = .18; p.aim = [dx, dy];
+  faceAim(dx, dy);
+  if (n !== 'ping') floatText(p.x, p.y - 24, n, s.col);
+  switch (s.kind) {
+    case 'proj':
+      G.shots.push({ x: ox + dx * 6, y: oy + dy * 6, vx: dx * s.spd, vy: dy * s.spd, left: s.range, dmg: s.dmg, col: s.col, size: s.size || 3, tool: n, arrow: s.arrow });
+      beep(980, .04, 'square', .02); break;
+    case 'slash': {
+      const cx = ox + dx * 16, cy = oy + dy * 16;
+      G.fx.push({ k: 'arc', x: ox, y: oy, a: Math.atan2(dy, dx), max: 18, col: s.col, t: 0, dur: .2 });
+      for (const m of liveMons()) if (Math.hypot(m.x - cx, m.y - 7 - cy) < s.rad) hurt(m, s.dmg, n);
+      beep(600, .06, 'sawtooth', .03); break;
+    }
+    case 'throw': { // bom dilempar ke target lock / kursor, meledak saat mendarat
+      let tx, ty;
+      if (G.lock) { tx = G.lock.x; ty = G.lock.y - 6; } else if (mouse.on) [tx, ty] = mouseWorld(); else { tx = ox + dx * 70; ty = oy + dy * 70; }
+      const dd = Math.hypot(tx - ox, ty - oy); if (dd > s.range) { tx = ox + (tx - ox) / dd * s.range; ty = oy + (ty - oy) / dd * s.range; }
+      G.bombs.push({ x0: ox + dx * 6, y0: oy, x1: tx, y1: ty, t: 0, dur: .45, n, s });
+      beep(500, .05, 'triangle', .03); break;
+    }
+  }
+  updateBars();
+}
+// ---------------- SKILL (tools) : 1 slot, klik kanan / R ----------------
+// Cooldown makin lama untuk skill yang makin berat.
+const SKILLS = {
+  ping: { name: 'Ping Flood', cpu: 10, cd: 5, col: C.c, dmg: .6, desc: 'Rentetan 12 paket cepat menyebar ke depan.' },
+  nmap: { name: 'Scan Radar', cpu: 15, cd: 10, col: C.lg, rad: 160, desc: 'Radar besar mendeteksi malware dan box di sekitar. Malware ditandai (+30% damage, Rootkit Shade terlihat), box diberi label gemboknya, Trojan yang menyamar ketahuan. Tanpa damage.' },
+  netcat: { name: 'Reverse Shell', cpu: 12, cd: 7, col: C.lb, dmg: 2.2, dist: 70, desc: 'Menerjang ke depan menembus malware, meninggalkan garis koneksi yang melukai.' },
+  hydra: { name: 'Naga 7 Kepala', cpu: 25, cd: 14, col: C.y, dmg: 1.4, len: 110, spread: .7, desc: 'Naga berkepala tujuh muncul dan menyembur ke depan. Damage area berbentuk kerucut, kena 3 kali.' },
+  john: { name: 'The Ripper', cpu: 25, cd: 16, col: C.r, dmg: 4.5, rad: 34, desc: 'John muncul sebentar dan mencakar tiga kali di depanmu. Damage tinggi di area kecil.' },
+  wireshark: { name: 'Sirip Hiu', cpu: 20, cd: 18, col: C.lb, dmg: 2.6, spd: 150, range: 210, desc: 'Sirip hiu melaju ke depan menembus malware. Tiap malware yang kena memberimu +6 CPU.' },
+  hashcat: { name: 'Kucing GPU', cpu: 30, cd: 20, col: C.o, dmg: 3, n: 5, range: 130, desc: 'Kucing GPU melompat berantai ke 5 malware terdekat.' },
+  sqlmap: { name: 'DROP TABLE', cpu: 35, cd: 22, col: C.lg, dmg: 4.5, rad: 40, range: 130, desc: 'Tabel database jatuh dari langit ke target. Damage area dan stun 1,5 detik.' },
+  'aircrack-ng': { name: 'Gelombang WiFi', cpu: 40, cd: 25, col: C.c, dmg: 2.5, rad: 130, desc: 'Gelombang WiFi raksasa di sekelilingmu. Semua malware kena damage dan stun 2 detik.' },
+  metasploit: { name: 'Exploit', cpu: 60, cd: 35, col: C.r, dmg: 9, len: 230, desc: 'Mengisi daya lalu menembakkan sinar exploit raksasa. Satu-satunya serangan yang bisa melukai Firewall Warden.' },
+};
+function useSkill() {
+  const n = G.skill;
+  if (!n) { toast('Slot skill kosong', 'Pasang skill di Profile [P]: pilih skill, tekan E.', 2200); beep(140, .08); return; }
+  if (!hasTool(n)) { toast(`${n} masih terkunci`, 'Pasang skill lain di Profile [P].', 1500); return; }
+  const s = SKILLS[n], key = '@' + n;
+  if ((G.cds[key] || 0) > 0) { toast(`${s.name} belum siap`, `Cooldown ${Math.ceil(G.cds[key])} detik lagi.`, 900); beep(140, .06); return; }
+  if (G.cpu < s.cpu) { toast('CPU tidak cukup', `${s.name} butuh ${s.cpu} CPU.`, 1500); beep(120, .1); return; }
+  const p = G.p, [dx, dy] = aimVec(), ox = p.x, oy = p.y - 7;
+  p.aim = [dx, dy]; p.aimT = .5; p.atkT = .2; faceAim(dx, dy);
+  if (SKILL_FX[n](s, ox, oy, dx, dy) === false) return; // tidak ada target: CPU & cooldown tidak terpakai
+  G.cpu -= s.cpu; G.cds[key] = s.cd;
+  floatText(p.x, p.y - 28, s.name.toUpperCase(), s.col);
+  updateBars();
+}
+// animasi skill: upd(a, dt) tiap frame, draw(b, cx, cy, a) saat render
+function anim(dur, upd, draw) { const a = { t: 0, dur, upd, draw, fired: {} }; G.anims.push(a); return a; }
+const once = (a, time, k) => a.t >= time && !a.fired[k] && (a.fired[k] = true);
+const angDiff = (x, y) => { let d = x - y; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return Math.abs(d); };
+function skillTarget(ox, oy, dx, dy, range, def) {
+  let tx, ty;
+  if (G.lock) { tx = G.lock.x; ty = G.lock.y - 6; } else if (mouse.on) [tx, ty] = mouseWorld(); else { tx = ox + dx * def; ty = oy + dy * def; }
+  const d = Math.hypot(tx - ox, ty - oy); if (d > range) { tx = ox + (tx - ox) / d * range; ty = oy + (ty - oy) / d * range; }
+  return [tx, ty];
+}
+function updAnims(dt) { for (const a of G.anims) { a.t += dt; if (a.upd) a.upd(a, dt); } G.anims = G.anims.filter(a => a.t < a.dur); }
+function ring(b, x, y, r, col, w) { b.strokeStyle = col; b.lineWidth = w || 1; b.beginPath(); b.arc(x, y, Math.max(0, r), 0, Math.PI * 2); b.stroke(); }
+
+const SKILL_FX = {
+  ping(s, ox, oy, dx, dy) { // Ping Flood: 12 paket menyebar
+    const a0 = Math.atan2(dy, dx);
+    anim(.62, a => {
+      while ((a.n || 0) < Math.min(12, Math.floor(a.t / .05) + 1)) {
+        a.n = (a.n || 0) + 1; const an = a0 + (Math.random() - .5) * .7;
+        G.shots.push({ x: G.p.x, y: G.p.y - 7, vx: Math.cos(an) * 300, vy: Math.sin(an) * 300, left: 150, dmg: s.dmg, col: C.c, size: 2, tool: 'ping' });
+        beep(1100 + a.n * 30, .02, 'square', .015);
+      }
+    });
+  },
+  nmap(s, ox, oy) { // Scan Radar: tandai malware, box, dan trojan
+    let nm = 0, nb = 0, nt = 0; G.scanned = [];
+    for (const m of W.mons) {
+      if (m.dead || Math.hypot(m.x - ox, m.y - oy) > s.rad) continue;
+      if (m.disguised) { G.scanned.push({ kind: 'trojan', ref: m }); nt++; } else { m.scan = 10; nm++; }
+    }
+    for (const b of W.boxes) if (!b.opened && Math.hypot(b.x * TS + 8 - ox, b.y * TS + 8 - oy) < s.rad) { G.scanned.push({ kind: 'box', ref: b }); nb++; }
+    G.scanUntil = G.t + 10;
+    toast('nmap: scan selesai', `${nm} malware ditandai · ${nb} box terdeteksi` + (nt ? ` · ${nt} TROJAN menyamar!` : ''), 3000);
+    beep(600, .3, 'sine', .04); setTimeout(() => beep(900, .2, 'sine', .03), 250);
+    anim(.9, null, (b, cx, cy, a) => {
+      const k = a.t / .9, r = s.rad * Math.min(1, k * 1.3), x = ox - cx, y = oy - cy;
+      b.globalAlpha = .18 * (1 - k); b.fillStyle = C.g; b.beginPath(); b.arc(x, y, r, 0, Math.PI * 2); b.fill();
+      b.globalAlpha = 1 - k; ring(b, x, y, r, C.lg, 2); ring(b, x, y, r * .5, C.g, 1);
+      const sw = a.t * 9; b.strokeStyle = C.lg; b.beginPath(); b.moveTo(x, y); b.lineTo(x + Math.cos(sw) * r, y + Math.sin(sw) * r); b.stroke();
+      b.globalAlpha = 1;
+    });
+  },
+  netcat(s, ox, oy, dx, dy) { // Reverse Shell: terjang
+    const p = G.p, sx = p.x, sy = p.y - 7;
+    for (let k = 0; k < 16; k++) { const a = tryMove(p, dx * s.dist / 16, 0, hitP), b = tryMove(p, 0, dy * s.dist / 16, hitP); if (!a && !b) break; }
+    const ex = p.x, ey = p.y - 7, hit = liveMons().filter(m => distSeg(m.x, m.y - 6, sx, sy, ex, ey) < 16);
+    p.inv = Math.max(p.inv, .4); beep(500, .1, 'sawtooth', .03);
+    anim(.7, a => { if (once(a, .1, 'h')) { for (const m of hit) hurt(m, s.dmg, 'netcat'); burst(ex, ey, [C.lb, C.w], 10, 50); } },
+      (b, cx, cy, a) => {
+        const k = a.t / .7; b.globalAlpha = 1 - k; b.strokeStyle = C.lb; b.lineWidth = 2; b.setLineDash([3, 2]); b.lineDashOffset = -a.t * 40;
+        b.beginPath(); b.moveTo(sx - cx, sy - cy); b.lineTo(ex - cx, ey - cy); b.stroke(); b.setLineDash([]);
+        b.fillStyle = C.c; b.fillRect(Math.round(sx - cx) - 2, Math.round(sy - cy) - 2, 4, 4); b.fillRect(Math.round(ex - cx) - 2, Math.round(ey - cy) - 2, 4, 4);
+        b.globalAlpha = 1;
+      });
+  },
+  hydra(s, ox, oy, dx, dy) { // Naga 7 kepala menyembur ke depan
+    const a0 = Math.atan2(dy, dx); G.shake = .2; beep(90, .5, 'sawtooth', .05);
+    anim(1.2, a => {
+      for (const [tt, k] of [[.45, 1], [.65, 2], [.85, 3]]) if (once(a, tt, k)) {
+        const p = G.p;
+        for (const m of liveMons()) { const d = Math.hypot(m.x - p.x, m.y - 6 - (p.y - 8)); if (d < s.len + 12 && angDiff(Math.atan2(m.y - 6 - (p.y - 8), m.x - p.x), a0) < s.spread + .2) hurt(m, s.dmg, 'hydra'); }
+        beep(150 + k * 40, .15, 'sawtooth', .04);
+      }
+      if (a.t > .4 && a.t < .95 && a.heads) for (const [hx, hy, an] of a.heads) if (Math.random() < .6) {
+        const v = 120 + Math.random() * 60, j = (Math.random() - .5) * .3;
+        G.parts.push({ x: hx, y: hy, vx: Math.cos(an + j) * v, vy: Math.sin(an + j) * v, life: .35, max: .35, col: Math.random() < .5 ? C.o : C.y, drag: true });
+      }
+    }, (b, cx, cy, a) => {
+      const k = Math.min(1, a.t / .35), out = a.t > a.dur - .25 ? (a.dur - a.t) / .25 : 1, L = s.len * .5 * k * out;
+      const bx = G.p.x + Math.cos(a0) * 6, by = G.p.y - 8; a.heads = [];
+      b.fillStyle = C.dg; b.beginPath(); b.arc(bx - cx, by - cy, 6 * k, 0, Math.PI * 2); b.fill();
+      for (let i = 0; i < 7; i++) {
+        const an = a0 + (i - 3) / 3 * s.spread, wob = Math.sin(a.t * 14 + i * 1.7) * 2;
+        const hx = bx + Math.cos(an) * L, hy = by + Math.sin(an) * L + wob;
+        const qx = bx + Math.cos(a0) * L * .35, qy = by + Math.sin(a0) * L * .35 - 8;
+        b.beginPath(); b.moveTo(bx - cx, by - cy); b.quadraticCurveTo(qx - cx, qy - cy, hx - cx, hy - cy);
+        b.strokeStyle = C.dg; b.lineWidth = 4; b.stroke(); b.strokeStyle = C.g; b.lineWidth = 2; b.stroke();
+        b.save(); b.translate(Math.round(hx - cx), Math.round(hy - cy)); b.rotate(an);
+        const R = (x, y, w, h, c) => { b.fillStyle = c; b.fillRect(x, y, w, h); };
+        const open = a.t > .4 && a.t < .95;
+        R(-2, -3, 7, 6, C.g); R(5, -3, 4, 3, C.lg); R(5, open ? 1 : 0, 4, 2, C.g);
+        if (open) R(5, -1, 3, 2, C.r);
+        R(1, -2, 2, 1, C.y); R(-2, -4, 2, 1, C.lg); R(1, -4, 2, 1, C.lg);
+        b.restore();
+        a.heads.push([hx + Math.cos(an) * 8, hy + Math.sin(an) * 8, an]);
+      }
+    });
+  },
+  john(s, ox, oy, dx, dy) { // The Ripper: tiga cakaran
+    const a0 = Math.atan2(dy, dx), tx = ox + dx * 24, ty = oy + dy * 24;
+    anim(.8, a => {
+      for (const [tt, i] of [[.15, 0], [.27, 1], [.39, 2]]) if (once(a, tt, i)) {
+        for (const m of liveMons()) if (Math.hypot(m.x - tx, m.y - 7 - ty) < s.rad) hurt(m, s.dmg / 3, 'john');
+        G.shake = .12; beep(700 - i * 120, .08, 'sawtooth', .04);
+      }
+    }, (b, cx, cy, a) => {
+      const p = G.p, fa = Math.min(1, a.t / .1) * Math.min(1, (a.dur - a.t) / .2);
+      b.globalAlpha = fa; b.drawImage(SPR.npc.john, Math.round(p.x - dx * 14 - dy * 10 - 8 - cx), Math.round(p.y - dy * 6 - 15 - cy)); b.globalAlpha = 1;
+      for (let i = 0; i < 3; i++) {
+        const st = .15 + i * .12; if (a.t < st - .06) continue;
+        const k = Math.min(1, (a.t - st + .06) / .08), fade = Math.max(0, 1 - (a.t - st) / .5);
+        const pa = a0 + Math.PI / 2 + .5, off = (i - 1) * 7, mx = tx + Math.cos(a0) * off - cx, my = ty + Math.sin(a0) * off - cy;
+        const ux = Math.cos(pa) * 18, uy = Math.sin(pa) * 18;
+        b.globalAlpha = fade; b.beginPath(); b.moveTo(mx - ux, my - uy); b.lineTo(mx - ux + ux * 2 * k, my - uy + uy * 2 * k);
+        b.strokeStyle = C.r; b.lineWidth = 3; b.stroke(); b.strokeStyle = C.w; b.lineWidth = 1; b.stroke(); b.globalAlpha = 1;
+      }
+    });
+  },
+  wireshark(s, ox, oy, dx, dy) { // Sirip Hiu menembus malware
+    const f = { x: ox + dx * 8, y: oy + 6 + dy * 8 }, hit = new Set();
+    beep(220, .3, 'triangle', .04);
+    anim(s.range / s.spd, (a, dt) => {
+      f.x += dx * s.spd * dt; f.y += dy * s.spd * dt;
+      if (a.t > .15 && blocked(f.x, f.y)) { a.t = a.dur; burst(f.x, f.y, [C.lb, C.w], 10, 40); return; }
+      if (Math.random() < .5) G.parts.push({ x: f.x + (Math.random() - .5) * 8, y: f.y, vx: -dx * 20, vy: -dy * 20 - 10, life: .3, max: .3, col: C.lb, drag: true });
+      for (const m of liveMons()) if (!hit.has(m) && Math.hypot(m.x - f.x, m.y - f.y) < 15) {
+        hit.add(m); hurt(m, s.dmg, 'wireshark'); G.cpu = Math.min(maxCPU(), G.cpu + 6); floatText(G.p.x, G.p.y - 22, '+6 CPU', C.c);
+      }
+    }, (b, cx, cy) => {
+      const x = Math.round(f.x - cx), y = Math.round(f.y - cy), dir = dx < 0 ? -1 : 1;
+      b.fillStyle = 'rgba(65,166,246,.45)'; b.beginPath(); b.ellipse(x, y + 1, 9, 3, 0, 0, Math.PI * 2); b.fill();
+      b.fillStyle = C.lgr; b.beginPath(); b.moveTo(x - 6 * dir, y); b.lineTo(x + 3 * dir, y - 11); b.lineTo(x + 5 * dir, y); b.closePath(); b.fill();
+      b.strokeStyle = C.w; b.lineWidth = 1; b.beginPath(); b.moveTo(x + 3 * dir, y - 11); b.lineTo(x + 5 * dir, y); b.stroke();
+    });
+  },
+  hashcat(s, ox, oy) { // Kucing GPU melompat berantai
+    const pts = [[ox, oy]], tg = [], pool = liveMons().filter(m => !m.disguised && m.type !== 'warden');
+    let cxp = ox, cyp = oy;
+    while (tg.length < s.n) {
+      let best = null, bd = s.range;
+      for (const m of pool) { if (tg.includes(m)) continue; const d = Math.hypot(m.x - cxp, m.y - cyp); if (d < bd) { bd = d; best = m; } }
+      if (!best) break; tg.push(best); cxp = best.x; cyp = best.y - 6; pts.push([cxp, cyp]);
+    }
+    if (!tg.length) { toast('Kucing GPU tidak menemukan target', 'Dekati malware dulu.', 1500); beep(140, .08); return false; }
+    const hop = .2;
+    anim(tg.length * hop + .35, a => {
+      for (let j = 0; j < tg.length; j++) if (once(a, (j + 1) * hop, j)) { hurt(tg[j], s.dmg, 'hashcat'); burst(pts[j + 1][0], pts[j + 1][1], [C.o, C.y], 8, 40); beep(900 + j * 100, .05, 'square', .03); }
+    }, (b, cx, cy, a) => {
+      const j = Math.min(tg.length - 1, Math.floor(a.t / hop)), k = Math.min(1, (a.t - j * hop) / hop);
+      const [x0, y0] = pts[j], [x1, y1] = pts[j + 1], h = a.t > tg.length * hop ? 0 : Math.sin(k * Math.PI) * 14;
+      const x = x0 + (x1 - x0) * k, y = y0 + (y1 - y0) * k;
+      b.globalAlpha = a.t > tg.length * hop ? Math.max(0, 1 - (a.t - tg.length * hop) / .35) : 1;
+      b.drawImage(SPR.skill.hashcat, Math.round(x - 6 - cx), Math.round(y - 8 - h - cy), 12, 12); b.globalAlpha = 1;
+    });
+  },
+  sqlmap(s, ox, oy, dx, dy) { // DROP TABLE dari langit
+    const [tx, ty] = skillTarget(ox, oy, dx, dy, s.range, 80);
+    beep(1200, .4, 'sine', .03);
+    anim(1, a => {
+      if (once(a, .5, 'land')) {
+        for (const m of liveMons()) if (Math.hypot(m.x - tx, m.y - 7 - ty) < s.rad) { hurt(m, s.dmg, 'sqlmap'); m.stun = Math.max(m.stun || 0, 1.5); }
+        G.shake = .35; burst(tx, ty, [C.lg, C.w, C.lbr], 24, 90); floatText(tx, ty - 24, 'DROP TABLE', C.lg); beep(80, .35, 'sawtooth', .06);
+      }
+    }, (b, cx, cy, a) => {
+      const k = Math.min(1, a.t / .5), y = ty - 100 * (1 - k * k), x = tx - cx;
+      b.fillStyle = 'rgba(0,0,0,.35)'; b.beginPath(); b.ellipse(x, ty + 4 - cy, 6 + 8 * k, 2 + 2 * k, 0, 0, Math.PI * 2); b.fill();
+      b.globalAlpha = a.t > .5 ? Math.max(0, 1 - (a.t - .5) / .5) : 1;
+      const R = (xx, yy, w, h, c) => { b.fillStyle = c; b.fillRect(Math.round(x + xx), Math.round(y - cy + yy), w, h); };
+      R(-12, -8, 24, 10, C.w); R(-12, -8, 24, 3, C.g); R(-12, -3, 24, 1, C.lgr); R(-12, 0, 24, 1, C.lgr); R(-5, -5, 1, 7, C.lgr); R(3, -5, 1, 7, C.lgr);
+      R(-11, 2, 2, 5, C.lbr); R(9, 2, 2, 5, C.lbr);
+      if (a.t > .5) ring(b, x, ty - cy, s.rad * Math.min(1, (a.t - .5) * 4), C.lg, 2);
+      b.globalAlpha = 1;
+    });
+  },
+  'aircrack-ng'(s) { // Gelombang WiFi raksasa + stun
+    G.shake = .25; beep(300, .5, 'sine', .05);
+    anim(1.1, a => {
+      if (once(a, .25, 'h')) for (const m of liveMons()) if (Math.hypot(m.x - G.p.x, m.y - G.p.y) < s.rad) { hurt(m, s.dmg, 'aircrack-ng'); m.stun = Math.max(m.stun || 0, 2); }
+    }, (b, cx, cy, a) => {
+      const x = G.p.x - cx, y = G.p.y - 7 - cy;
+      for (const off of [0, .15, .3]) {
+        const k = (a.t - off) / .7; if (k <= 0 || k >= 1) continue;
+        b.globalAlpha = 1 - k; b.strokeStyle = off ? C.lb : C.c; b.lineWidth = 3;
+        for (let q = 0; q < 4; q++) { b.beginPath(); b.arc(x, y, s.rad * k, q * Math.PI / 2 + .25, q * Math.PI / 2 + Math.PI / 2 - .25); b.stroke(); }
+      }
+      b.globalAlpha = 1;
+    });
+  },
+  metasploit(s, ox, oy, dx, dy) { // Exploit: isi daya lalu sinar raksasa
+    const x1 = ox + dx * s.len, y1 = oy + dy * s.len;
+    beep(200, .4, 'sawtooth', .03); setTimeout(() => beep(400, .3, 'sawtooth', .03), 200);
+    anim(1.05, a => {
+      if (a.t < .4) for (let i = 0; i < 3; i++) { const an = Math.random() * Math.PI * 2, r = 22; G.parts.push({ x: ox + Math.cos(an) * r, y: oy + Math.sin(an) * r, vx: -Math.cos(an) * 60, vy: -Math.sin(an) * 60, life: .3, max: .3, col: Math.random() < .5 ? C.r : C.o }); }
+      if (once(a, .4, 'fire')) {
+        for (const m of W.mons) if (!m.dead && distSeg(m.x, m.y - 8, ox, oy, x1, y1) < 18) hurt(m, s.dmg, 'metasploit');
+        G.shake = .5; flash(); beep(60, .6, 'sawtooth', .07);
+      }
+    }, (b, cx, cy, a) => {
+      if (a.t < .4) { ring(b, ox - cx, oy - cy, 3 + a.t * 20, C.r, 2); b.fillStyle = C.y; b.fillRect(Math.round(ox - cx) - 1, Math.round(oy - cy) - 1, 3, 3); return; }
+      const k = (a.t - .4) / .65, w = 12 * (1 - k) + 1;
+      b.globalAlpha = 1 - k * .7; b.lineCap = 'round';
+      b.strokeStyle = C.r; b.lineWidth = w + 4; b.beginPath(); b.moveTo(ox - cx, oy - cy); b.lineTo(x1 - cx, y1 - cy); b.stroke();
+      b.strokeStyle = C.o; b.lineWidth = w; b.stroke(); b.strokeStyle = C.w; b.lineWidth = Math.max(1, w / 3); b.stroke();
+      b.lineCap = 'butt'; b.globalAlpha = 1;
+    });
+  },
+};
+
+function hurt(m, mult, tool) {
+  if (m.dead) return;
+  if (m.disguised) revealTrojan(m);
+  if (m.type === 'warden' && tool !== 'metasploit') { floatText(m.x, m.y - 34, 'IMMUNE', C.lgr); return; } // hanya skill metasploit
+  const def = MON[m.type];
+  let d = atk() * mult * (.85 + Math.random() * .3), tag = '';
+  if (def.weak === tool) { d *= 2; tag = 'WEAK '; }
+  if (m.scan > 0) d *= 1.3;
+  if (G.crit) { d *= 3; G.crit = false; tag += 'CRIT '; G.shake = .2; }
+  d = Math.max(1, Math.round(d)); m.hp -= d; m.hit = .1; m.stun = Math.max(m.stun, .15);
+  const a = Math.atan2(m.y - G.p.y, m.x - G.p.x);
+  for (let k = 0; k < 4; k++) { tryMove(m, Math.cos(a) * 1.5, 0, hitM); tryMove(m, 0, Math.sin(a) * 1.5, hitM); }
+  floatText(m.x + (Math.random() - .5) * 8, m.y - SPR.mon[m.type].r[0].height, tag + d, tag ? C.y : C.w);
+  beep(250 + Math.random() * 80, .04, 'square', .03);
+  if (m.hp <= 0) killMon(m);
+}
+function killMon(m) {
+  m.dead = true; m.respawn = 45;
+  burst(m.x, m.y - 8, [C.w, C.c, C.lg, C.y], 22, 80);
+  beep(180, .15, 'square', .04); setTimeout(() => beep(90, .2, 'square', .04), 80);
+  const exp = Math.max(1, Math.round((5 + m.lv * 3) * Math.max(.3, Math.min(1.6, 1 + (m.lv - G.lv) * .1))));
+  floatText(m.x, m.y - 26, `+${exp} EXP`, C.y);
+  gainExp(exp);
+  const r = Math.random();
+  if (r < .22) dropBox(m);
+  else if (r < .4) { const it = Math.random() < .55 ? 'Patch Kit' : 'ransum CPU'; addItem(it); toast('Item didapat', it, 1800); }
+}
+function dropBox(m) {
+  let tx = Math.floor(m.x / TS), ty = Math.floor((m.y - 4) / TS);
+  const ok = (x, y) => inb(x, y) && !W.solid[idx(x, y)] && Math.hypot(x * TS + 8 - G.p.x, y * TS + 12 - G.p.y) > 12;
+  if (!ok(tx, ty)) { let f = false; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) if (ok(tx + a, ty + b)) { tx += a; ty += b; f = true; break; } if (!f) return; }
+  const reg = W.reg[idx(tx, ty)];
+  const locks = [['password'], ['password', 'port', 'password'], ['hash'], ['db', 'password'], ['hash', 'db']][reg];
+  const b = { id: 10000 + W.boxes.length, x: tx, y: ty, lock: locks[(Math.random() * locks.length) | 0], lv: m.lv, opened: false, drop: true, code: (0x1000 + (Math.random() * 0xEFFF | 0)).toString(16) };
+  W.boxes.push(b); W.solid[idx(tx, ty)] = 1; W.occ[idx(tx, ty)] = 1;
+  INTER.push({ kind: 'box', ref: b, x: tx * TS + 8, y: ty * TS + 12, label: 'Buka' });
+  burst(tx * TS + 8, ty * TS + 8, [C.y, C.w], 12, 40);
+  toast(`${MON[m.type].name} menjatuhkan Locked Box!`, `Kunci: ${LOCK_NAME[b.lock]}`, 2200);
+}
+function damagePlayer(n, from) {
+  const p = G.p; if (p.inv > 0 || G.mode !== 'play') return;
+  if (G.shield > 0) { n = Math.max(1, Math.round(n * .25)); floatText(p.x + 8, p.y - 30, 'BLOCK', C.lg); }
+  G.hp -= n; p.inv = .7; G.sinceHit = 0; G.shake = .2; flash(true);
+  floatText(p.x, p.y - 22, '-' + n, C.r); beep(110, .12, 'sawtooth', .05);
+  if (from) {
+    const dx = p.x - from.x, dy = p.y - from.y, d = Math.hypot(dx, dy) || 1;
+    for (let k = 0; k < 8; k++) { tryMove(p, dx / d * 2, 0, hitP); tryMove(p, 0, dy / d * 2, hitP); }
+  }
+  if (G.hp <= 0) { crash(); return; }
+  if (G.flags.john && G.hp < maxHP() * .3 && G.t > G.lowClueAt) { G.lowClueAt = G.t + 90; setTimeout(() => { if (G.mode === 'play') johnClue(CLUES.low); }, 250); }
+  updateBars();
+}
+function crash() {
+  G.hp = 0; G.mode = 'crash'; G.crashT = 2.2; G.shots = []; G.anims = []; G.bombs = [];
+  banner('SYSTEM CRASH', 'Integrity habis. Memulihkan dari checkpoint terakhir...', '#b13e53');
+  beep(220, .3, 'sawtooth', .05); setTimeout(() => beep(110, .5, 'sawtooth', .05), 250);
+  updateBars();
+}
+function respawnPlayer() {
+  const cp = G.flags.cp || [VIL.x, VIL.y + 3];
+  G.p.x = cp[0] * TS + 8; G.p.y = cp[1] * TS + 10; G.p.dir = 'down'; G.p.inv = 2;
+  G.hp = maxHP(); G.cpu = maxCPU(); G.mode = 'play';
+  G.cam.x = G.p.x - VW / 2; G.cam.y = G.p.y - VH / 2;
+  toast('Sistem dipulihkan', 'Kamu bangun di checkpoint terakhir.');
+  updateBars();
+}
+
+// ---------------- ANIMASI TOOLS (buka box) ----------------
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const term = $('term'), lockCv = $('lockCv'), lctx = lockCv.getContext('2d');
+let LOCK = { open: false, shake: 0, col: C.y, glow: 0 };
+function drawLock() {
+  const g = lctx, R = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+  g.clearRect(0, 0, 24, 24);
+  const ox = Math.round(LOCK.shake), sh = C.lgr;
+  if (LOCK.glow > 0) { g.globalAlpha = LOCK.glow; R(0, 0, 24, 24, '#16301f'); g.globalAlpha = 1; }
+  if (LOCK.open) { R(6 + ox, 0, 2, 11, sh); R(8 + ox, 0, 8, 2, sh); R(16 + ox, 0, 2, 5, sh); }
+  else { R(6 + ox, 3, 2, 8, sh); R(16 + ox, 3, 2, 8, sh); R(8 + ox, 1, 8, 2, sh); R(7 + ox, 2, 1, 1, sh); R(16 + ox, 2, 1, 1, sh); }
+  R(4 + ox, 10, 16, 12, LOCK.col); R(5 + ox, 11, 14, 2, C.w); R(4 + ox, 20, 16, 2, C.k + '66');
+  R(11 + ox, 14, 2, 2, C.k); R(11 + ox, 16, 2, 3, C.k);
+  if (LOCK.open) R(10 + ox, 14, 4, 1, C.lg);
+}
+function tline(text, cls) {
+  const d = document.createElement('div'); d.className = cls || ''; d.textContent = text; term.appendChild(d);
+  while (term.children.length > 10) term.removeChild(term.firstChild);
+  return d;
+}
+function shakeLock() { LOCK.shake = (Math.random() < .5 ? -1 : 1) * 2; drawLock(); setTimeout(() => { LOCK.shake = 0; drawLock(); }, 50); }
+function unlockLock() { LOCK.open = true; LOCK.glow = .9; drawLock(); chime(); }
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0;[a[i], a[j]] = [a[j], a[i]]; } return a; };
+const PWLIST = ['123456', 'password', 'qwerty', 'admin', 'letmein', 'iloveyou', 'dragon', 'monkey', '111111', 'abc123', 'sunshine', 'master', 'welcome', 'shadow', 'root', 'toor', 'passw0rd', 'hunter2', 'trustno1', 'football', 'princess', 'batman', 'superman', 'qwerty123', '1q2w3e4r', 'zaq12wsx', 'login', 'changeme', 'guest', 'default'];
+
+const HACK = {
+  async hydra(b) {
+    tline(`hydra -l admin -P rockyou.txt box://${b.code}`, 'cmd'); await sleep(450);
+    tline('[DATA] max 16 tasks, 14344399 login tries (l:1/p:14344399)', 'dim'); await sleep(400);
+    const pw = b.tut ? 's3ns3i!' : ['cyb3r2026', 'n3tw0rk', 'r00tme', 'p4ck3t', 'l0calh0st'][b.id % 5];
+    const tries = shuffle(PWLIST).slice(0, 24);
+    for (let k = 0; k < tries.length; k++) {
+      tline(`[ATTEMPT] login "admin" - pass "${tries[k]}" - ${k + 1} of 14344399`, 'bad');
+      shakeLock(); beep(200 + k * 25, .03, 'square', .02);
+      await sleep(Math.max(35, 240 - k * 14));
+    }
+    tline(`[80][box] host: ${b.code}   login: admin   password: ${pw}`, 'good'); unlockLock();
+    tline('1 of 1 target successfully completed, 1 valid password found', 'dim');
+  },
+  async hashcat(b) { return HACK.john(b, true); },
+  async john(b, hc) {
+    if (hc) { tline('hashcat -m 3200 box.hash rockyou.txt', 'cmd'); await sleep(400); tline('Hash.Mode........: 3200 (bcrypt $2*$, Blowfish (Unix))', 'dim'); await sleep(350); }
+    else { tline('john --wordlist=rockyou.txt box.hash', 'cmd'); await sleep(400); tline('Loaded 1 password hash (bcrypt [Blowfish 32/64 X3])', 'dim'); await sleep(350); }
+    const target = 'h4ckm3!', cs = 'abcdefghijklmnopqrstuvwxyz0123456789!@#$';
+    const live = tline('', 'live'); let locked = 0;
+    for (let s = 0; locked < target.length; s++) {
+      let rest = ''; for (let i = locked; i < target.length; i++) rest += cs[Math.random() * cs.length | 0];
+      live.innerHTML = `<span class="ok">${target.slice(0, locked)}</span>${rest}`;
+      if (s % 8 === 7) { locked++; shakeLock(); beep(300 + locked * 80, .05); }
+      await sleep(45);
+    }
+    live.innerHTML = `<span class="ok">${target}</span>`;
+    tline(`${target}          (box_${b.code})`, 'good'); unlockLock();
+    tline(hc ? 'Status...........: Cracked' : '1g 0:00:00:07 DONE  Session completed', 'dim');
+  },
+  async nmap(b) {
+    tline(`nmap -sV -p- box_${b.code}`, 'cmd'); await sleep(400);
+    tline('Starting Nmap 7.95 ( https://nmap.org )', 'dim'); await sleep(300);
+    const ports = shuffle([[21, 'ftp'], [22, 'ssh'], [23, 'telnet'], [25, 'smtp'], [80, 'http'], [110, 'pop3'], [443, 'https'], [3306, 'mysql'], [8080, 'http-proxy']]);
+    for (const [p, s] of ports) { tline(`${String(p).padEnd(5)}/tcp  ${Math.random() < .5 ? 'closed  ' : 'filtered'}  ${s}`, 'bad'); shakeLock(); beep(900, .02); await sleep(170); }
+    tline('1337 /tcp  open      boxd 2.0', 'good'); unlockLock();
+    tline('Nmap done: 1 IP address (1 host up) scanned', 'dim');
+  },
+  async sqlmap(b) {
+    tline(`sqlmap -u "box://${b.code}/db?id=1" --dump`, 'cmd'); await sleep(400);
+    const tests = ["AND boolean-based blind - WHERE or HAVING clause", "MySQL >= 5.0 error-based", "time-based blind (SLEEP)", "UNION query (NULL) - 1 to 10 columns"];
+    for (const t of tests.slice(0, 3)) { tline(`[INFO] testing '${t}'`, 'dim'); await sleep(300); tline(`[WARNING] parameter 'id' not injectable with this technique`, 'bad'); shakeLock(); await sleep(250); }
+    tline(`[INFO] testing '${tests[3]}'`, 'dim'); await sleep(350);
+    tline("[INFO] parameter 'id' is vulnerable!  payload: id=1' OR 1=1 -- -", 'good'); unlockLock();
+    for (const l of ['+----+-----------+', '| id | loot      |', '+----+-----------+', '|  1 | box_' + b.code.padEnd(5) + ' |', '+----+-----------+']) { tline(l, 'dim'); await sleep(90); }
+  },
+};
+// Tool yang salah: perintah tetap jalan, tapi gagal. Baris terakhir menjelaskan kenapa.
+const FAIL = {
+  ping: b => [[`ping -c 3 box_${b.code}`, 'cmd'], ['64 bytes from box_' + b.code + ': icmp_seq=1 ttl=64 time=0.4 ms', 'dim'], ['3 packets transmitted, 3 received, 0% packet loss', 'dim'],
+    ['ping cuma mengecek apakah target hidup. Gembok tidak tersentuh.', 'why']],
+  nmap: b => [[`nmap -sV -p- box_${b.code}`, 'cmd'], ['Starting Nmap 7.95 ( https://nmap.org )', 'dim'], ['80   /tcp  open  boxd-auth', 'dim'], ['Nmap done: 1 IP address (1 host up) scanned', 'dim'],
+    ['nmap hanya memetakan port. Port box ini sudah terbuka, masalahnya ada di gemboknya.', 'why']],
+  netcat: b => [[`nc -v box_${b.code} 1337`, 'cmd'], ['Connection to box_' + b.code + ' 1337 port [tcp/*] succeeded!', 'dim'], ['LOCKED> _', 'dim'], ['(connection closed by remote host)', 'bad'],
+    ['netcat cuma membuka koneksi mentah. Dia tidak bisa menebak atau memecahkan apa pun.', 'why']],
+  hydra: b => [[`hydra -l admin -P rockyou.txt box://${b.code}`, 'cmd'],
+    b.lock === 'port' ? ['[ERROR] could not connect to box://' + b.code + ': all ports closed', 'bad'] : b.lock === 'hash' ? ['[ERROR] target tidak punya form login, hanya file box.hash', 'bad'] : ['[ERROR] tidak ada form login, input langsung ke database', 'bad'],
+    ['0 of 1 target completed, 0 valid password found', 'bad'], ['hydra menebak password lewat form login. Box ini tidak punya form login yang bisa ditebak.', 'why']],
+  john: b => [['john --wordlist=rockyou.txt box.dump', 'cmd'], ['No password hashes loaded (see FAQ)', 'bad'], ['john memecahkan HASH secara offline. Box ini tidak menyimpan hash.', 'why']],
+  hashcat: b => [['hashcat -m 3200 box.dump rockyou.txt', 'cmd'], ['No hashes loaded.', 'bad'], ['hashcat juga pemecah HASH. Di box ini tidak ada hash yang bisa dipecahkan.', 'why']],
+  wireshark: b => [['wireshark -i eth0 -k', 'cmd'], ['Capturing on eth0 ...', 'dim'], ['0 packets captured', 'bad'], ['wireshark menyadap lalu lintas jaringan. Box yang diam tidak mengirim paket apa pun.', 'why']],
+  sqlmap: b => [[`sqlmap -u "box://${b.code}/?id=1" --dump`, 'cmd'], ['[INFO] testing connection to the target URL', 'dim'], ["[CRITICAL] all tested parameters do not appear to be injectable", 'bad'],
+    ['sqlmap menyerang DATABASE lewat input yang tidak difilter. Box ini tidak punya database.', 'why']],
+  'aircrack-ng': b => [['aircrack-ng -w rockyou.txt box.cap', 'cmd'], ['No networks found, exiting.', 'bad'], ['aircrack-ng memecahkan password WiFi. Box ini bukan jaringan nirkabel.', 'why']],
+  metasploit: b => [['msf6 > use exploit/multi/box_unlock', 'cmd'], ['[*] Started reverse TCP handler', 'dim'], ['[*] Exploit completed, but no session was created.', 'bad'],
+    ['metasploit butuh celah keamanan yang cocok. Gembok sederhana ini lebih cepat dibuka tool khusus.', 'why']],
+};
+async function failHack(tool, b) {
+  const lines = FAIL[tool](b);
+  for (const [t, c] of lines) {
+    if (c === 'why') { await sleep(250); tline('[?] ' + t, 'why'); break; }
+    tline(t, c); if (c === 'bad') { shakeLock(); beep(140, .12, 'sawtooth', .03); }
+    await sleep(c === 'cmd' ? 450 : 380);
+  }
+}
+async function runHack(tool, b, ok, done) {
+  G.mode = 'hack'; G.hackDone = false; G.hackCb = done;
+  term.innerHTML = ''; LOCK = { open: false, shake: 0, col: LOCK_COL[b.lock], glow: 0 }; drawLock();
+  $('htitle').textContent = `${tool.toUpperCase()} · Locked Box [${LOCK_NAME[b.lock]}]`;
+  $('hfoot').textContent = 'menjalankan ' + tool + '...';
+  $('hack').hidden = false;
+  await sleep(250);
+  if (ok) await HACK[tool](b); else await failHack(tool, b);
+  await sleep(300);
+  $('hfoot').textContent = ok ? 'BOX TERBUKA!  [E] ambil isinya' : 'GAGAL! Box masih terkunci.  [E] tutup';
+  G.hackDone = true;
+}
+function closeHack() { $('hack').hidden = true; G.mode = 'play'; const cb = G.hackCb; G.hackCb = null; if (cb) cb(); }
+
+// ---------------- PETA BESAR ----------------
+function openMap() {
+  G.mode = 'map'; $('bigmap').hidden = false;
+  const c = $('bigCv'), k = 4; c.width = MW * k; c.height = MH * k;
+  const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+  g.drawImage(W.mini, 0, 0, MW * k, MH * k);
+  g.textAlign = 'center';
+  REGIONS.forEach((r, i) => {
+    const [x, y] = W.centers[i];
+    g.font = '10px "Press Start 2P", monospace';
+    g.fillStyle = '#000a'; const w = g.measureText(r.name).width + 12; g.fillRect(x * k - w / 2, y * k - 14, w, 30);
+    g.fillStyle = r.col; g.fillText(r.name, x * k, y * k);
+    g.fillStyle = '#ffcd75'; g.font = '8px "Press Start 2P", monospace'; g.fillText(r.lv, x * k, y * k + 12);
+  });
+  for (const kq of W.kiosks) { g.fillStyle = C.lg; g.fillRect(kq.x * k - 3, kq.y * k - 3, 7, 7); }
+  const px = G.p.x / TS * k, py = G.p.y / TS * k;
+  g.fillStyle = C.k; g.fillRect(px - 5, py - 5, 10, 10); g.fillStyle = C.w; g.fillRect(px - 3, py - 3, 6, 6);
+  $('legend').innerHTML = REGIONS.map(r => `<span><i style="background:${r.col}"></i>${r.name} <span style="color:#94b0c2">${r.lv}</span></span>`).join('') +
+    `<span><i style="background:${C.lg}"></i>Checkpoint</span><span><i style="background:#fff"></i>Kamu</span>`;
+}
+function closeMap() { $('bigmap').hidden = true; G.mode = 'play'; }
+
+// ---------------- UPDATE ----------------
+function blocked(x, y) { const tx = Math.floor(x / TS), ty = Math.floor(y / TS); if (!inb(tx, ty)) return true; return W.solid[idx(tx, ty)] === 1; }
+function hitP(x, y) { return blocked(x - 4, y - 3) || blocked(x + 4, y - 3) || blocked(x - 4, y + 1) || blocked(x + 4, y + 1); }
+function hitM(x, y) { return blocked(x - 3, y - 2) || blocked(x + 3, y - 2) || blocked(x - 3, y + 1) || blocked(x + 3, y + 1); }
+function tryMove(e, dx, dy, hit) { if (!hit(e.x + dx, e.y + dy)) { e.x += dx; e.y += dy; return true; } return false; }
+
+function movePlayer(dt) {
+  const p = G.p; let ix = 0, iy = 0;
+  if (down('ArrowLeft', 'KeyA')) ix--; if (down('ArrowRight', 'KeyD')) ix++;
+  if (down('ArrowUp', 'KeyW')) iy--; if (down('ArrowDown', 'KeyS')) iy++;
+  const run = down('ShiftLeft', 'ShiftRight'), sp = run ? 108 : 68;
+  if (ix || iy) {
+    const keep = (p.dir === 'left' && ix < 0) || (p.dir === 'right' && ix > 0) || (p.dir === 'up' && iy < 0) || (p.dir === 'down' && iy > 0);
+    if (!(p.aimT > 0) && !(ix && iy && keep)) p.dir = ix ? (ix < 0 ? 'left' : 'right') : (iy < 0 ? 'up' : 'down');
+    const l = Math.hypot(ix, iy); ix /= l; iy /= l;
+    tryMove(p, ix * sp * dt, 0, hitP); tryMove(p, 0, iy * sp * dt, hitP);
+    p.moving = true; p.anim += dt * (run ? 1.5 : 1);
+  } else { p.moving = false; p.anim = 0; }
+  if (p.inv > 0) p.inv -= dt;
+  if (p.atkT > 0) p.atkT -= dt;
+  if (p.use && (p.use.t += dt) >= p.use.dur) p.use = null;
+  if (p.aimT > 0) p.aimT -= dt;
+}
+
+function combat(dt) {
+  for (const k in G.cds) if (G.cds[k] > 0) G.cds[k] -= dt;
+  const nl = findLock();
+  if (nl && nl !== G.lock) { G.lockT = 0; beep(1200, .03, 'square', .015); }
+  G.lock = nl; G.lockT = (G.lockT || 0) + dt;
+  // klik kiri memakai item yang dipegang. Item serang bisa ditahan, item bertahan sekali klik.
+  const held = G.hot[G.sel], hg = held && GEAR[held];
+  if (hg && (hg.type === 'serang' ? down('Mouse0') : G.press)) useGear(held);
+  G.press = false;
+  for (const bm of G.bombs) {
+    bm.t += dt; if (bm.t < bm.dur) continue;
+    bm.done = true; const s = bm.s;
+    G.fx.push({ k: 'wave', x: bm.x1, y: bm.y1, max: s.rad, col: s.col, t: 0, dur: .4 });
+    burst(bm.x1, bm.y1, [C.o, C.y, C.w], 20, 80);
+    for (const m of liveMons()) if (Math.hypot(m.x - bm.x1, m.y - 7 - bm.y1) < s.rad) { if (s.scan) m.scan = s.scan; hurt(m, s.dmg, bm.n); }
+    G.shake = .2; beep(120, .25, 'sawtooth', .05);
+  }
+  G.bombs = G.bombs.filter(b => !b.done);
+  if (G.shield > 0) G.shield -= dt;
+  G.sinceHit += dt;
+  if (G.stealth > 0) G.stealth -= dt;
+  G.cpu = Math.min(maxCPU(), G.cpu + 5 * dt);
+  if (G.sinceHit > 5) G.hp = Math.min(maxHP(), G.hp + 2 * dt);
+  const ms = liveMons();
+  for (const s of G.shots) {
+    const step = Math.hypot(s.vx, s.vy) * dt;
+    s.x += s.vx * dt; s.y += s.vy * dt; s.left -= step;
+    if (blocked(s.x, s.y + 6)) { s.left = 0; burst(s.x, s.y, [s.col], 4, 30); continue; }
+    for (const m of ms) {
+      if (m.dead) continue;
+      const h = SPR.mon[m.type].r[0].height;
+      if (Math.abs(m.x - s.x) < h * .4 + 2 && Math.abs(m.y - h * .4 - s.y) < h * .45 + 2) { hurt(m, s.dmg, s.tool); s.left = 0; burst(s.x, s.y, [s.col, C.w], 5, 40); break; }
+    }
+  }
+  G.shots = G.shots.filter(s => s.left > 0);
+}
+
+function updMonsters(dt) {
+  const p = G.p;
+  for (const m of W.mons) {
+    if (m.dead) {
+      m.respawn -= dt;
+      if (m.respawn <= 0 && Math.hypot(p.x - m.hx, p.y - m.hy) > 260) { m.dead = false; m.hp = m.maxhp; m.x = m.hx; m.y = m.hy; m.stun = 0; m.scan = 0; }
+      continue;
+    }
+    m.anim += dt; if (m.hit > 0) m.hit -= dt; if (m.scan > 0) m.scan -= dt; if (m.cd > 0) m.cd -= dt;
+    const dx = p.x - m.x, dy = p.y - m.y, d = Math.hypot(dx, dy);
+    if (d > 420) continue;
+    if (G.flags.john && !m.disguised && d < 85 && !G.flags['seen_' + m.type]) { G.flags['seen_' + m.type] = true; johnClue(CLUES.mon[m.type]); return; }
+    if (m.type === 'warden') continue;
+    if (m.disguised) { if (d < 26) revealTrojan(m); continue; }
+    if (m.stun > 0) { m.stun -= dt; continue; }
+    const def = MON[m.type];
+    const aggro = d < 72 && G.stealth <= 0 && Math.hypot(m.x - m.hx, m.y - m.hy) < 170;
+    let tx, ty, sp = def.spd;
+    if (aggro) { tx = dx / d; ty = dy / d; sp *= 1.25; if (d < 10) { tx = 0; ty = 0; } }
+    else {
+      m.t -= dt;
+      if (m.t <= 0) {
+        m.t = 1 + Math.random() * 2.5;
+        const hd = Math.hypot(m.hx - m.x, m.hy - m.y);
+        if (hd > 80) { m.wx = (m.hx - m.x) / hd; m.wy = (m.hy - m.y) / hd; }
+        else if (Math.random() < .4) { m.wx = 0; m.wy = 0; }
+        else { const a = Math.random() * Math.PI * 2; m.wx = Math.cos(a); m.wy = Math.sin(a); }
+      }
+      tx = m.wx; ty = m.wy; sp *= .55;
+    }
+    if (tx || ty) {
+      if (!tryMove(m, tx * sp * dt, 0, hitM)) m.wx = -m.wx;
+      if (!tryMove(m, 0, ty * sp * dt, hitM)) m.wy = -m.wy;
+      if (Math.abs(tx) > .1) m.face = tx < 0 ? -1 : 1;
+    }
+    const reach = def.sz > 16 ? 18 : 13;
+    if (d < reach && m.cd <= 0 && G.stealth <= 0) { m.cd = 1.1; damagePlayer(Math.round((4 + m.lv * 2) * (def.dm || 1)), m); }
+  }
+}
+
+function updRegion(dt) {
+  const tx = Math.floor(G.p.x / TS), ty = Math.floor(G.p.y / TS);
+  const r = W.reg[idx(tx, ty)];
+  if (r !== G.region) {
+    if (r !== G.regPend) { G.regPend = r; G.regT = 0; }
+    G.regT += dt;
+    if (G.regT > .35 || G.region < 0) {
+      G.region = r; G.regT = 0; const R = REGIONS[r];
+      banner(R.name.toUpperCase(), R.lv + ' · ' + R.sub, R.col);
+      $('regName').textContent = R.name; $('regName').style.color = R.col; $('regLv').textContent = R.lv;
+    }
+  } else G.regPend = r;
+  const tgt = G.region >= 0 ? REGIONS[G.region].dark : 0;
+  G.dark += (tgt - G.dark) * Math.min(1, dt * 2);
+}
+
+const PART_DEF = [
+  { col: [C.lg, C.y], n: 5, vy: -4, life: 3, blink: true },
+  { col: [C.c, C.lb, C.w], n: 10, vy: -10, life: 2.5 },
+  { col: [C.lvio, C.vio, C.c], n: 10, vy: -2, life: 1.6, blink: true },
+  { col: ['#6b8250', '#9fd8c8'], n: 8, vy: -6, life: 2.4, fog: true },
+  { col: [C.o, C.y, C.r], n: 14, vy: -16, life: 2 },
+];
+function updParticles(dt) {
+  const def = PART_DEF[Math.max(0, G.region)];
+  if (G.parts.length < 120 && Math.random() < def.n * dt) {
+    G.parts.push({
+      x: G.cam.x + Math.random() * VW, y: G.cam.y + Math.random() * VH, vx: (Math.random() - .5) * 6, vy: def.vy * (.5 + Math.random()),
+      life: def.life, max: def.life, col: def.col[Math.random() * def.col.length | 0], blink: def.blink, fog: def.fog && Math.random() < .3,
+    });
+  }
+  for (const q of G.parts) { q.x += q.vx * dt; q.y += q.vy * dt; q.life -= dt; if (q.drag) { q.vx *= .9; q.vy *= .9; } }
+  G.parts = G.parts.filter(q => q.life > 0);
+  for (const f of G.fx) f.t += dt;
+  G.fx = G.fx.filter(f => f.t < f.dur);
+  for (const t of G.texts) { t.y -= 22 * dt; t.life -= dt; }
+  G.texts = G.texts.filter(t => t.life > 0);
+}
+
+function update(dt) {
+  G.t += dt;
+  if (G.mode === 'play') { movePlayer(dt); combat(dt); updAnims(dt); updMonsters(dt); updRegion(dt); }
+  else if (G.mode === 'dialog') updDialog(dt);
+  else if (G.mode === 'clue') updClue(dt);
+  else if (G.mode === 'crash') { G.crashT -= dt; if (G.crashT <= 0) respawnPlayer(); }
+  if (G.mode !== 'title') { updParticles(dt); updateBars(); }
+  if (G.shake > 0) G.shake -= dt;
+  const tx = G.p.x - VW / 2, ty = G.p.y - 8 - VH / 2;
+  G.cam.x += (tx - G.cam.x) * Math.min(1, dt * 8); G.cam.y += (ty - G.cam.y) * Math.min(1, dt * 8);
+  G.cam.x = Math.max(0, Math.min(MW * TS - VW, G.cam.x)); G.cam.y = Math.max(0, Math.min(MH * TS - VH, G.cam.y));
+}
+
+// ---------------- RENDER ----------------
+function shadow(x, y, w) { bctx.fillStyle = 'rgba(10,6,20,.28)'; bctx.fillRect(x - w / 2, y - 1, w, 2); bctx.fillRect(x - w / 2 + 1, y - 2, w - 2, 4); }
+// ---- item yang dipegang karakter + animasi pemakaiannya ----
+function heldAim() { const p = G.p; return (p.aimT > 0 || p.use) && p.aim ? p.aim : DIRV[p.dir]; }
+function drawHeld(b, cx, cy, bob) {
+  const p = G.p, n = G.hot[G.sel], g = n && GEAR[n];
+  if (!g || !hasGear(n)) return;
+  const u = p.use && p.use.n === n ? p.use : null, k = u ? u.t / u.dur : 0;
+  const [dx, dy] = heldAim(), a = Math.atan2(dy, dx);
+  let hx = p.x + dx * 6, hy = p.y - 6 + bob + dy * 3, rot = 0, sz = 10, px = 8, py = 8, img = SPR.item[g.icon];
+  switch (g.kind) {
+    case 'slash': // pedang: diayun dari satu sisi ke sisi lain
+      hx = p.x + dx * 4; rot = a + Math.PI / 4 + (u ? -1.4 + 2.8 * k : -.7); px = 2; py = 13; sz = 13; break;
+    case 'proj':
+      if (g.arrow) { rot = a; px = 3; py = 7; if (u && k < .5) { hx -= dx * 2; hy -= dy * 2; } } // busur ditarik
+      else if (u) { hy -= 1; } // ping: pinger sedikit diangkat
+      break;
+    case 'throw': if (u && k < .7) return; break; // bom sudah dilempar
+    case 'shield': hx = p.x + dx * 8; hy = p.y - 7 + bob + dy * 4; if (G.shield > 0) sz = 13; break;
+    case 'heal': if (u) { hx = p.x; hy = p.y - 22 - Math.sin(k * Math.PI) * 3; sz = 11; } else sz = 8; break;
+  }
+  const sc = sz / 16;
+  b.save(); b.translate(Math.round(hx - cx), Math.round(hy - cy)); b.rotate(rot);
+  b.drawImage(img, Math.round(-px * sc), Math.round(-py * sc), sz, sz); b.restore();
+  if (n === 'ping' && u) { b.fillStyle = C.c; b.fillRect(Math.round(hx + dx * 6 - cx) - 1, Math.round(hy - 4 + dy * 6 - cy) - 1, 3, 3); }
+}
+// tanda hasil scan nmap: kotak bidik di sekitar box & trojan
+function drawScanMarks(b, cx, cy) {
+  if (!G.scanned.length || G.t > G.scanUntil) return;
+  const fade = Math.min(1, G.scanUntil - G.t), blink = Math.floor(G.t * 4) % 2;
+  b.globalAlpha = fade;
+  for (const sc of G.scanned) {
+    const tr = sc.kind === 'trojan', r = sc.ref;
+    if (tr ? !r.disguised : r.opened) continue;
+    const x = Math.round((tr ? r.tx * TS + 8 : r.x * TS + 8) - cx), y = Math.round((tr ? r.ty * TS + 8 : r.y * TS + 8) - cy);
+    const col = tr ? (blink ? C.r : C.o) : C.lg, R = (xx, yy, w, h) => { b.fillStyle = col; b.fillRect(x + xx, y + yy, w, h); };
+    for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { R(sx < 0 ? -11 : 8, sy < 0 ? -11 : 10, 3, 1); R(sx < 0 ? -11 : 10, sy < 0 ? -11 : 8, 1, 3); }
+  }
+  b.globalAlpha = 1;
+}
+function render() {
+  let cx = Math.round(G.cam.x), cy = Math.round(G.cam.y);
+  if (G.shake > 0) { cx += Math.round((Math.random() - .5) * 6); cy += Math.round((Math.random() - .5) * 6); }
+  cx = Math.max(0, Math.min(MW * TS - VW, cx)); cy = Math.max(0, Math.min(MH * TS - VH, cy));
+  const b = bctx;
+  b.fillStyle = '#0d0b16'; b.fillRect(0, 0, VW, VH);
+  b.drawImage(W.ground, cx, cy, VW, VH, 0, 0, VW, VH);
+  const L = [], lights = [];
+
+  const x0 = Math.floor(cx / TS), y0 = Math.floor(cy / TS), x1 = Math.min(MW - 1, Math.ceil((cx + VW) / TS)), y1 = Math.min(MH - 1, Math.ceil((cy + VH) / TS));
+  for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
+    const t = W.tile[idx(tx, ty)], sp = ANIM_T[t];
+    if (sp) b.drawImage(TIMG[t][(Math.floor(G.t * sp) + tx + ty * 3) & 3], tx * TS - cx, ty * TS - cy);
+  }
+
+  // lingkaran auto-lock di bawah target
+  if (G.lock && !G.lock.dead && (G.mode === 'play' || G.mode === 'clue')) {
+    const m = G.lock, big = MON[m.type].sz > 16, rx = big ? 14 : 10, ry = big ? 6 : 4;
+    const pop = Math.min(1, G.lockT / .15), sc = 1.6 - .6 * pop;
+    const lx = Math.round(m.x - cx), ly = Math.round(m.y - cy);
+    b.save(); b.globalAlpha = pop;
+    b.strokeStyle = C.r; b.lineWidth = 1;
+    b.beginPath(); b.ellipse(lx + .5, ly + .5, rx * sc, ry * sc, 0, 0, Math.PI * 2); b.stroke();
+    b.strokeStyle = C.y; b.lineWidth = 2; b.setLineDash([3, 4]); b.lineDashOffset = -G.t * 20;
+    b.beginPath(); b.ellipse(lx + .5, ly + .5, (rx + 3) * sc, (ry + 2) * sc, 0, 0, Math.PI * 2); b.stroke();
+    b.restore();
+    lights.push([m.x, m.y, 'red']);
+  }
+  const inView = (x, y, m = 48) => x > cx - m && x < cx + VW + m && y > cy - m && y < cy + VH + m + 16;
+  for (const o of W.objects) {
+    const bx = o.x * TS + o.fw * 8, by = (o.y + o.fh) * TS;
+    if (!inView(bx, by)) continue;
+    const img = SPR.obj[o.type][o.v % SPR.obj[o.type].length];
+    L.push({ y: by, f: () => b.drawImage(img, Math.round(bx - img.width / 2 - cx), Math.round(by - img.height - cy)) });
+    if (o.type === 'crystal') lights.push([bx, by - 14, o.v ? 'blue' : 'vio']);
+    else if (o.type === 'pillar') lights.push([bx, by - 18, 'red']);
+    else if (o.type === 'kiosk') lights.push([bx, by - 16, 'green']);
+    else if (o.type === 'fountain') lights.push([bx, by - 26, 'cyan']);
+  }
+  for (const bx of W.boxes) {
+    const x = bx.x * TS + 8, y = (bx.y + 1) * TS; if (!inView(x, y)) continue;
+    const img = SPR.box[bx.lock][bx.opened ? 1 : 0];
+    const hop = !bx.opened && bx.tut && G.flags.metSensei ? Math.round(Math.abs(Math.sin(G.t * 4)) * -2) : 0;
+    L.push({ y, f: () => { shadow(x - cx, y - 2 - cy, 12); b.drawImage(img, x - 8 - cx, y - 16 + hop - cy); } });
+    if (!bx.opened) lights.push([x, y - 8, 'yel']);
+  }
+  for (const n of W.npcs) {
+    if (n.gone) continue;
+    const x = n.x * TS + 8, y = (n.y + 1) * TS - 2; if (!inView(x, y)) continue;
+    const img = SPR.npc[n.id], bob = Math.floor(G.t * 2 + n.x) % 2;
+    L.push({ y, f: () => { shadow(x - cx, y - cy, 10); b.drawImage(img, x - 8 - cx, y - 15 - bob - cy); } });
+    if (n.id === 'sensei') lights.push([x + 5, y - 13, 'cyan']);
+  }
+  for (const m of W.mons) {
+    if (m.dead || !inView(m.x, m.y)) continue;
+    let img, a = 1;
+    if (m.disguised) img = SPR.box[m.fakeLock][0];
+    else {
+      const set = m.hit > 0 ? SPR.monW[m.type] : SPR.mon[m.type];
+      img = (m.face < 0 ? set.l : set.r)[Math.floor(m.anim * (m.stun > 0 ? 10 : 4)) % 2];
+    }
+    if (m.type === 'shade' && m.scan <= 0) { const d = Math.hypot(G.p.x - m.x, G.p.y - m.y); a = Math.max(.12, Math.min(.75, 1.1 - d / 90)) * (.85 + Math.sin(G.t * 6 + m.hx) * .15); }
+    const sz = img.width;
+    L.push({ y: m.y, f: () => {
+      shadow(m.x - cx, m.y - cy, sz * .7);
+      b.globalAlpha = a; b.drawImage(img, Math.round(m.x - sz / 2 - cx), Math.round(m.y - img.height + 2 - cy)); b.globalAlpha = 1;
+      if (m.scan > 0) { b.fillStyle = C.lg; b.fillRect(Math.round(m.x - cx) - 1, Math.round(m.y - img.height - 2 - cy), 3, 1); }
+    } });
+    if (m.type === 'warden') lights.push([m.x, m.y - 20, 'red']);
+  }
+  const p = G.p;
+  {
+    const seq = [1, 0, 2, 0], st = p.moving ? seq[Math.floor(p.anim * 8) % 4] : 0;
+    const img = SPR.player[p.dir][st], bob = p.moving && st ? -1 : 0;
+    L.push({ y: p.y + .5, f: () => {
+      if (G.mode === 'crash') return;
+      if (p.inv > 0 && Math.floor(G.t * 14) % 2) return;
+      shadow(Math.round(p.x - cx), Math.round(p.y + 1 - cy), 10);
+      const back = heldAim()[1] < -.5;
+      if (back) drawHeld(b, cx, cy, bob);
+      b.drawImage(img, Math.round(p.x - 8 - cx), Math.round(p.y - 14 + bob - cy));
+      if (!back) drawHeld(b, cx, cy, bob);
+      if (G.shield > 0) { b.strokeStyle = C.lg; b.globalAlpha = .35 + Math.sin(G.t * 12) * .15; b.lineWidth = 1; b.beginPath(); b.arc(Math.round(p.x - cx), Math.round(p.y - 7 - cy), 12, 0, Math.PI * 2); b.stroke(); b.globalAlpha = 1; }
+    } });
+  }
+  if (CLUE) {
+    const k = CLUE.phase === 'in' ? Math.min(1, CLUE.t / .35) : CLUE.phase === 'out' ? Math.max(0, 1 - CLUE.t / .3) : 1;
+    const off = CLUE.phase === 'in' ? Math.round((1 - k) * -18) : 0;
+    L.push({ y: CLUE.y + .4, f: () => {
+      b.globalAlpha = k; shadow(Math.round(CLUE.x - cx), Math.round(CLUE.y + 1 - cy), 10);
+      b.drawImage(SPR.npc.john, Math.round(CLUE.x - 8 - cx), Math.round(CLUE.y - 15 + off - cy)); b.globalAlpha = 1;
+    } });
+  }
+  L.sort((a, c) => a.y - c.y);
+  for (const e of L) e.f();
+
+  // peluru & efek skill
+  for (const s of G.shots) {
+    if (s.arrow) { // panah: garis searah laju + mata panah
+      const l = Math.hypot(s.vx, s.vy), ux = s.vx / l, uy = s.vy / l, x = s.x - cx, y = s.y - cy;
+      b.strokeStyle = C.lbr; b.lineWidth = 1; b.beginPath(); b.moveTo(x - ux * 7, y - uy * 7); b.lineTo(x, y); b.stroke();
+      b.fillStyle = C.w; b.fillRect(Math.round(x) - 1, Math.round(y) - 1, 2, 2);
+      b.fillStyle = C.r; b.fillRect(Math.round(x - ux * 7), Math.round(y - uy * 7), 1, 1);
+      continue;
+    }
+    b.fillStyle = s.col; b.fillRect(Math.round(s.x - s.size / 2 - cx), Math.round(s.y - s.size / 2 - cy), s.size, s.size);
+    b.fillStyle = C.w; b.fillRect(Math.round(s.x - cx), Math.round(s.y - cy), 1, 1);
+    lights.push([s.x, s.y, 'cyan']);
+  }
+  for (const bm of G.bombs) { // bom terbang melengkung
+    const k = Math.min(1, bm.t / bm.dur), x = bm.x0 + (bm.x1 - bm.x0) * k, y = bm.y0 + (bm.y1 - bm.y0) * k, h = Math.sin(k * Math.PI) * 22;
+    b.fillStyle = 'rgba(0,0,0,.3)'; b.fillRect(Math.round(x - 3 - cx), Math.round(y + 5 - cy), 6, 2);
+    b.drawImage(SPR.item.bomb, Math.round(x - 5 - cx), Math.round(y - 5 - h - cy), 10, 10);
+    lights.push([x, y - h, 'cyan']);
+  }
+  for (const f of G.fx) {
+    const k = f.t / f.dur; b.globalAlpha = 1 - k; b.strokeStyle = f.col;
+    if (f.k === 'arc') { b.lineWidth = 3 - k * 2; b.beginPath(); b.arc(f.x - cx, f.y - cy, f.max, f.a - 1.2 + k * .4, f.a + 1.2 + k * .4); b.stroke(); b.strokeStyle = C.w; b.lineWidth = 1; b.stroke(); }
+    else if (f.k === 'wave') { b.lineWidth = 2; b.beginPath(); b.arc(f.x - cx, f.y - cy, f.max * Math.min(1, k * 1.6), 0, Math.PI * 2); b.stroke(); }
+    else {
+      b.lineWidth = f.k === 'beam' ? 5 * (1 - k) + 1 : 3; b.beginPath(); b.moveTo(f.x0 - cx, f.y0 - cy); b.lineTo(f.x1 - cx, f.y1 - cy); b.stroke();
+      if (f.k === 'beam') { b.strokeStyle = C.w; b.lineWidth = 1; b.stroke(); }
+    }
+    b.globalAlpha = 1;
+  }
+
+  for (const a of G.anims) if (a.draw) a.draw(b, cx, cy, a);
+  drawScanMarks(b, cx, cy);
+  for (const q of G.parts) {
+    const a = Math.min(1, q.life / q.max * 2) * (q.blink ? (Math.sin(q.life * 10) > 0 ? 1 : .3) : 1);
+    b.globalAlpha = q.fog ? a * .18 : a; b.fillStyle = q.col;
+    const s = q.fog ? 10 : q.drag ? 2 : 1; b.fillRect(Math.round(q.x - cx), Math.round(q.y - cy), s, q.fog ? 4 : s);
+  }
+  b.globalAlpha = 1;
+
+  if (G.dark > .02) {
+    const px = p.x - cx, py = p.y - 8 - cy;
+    const gr = b.createRadialGradient(px, py, 18, px, py, 120);
+    gr.addColorStop(0, 'rgba(8,4,18,0)'); gr.addColorStop(1, `rgba(8,4,18,${G.dark})`);
+    b.fillStyle = gr; b.fillRect(0, 0, VW, VH);
+  }
+  if (G.region === 4) { b.fillStyle = 'rgba(177,62,83,.07)'; b.fillRect(0, 0, VW, VH); }
+  if (G.region === 3) { b.fillStyle = 'rgba(60,90,60,.08)'; b.fillRect(0, 0, VW, VH); }
+  if (G.mode === 'crash') { b.fillStyle = 'rgba(80,10,20,.45)'; b.fillRect(0, 0, VW, VH); }
+  b.globalCompositeOperation = 'lighter';
+  for (const [x, y, k] of lights) {
+    const gl = SPR.glow[k], fl = .75 + Math.sin(G.t * 3 + x) * .25;
+    b.globalAlpha = fl * (k === 'yel' ? .6 : 1) * (G.dark > .1 ? 1 : .55);
+    b.drawImage(gl, Math.round(x - gl.width / 2 - cx), Math.round(y - gl.height / 2 - cy));
+  }
+  b.globalAlpha = 1; b.globalCompositeOperation = 'source-over';
+
+  sctx.imageSmoothingEnabled = false;
+  sctx.drawImage(buf, 0, 0, VW * S, VH * S);
+
+  if (G.mode !== 'title' && G.mode !== 'hack' && G.mode !== 'map' && G.mode !== 'inv' && G.mode !== 'prof') drawLabels(cx, cy);
+  drawMini();
+}
+function txt(s, x, y, col, size = 9) {
+  sctx.font = `${size}px "Press Start 2P", monospace`; sctx.textAlign = 'center';
+  sctx.fillStyle = '#1a1c2c'; sctx.fillText(s, x + 1, y + 1); sctx.fillText(s, x - 1, y); sctx.fillText(s, x, y - 1);
+  sctx.fillStyle = col; sctx.fillText(s, x, y);
+}
+function drawLabels(cx, cy) {
+  const p = G.p;
+  for (const m of W.mons) {
+    if (m.disguised || m.dead) continue;
+    const d = Math.hypot(p.x - m.x, p.y - m.y);
+    if (d > (m.scan > 0 ? 200 : m.type === 'shade' ? 40 : m.type === 'warden' ? 140 : 90)) continue;
+    const diff = m.lv - G.lv, col = diff >= 8 ? C.r : diff >= 3 ? C.o : diff >= -2 ? C.y : C.lg;
+    const sz = SPR.mon[m.type].r[0].height, sx = (m.x - cx) * S, sy = (m.y - sz - 2 - cy) * S;
+    txt(`${MON[m.type].name} Lv${m.lv}`, sx, sy - 6, col, 8);
+    const w = 40, f = Math.max(0, m.hp / m.maxhp);
+    sctx.fillStyle = C.k; sctx.fillRect(sx - w / 2 - 1, sy - 2, w + 2, 6);
+    sctx.fillStyle = f > .5 ? C.lg : f > .25 ? C.y : C.r; sctx.fillRect(sx - w / 2, sy - 1, w * f, 4);
+  }
+  if (G.scanned.length && G.t < G.scanUntil) for (const sc of G.scanned) {
+    const tr = sc.kind === 'trojan', r = sc.ref;
+    if (tr ? !r.disguised : r.opened) continue;
+    const x = ((tr ? r.tx : r.x) * TS + 8 - cx) * S, y = ((tr ? r.ty : r.y) * TS - 6 - cy) * S;
+    txt(tr ? 'TROJAN!' : `${LOCK_NAME[r.lock]} · Lv${r.lv}`, x, y, tr ? C.r : C.lg, 8);
+  }
+  for (const t of G.texts) txt(t.s, (t.x - cx) * S, (t.y - cy) * S, t.col, 10);
+  if (G.mode !== 'play') return;
+  const it = nearestInter();
+  if (it) {
+    const x = (it.x - cx) * S, y = (it.y - 26 - cy) * S - Math.abs(Math.sin(G.t * 4)) * 4;
+    sctx.font = '9px "Press Start 2P", monospace'; const w = sctx.measureText(it.label).width + 34;
+    sctx.fillStyle = 'rgba(18,14,32,.9)'; sctx.fillRect(x - w / 2, y - 14, w, 20);
+    sctx.strokeStyle = C.c; sctx.lineWidth = 2; sctx.strokeRect(x - w / 2, y - 14, w, 20);
+    sctx.fillStyle = C.y; sctx.fillRect(x - w / 2 + 4, y - 11, 14, 14);
+    sctx.fillStyle = C.k; sctx.textAlign = 'center'; sctx.fillText('E', x - w / 2 + 11.5, y);
+    sctx.fillStyle = C.w; sctx.textAlign = 'left'; sctx.fillText(it.label, x - w / 2 + 24, y);
+  }
+}
+const miniCv = $('miniCv'), mctx = miniCv.getContext('2d');
+function drawMini() {
+  if (G.mode === 'title') return;
+  const g = mctx; g.imageSmoothingEnabled = false;
+  const ptx = G.p.x / TS, pty = G.p.y / TS, w = 66, h = 50;
+  const sx = Math.max(0, Math.min(MW - w, ptx - w / 2)), sy = Math.max(0, Math.min(MH - h, pty - h / 2));
+  g.fillStyle = '#000'; g.fillRect(0, 0, 132, 100);
+  g.drawImage(W.mini, sx, sy, w, h, 0, 0, 132, 100);
+  for (const b of W.boxes) if (!b.opened && b.x >= sx && b.x < sx + w && b.y >= sy && b.y < sy + h) { g.fillStyle = C.y; g.fillRect((b.x - sx) * 2, (b.y - sy) * 2, 2, 2); }
+  for (const m of W.mons) if (!m.dead && !m.disguised && m.type !== 'shade') { const mx = m.x / TS, my = m.y / TS; if (mx >= sx && mx < sx + w && my >= sy && my < sy + h) { g.fillStyle = C.r; g.fillRect((mx - sx) * 2 - 1, (my - sy) * 2 - 1, 2, 2); } }
+  const bl = Math.floor(G.t * 3) % 2;
+  g.fillStyle = C.k; g.fillRect((ptx - sx) * 2 - 3, (pty - sy) * 2 - 3, 6, 6);
+  g.fillStyle = bl ? C.w : C.c; g.fillRect((ptx - sx) * 2 - 2, (pty - sy) * 2 - 2, 4, 4);
+  $('coord').textContent = `X ${Math.floor(ptx)}  Y ${Math.floor(pty)}`;
+}
+
+// ---------------- LOOP ----------------
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  update(dt); render();
+  requestAnimationFrame(frame);
+}
+
+// ---------------- MULAI ----------------
+function startGame(cont) {
+  if (cont) load();
+  $('titleScr').hidden = true; $('hud').hidden = false;
+  G.hp = maxHP(); G.cpu = maxCPU();
+  G.mode = 'play'; G.cam.x = G.p.x - VW / 2; G.cam.y = G.p.y - VH / 2;
+  updateHUD();
+  const av = $('avaCv').getContext('2d'); av.drawImage(SPR.player.down[0], 0, 0);
+  beep(440, .1); setTimeout(() => beep(660, .1), 90);
+  if (!cont || !G.flags.metSensei) {
+    setTimeout(() => { if (G.mode === 'play') dialog([
+      { who: 'SYSTEM', text: '> boot sequence... OK\n> mounting /home/player... OK\n> koneksi ke CYBERWORLD berhasil.' },
+      { who: 'SYSTEM', text: 'Selamat datang, Script Kiddie.\nTemui SUDO SENSEI di alun-alun Localhost Village (dekat air mancur data).' },
+    ]); }, 3400);
+  } else toast('Progres dimuat', `Lv ${G.lv} · ${rankOf(G.lv)}`);
+}
+$('btnNew').onclick = () => startGame(false);
+$('btnLoad').onclick = () => startGame(true);
+$('btnLoad').disabled = !hasSave();
+G.cam.x = G.p.x - VW / 2; G.cam.y = G.p.y - VH / 2;
+requestAnimationFrame(frame);
