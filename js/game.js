@@ -453,6 +453,7 @@ const JOHN_DMG = .7, JOHN_SLOW = 1.3, JOHN_CALM = 4; // 4 detik tanpa bahaya = J
 const JOHN_CD = 20; // John tumbang: baru bisa muncul lagi setelah 20 detik
 const JOHN_SPD = { chase: 55, follow: 55, catchUp: 80 };
 const johnMaxHP = () => 40 + G.lv * 10;
+const JOHN_REGEN = { wait: 3, rate: .08 }; // 3 detik tanpa diserang, lalu pulih 8% HP maks per detik
 let JF = null;
 function johnGear() {
   const g = G.johnWeapon && GEAR[G.johnWeapon];
@@ -460,7 +461,7 @@ function johnGear() {
 }
 function johnStats() {
   const g = johnGear(), f = v => String(Math.round(v * 100) / 100).replace('.', ',');
-  const l = [`HP ${johnMaxHP()} · damage ${f(g.dmg)}x · jangkauan ${g.rad} · jeda ${f(g.cd)} dtk`, 'Tidak memakai CPU-mu'];
+  const l = [`HP ${johnMaxHP()} · damage ${f(g.dmg)}x · jangkauan ${g.rad} · jeda ${f(g.cd)} dtk`, 'Regenerasi 8% HP/dtk setelah 3 dtk tidak diserang', 'Tidak memakai CPU-mu'];
   if (G.johnCD > 0) l.unshift(`TUMBANG · siap lagi dalam ${Math.ceil(G.johnCD)} dtk`);
   if (g.crit) l.push(`${Math.round(g.crit * 100)}% peluang CRITICAL x2`);
   if (g.wave) l.push('Tebasan melepas gelombang');
@@ -494,7 +495,7 @@ function johnTarget() {
 function johnSpawn() {
   const p = G.p; let x = p.x - 18, y = p.y;
   if (hitP(x, y)) x = p.x + 18; if (hitP(x, y)) { x = p.x; y = p.y + 14; } if (hitP(x, y)) { x = p.x; y = p.y; }
-  JF = { x, y, face: 1, t: 0, cd: .4, swing: null, out: 0, calm: 0, moving: false, anim: 0, hp: johnMaxHP(), hit: 0 };
+  JF = { x, y, face: 1, t: 0, cd: .4, swing: null, out: 0, calm: 0, moving: false, anim: 0, hp: johnMaxHP(), hit: 0, sinceHit: 99, stuck: 0 };
   burst(x, y - 8, [C.lgr, C.w, C.pu], 16, 50);
   floatText(x, y - 24, 'JOHN!', C.lvio);
   beep(300, .06, 'triangle', .04); setTimeout(() => beep(600, .08, 'triangle', .04), 70);
@@ -504,6 +505,19 @@ function johnLeave(now) {
   burst(JF.x, JF.y - 8, [C.lgr, C.w, C.pu], 14, 45);
   if (now) { JF = null; return; }
   JF.out = .001; beep(500, .06, 'triangle', .03);
+}
+// geser John ke titik kosong terdekat (cari melingkar sampai 3 tile)
+function johnUnstick() {
+  for (let r = 4; r <= 48; r += 4) for (let k = 0; k < 8; k++) {
+    const a = k * Math.PI / 4, x = JF.x + Math.cos(a) * r, y = JF.y + Math.sin(a) * r;
+    if (!hitP(x, y)) { JF.x = x; JF.y = y; return; }
+  }
+  johnToPlayer();
+}
+function johnToPlayer() {
+  const p = G.p;
+  for (const [ox, oy] of [[-16, 0], [16, 0], [0, 12], [0, -12]]) if (!hitP(p.x + ox, p.y + oy)) { JF.x = p.x + ox; JF.y = p.y + oy; burst(JF.x, JF.y - 8, [C.lgr, C.pu], 8, 30); return; }
+  JF.x = p.x; JF.y = p.y;
 }
 function johnStrike(m) {
   const g = johnGear(), dx0 = m.x - JF.x, dy0 = m.y - 7 - (JF.y - 7), l = Math.hypot(dx0, dy0) || 1, dx = dx0 / l, dy = dy0 / l;
@@ -521,7 +535,7 @@ function johnStrike(m) {
 }
 function damageJohn(n, m) {
   if (!JF || JF.out) return;
-  JF.hp -= n; JF.hit = .12;
+  JF.hp -= n; JF.hit = .12; JF.sinceHit = 0;
   floatText(JF.x, JF.y - 22, '-' + n, C.o); beep(160, .08, 'sawtooth', .03);
   if (JF.hp <= 0) johnDown();
 }
@@ -548,11 +562,15 @@ function updJohn(dt) {
   }
   if (!JF) { if (G.dangerT < .2 && !(G.johnCD > 0)) johnSpawn(); return; }
   if (JF.hit > 0) JF.hit -= dt;
+  JF.sinceHit += dt;
+  const mx = johnMaxHP();
+  if (JF.sinceHit > JOHN_REGEN.wait && JF.hp < mx) JF.hp = Math.min(mx, JF.hp + mx * JOHN_REGEN.rate * dt);
+  if (hitP(JF.x, JF.y)) johnUnstick(); // tertimpa benda padat (misalnya box yang baru jatuh)
   JF.t += dt; JF.anim += dt; if (JF.cd > 0) JF.cd -= dt;
   if (JF.swing) { JF.swing.t += dt; if (JF.swing.t >= JF.swing.dur) JF.swing = null; }
   if (JF.out) { JF.out += dt; if (JF.out > .3) JF = null; return; }
   const p = G.p;
-  if (Math.hypot(p.x - JF.x, p.y - JF.y) > 220) { JF.x = p.x - 18; JF.y = p.y; if (hitP(JF.x, JF.y)) JF.x = p.x; } // tertinggal jauh: menyusul
+  if (Math.hypot(p.x - JF.x, p.y - JF.y) > 220) johnToPlayer(); // tertinggal jauh: menyusul
   const m = johnTarget(), g = johnGear();
   if (m) JF.calm = 0; else JF.calm += dt;
   if (!m && JF.calm > JOHN_CALM && G.dangerT > JOHN_CALM) return johnLeave(); // tidak ada target & 4 detik aman
@@ -563,9 +581,11 @@ function updJohn(dt) {
   JF.moving = d > stop;
   if (JF.moving) {
     const sp = (m ? JOHN_SPD.chase : d > 60 ? JOHN_SPD.catchUp : JOHN_SPD.follow) * dt, ux = dx / d, uy = dy / d;
-    tryMove(JF, ux * sp, 0, hitP); tryMove(JF, 0, uy * sp, hitP);
+    const a = tryMove(JF, ux * sp, 0, hitP), c = tryMove(JF, 0, uy * sp, hitP);
     if (Math.abs(ux) > .2) JF.face = ux < 0 ? -1 : 1;
-  }
+    JF.stuck = a || c ? 0 : JF.stuck + dt;
+    if (JF.stuck > 1.5) { johnToPlayer(); JF.stuck = 0; } // tersangkut sudut: menyusul ke samping pemain
+  } else JF.stuck = 0;
   if (m && Math.hypot(m.x - JF.x, m.y - JF.y) < g.rad + 4 && JF.cd <= 0) johnStrike(m);
 }
 function drawJohnFighter(L, b, cx, cy) {
@@ -1434,7 +1454,8 @@ function killMon(m) {
 }
 function dropBox(m) {
   let tx = Math.floor(m.x / TS), ty = Math.floor((m.y - 4) / TS);
-  const ok = (x, y) => inb(x, y) && !W.solid[idx(x, y)] && Math.hypot(x * TS + 8 - G.p.x, y * TS + 12 - G.p.y) > 12;
+  const near = (x, y, e) => e && Math.hypot(x * TS + 8 - e.x, y * TS + 12 - e.y) <= 12;
+  const ok = (x, y) => inb(x, y) && !W.solid[idx(x, y)] && !near(x, y, G.p) && !near(x, y, JF);
   if (!ok(tx, ty)) { let f = false; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) if (ok(tx + a, ty + b)) { tx += a; ty += b; f = true; break; } if (!f) return; }
   const reg = W.reg[idx(tx, ty)];
   const locks = [['password'], ['password', 'port', 'password'], ['hash'], ['db', 'password'], ['hash', 'db']][reg];
