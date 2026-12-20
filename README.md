@@ -10,6 +10,9 @@ Dibuat dengan **HTML5 Canvas + JavaScript murni**, tanpa library dan tanpa file 
 - **Hotbar ala Minecraft:** 10 slot item (ping, Pedang Byte, Panah Paket, Bom Logika, Perisai Firewall, Patch Kit). Ganti item dengan scroll atau angka, dan atur isinya dari inventory. Karakter memegang dan memakai itemnya, lengkap dengan animasi.
 - **Slot skill:** pasang satu tool dari Profile untuk serangan unik, misalnya naga 7 kepala (hydra), radar (nmap), kucing GPU berantai (hashcat), DROP TABLE (sqlmap), dan sinar exploit (metasploit). Cooldown tiap skill sesuai bobotnya.
 - **Locked Box:** pilih sendiri tool yang cocok dengan gemboknya (PASSWORD, HASH, PORT, DATABASE). Tool yang salah gagal dan ada penjelasan kenapa, supaya pemain belajar.
+- **Keuangan:** dua mata uang dengan kurs tetap, **Alkoin (ALK)** untuk belanja harian dan **Botcoin (BTC)** yang langka (1 BTC = 1000 ALK). Didapat dari malware dan Locked Box, tampil di HUD, Inventory, dan Profile. Disiapkan untuk shop.
+- **Tier item:** Common, Rare, Epic, dan Mythic, dengan warna masing-masing di inventory dan hotbar. Ada 4 pedang: Pedang Byte (Common), Kilobyte (Rare, shop), Gigabyte (Epic, shop), dan Zettabyte (Mythic, langka di Locked Box Lv 25+). Tiap pedang punya ikon, stat, dan efek sendiri (critical, gelombang tebasan, isi ulang CPU).
+- **Shop Proxy si Pedagang:** tab BELI (consumable, senjata, pedang Rare & Epic dengan syarat level), JUAL (wordlist, SSH key, fragmen 0-day), dan TUKAR KOIN (1.000 ALK ⇄ 1 BTC).
 - **Party John the Ripper:** memberi petunjuk setelah kamu gagal membuka box 3 kali.
 - **Profile:** stat, perkembangan rank, dan daftar skill beserta fungsi aslinya.
 - Progres disimpan di Checkpoint Terminal (localStorage).

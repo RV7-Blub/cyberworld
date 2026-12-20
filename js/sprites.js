@@ -299,12 +299,41 @@ function itemIcons() {
       R(7, 2, 2, 5, C.lgr); R(6, 1, 4, 1, C.w); R(5, 7, 6, 8, C.dgr); R(6, 8, 4, 3, C.c); R(7, 9, 1, 1, C.w);
       R(6, 12, 1, 1, C.lg); R(9, 12, 1, 1, C.r); R(3, 3, 1, 3, C.c); R(12, 3, 1, 3, C.c); R(1, 2, 1, 5, C.lb); R(14, 2, 1, 5, C.lb);
     }),
-    sword: spr(16, 16, R => { // pedang diagonal
+    sword: spr(16, 16, R => { // pedang diagonal (Common: Pedang Byte)
       for (let i = 0; i < 8; i++) { R(6 + i, 8 - i, 2, 2, C.lb); R(7 + i, 8 - i, 1, 1, C.c); }
       R(14, 0, 1, 1, C.w);
       for (let i = 0; i < 5; i++) R(3 + i, 8 + i, 1, 1, C.y);
       R(3, 11, 2, 2, C.br); R(2, 12, 2, 2, C.dbr); R(1, 14, 1, 1, C.y);
     }),
+    // Rare: Pedang Kilobyte. Bilah baja lebih lebar, pelindung perak, permata biru
+    swordK: spr(16, 16, R => {
+      for (let i = 0; i < 9; i++) { R(5 + i, 9 - i, 3, 2, C.lgr); R(6 + i, 9 - i, 1, 1, C.w); R(5 + i, 10 - i, 1, 1, C.gr); }
+      R(14, 0, 1, 1, C.w); R(15, 0, 1, 1, C.lgr);
+      for (let i = -1; i < 6; i++) R(3 + i, 8 + i, 2, 1, C.lgr);
+      R(5, 10, 2, 1, C.lb);
+      R(3, 11, 2, 2, C.db); R(2, 12, 2, 2, C.b); R(0, 14, 2, 2, C.lgr);
+    }),
+    // Epic: Pedang Gigabyte. Bilah ungu bercahaya, pelindung emas melengkung, permata merah
+    swordG: spr(16, 16, R => {
+      for (let i = 0; i < 9; i++) { R(5 + i, 9 - i, 3, 2, C.vio); R(6 + i, 9 - i, 1, 1, C.lvio); R(5 + i, 10 - i, 1, 1, C.pu); }
+      for (let i = 1; i < 8; i += 2) R(7 + i, 8 - i, 1, 1, C.w); // urat data di bilah
+      R(14, 0, 1, 1, C.w); R(15, 0, 1, 1, C.lvio);
+      for (let i = -1; i < 6; i++) R(3 + i, 8 + i, 2, 1, C.y);
+      R(0, 7, 1, 1, C.y); R(9, 14, 1, 1, C.y); // ujung pelindung melengkung
+      R(5, 10, 2, 1, C.r);
+      R(3, 11, 2, 2, C.pu); R(2, 12, 2, 2, C.dgr); R(0, 14, 2, 2, C.y);
+    }),
+    // Mythic: Pedang Zettabyte. Bilah emas-putih menyala dengan rune merah, pelindung bersayap
+    swordZ: spr(16, 16, R => {
+      for (let i = 0; i < 9; i++) { R(5 + i, 9 - i, 3, 2, C.y); R(6 + i, 9 - i, 1, 1, C.w); R(5 + i, 10 - i, 1, 1, C.o); }
+      for (let i = 1; i < 8; i += 3) R(7 + i, 8 - i, 1, 1, C.r); // rune
+      R(14, 0, 2, 1, C.w); R(15, 1, 1, 1, C.y);
+      for (let i = -1; i < 6; i++) R(3 + i, 8 + i, 2, 1, C.r);
+      R(1, 6, 1, 1, C.y); R(0, 5, 2, 1, C.y); R(9, 13, 1, 1, C.y); R(9, 14, 2, 1, C.y); // ujung pelindung bersayap emas
+      R(5, 10, 2, 1, C.c);
+      R(3, 11, 2, 2, C.dbr); R(2, 12, 2, 2, C.r); R(0, 14, 2, 2, C.y);
+      R(2, 1, 1, 3, C.w); R(1, 2, 3, 1, C.w); // kilau
+    }, '#3a1020'),
     bow: spr(16, 16, R => { // busur + panah
       R(5, 1, 2, 1, C.br); R(4, 2, 1, 2, C.br); R(3, 4, 1, 8, C.br); R(4, 12, 1, 2, C.br); R(5, 14, 2, 1, C.br); R(4, 5, 1, 6, C.lbr);
       R(7, 2, 1, 12, C.lgr); R(3, 7, 10, 1, C.y); R(12, 6, 1, 3, C.w); R(13, 7, 2, 1, C.w); R(3, 6, 1, 1, C.r); R(3, 8, 1, 1, C.r);
@@ -318,7 +347,25 @@ function itemIcons() {
       R(4, 4, 8, 7, C.r); R(4, 6, 8, 1, C.o); R(4, 8, 8, 1, C.o); R(7, 4, 1, 2, C.o); R(5, 7, 1, 1, C.o); R(10, 7, 1, 1, C.o); R(8, 9, 1, 2, C.o);
     }),
     patch: spr(16, 16, R => { R(6, 2, 4, 2, C.lgr); R(2, 4, 12, 9, C.w); R(2, 11, 12, 2, C.lgr); R(7, 5, 2, 6, C.g); R(5, 7, 6, 2, C.g); }),
+    // ---- ikon mata uang ----
+    alk: spr(16, 16, R => { // Alkoin: koin perak, huruf A
+      coin(R, C.gr, C.lgr, C.w);
+      R(7, 5, 2, 1, C.db); R(6, 6, 1, 5, C.db); R(9, 6, 1, 5, C.db); R(7, 8, 2, 1, C.db);
+    }),
+    btc: spr(16, 16, R => { // Botcoin: koin emas, huruf B bergaris
+      coin(R, C.o, C.y, C.w);
+      const d = '#a8552e';
+      R(7, 4, 1, 1, d); R(9, 4, 1, 1, d); R(7, 11, 1, 1, d); R(9, 11, 1, 1, d);
+      R(6, 5, 1, 6, d); R(7, 5, 2, 1, d); R(9, 6, 1, 1, d); R(7, 7, 2, 1, d); R(9, 8, 1, 2, d); R(7, 10, 2, 1, d);
+    }),
   };
+}
+// koin bulat 12px: pinggiran gelap, muka terang, kilau di kiri atas
+function coin(R, rim, face, shine) {
+  R(5, 2, 6, 1, rim); R(4, 3, 8, 1, rim); R(3, 4, 10, 1, rim); R(2, 5, 12, 6, rim); R(3, 11, 10, 1, rim); R(4, 12, 8, 1, rim); R(5, 13, 6, 1, rim);
+  R(5, 3, 6, 1, face); R(4, 4, 8, 1, face); R(3, 5, 10, 6, face); R(4, 11, 8, 1, face); R(5, 12, 6, 1, face);
+  R(12, 6, 1, 5, rim); R(11, 11, 1, 1, rim); R(6, 12, 5, 1, rim); // bayangan kanan bawah, biar terlihat tebal
+  R(3, 6, 1, 3, shine); R(5, 3, 2, 1, shine); R(4, 4, 1, 1, shine);
 }
 // ---------------- IKON SKILL (tools) ----------------
 function skillIcons() {

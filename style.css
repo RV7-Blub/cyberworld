@@ -13,7 +13,9 @@ body{font-family:'VT323',ui-monospace,Consolas,monospace;font-size:20px;user-sel
 #avaCv{width:56px;height:56px;image-rendering:pixelated;background:#29366f;border:2px solid #1a1c2c}
 #stat .info{width:200px}
 #stat .nm{font-family:'Press Start 2P',monospace;font-size:10px;display:flex;gap:8px;white-space:nowrap;justify-content:space-between;margin-bottom:6px;color:#a7f070}
-#plv{color:#ffcd75}
+#stat .ava{position:relative;flex:none}
+#plv{position:absolute;left:50%;bottom:-7px;transform:translateX(-50%);font-family:'Press Start 2P',monospace;font-size:7px;color:#ffcd75;background:#1a1c2c;border:2px solid #ffcd75;padding:2px 3px 1px;white-space:nowrap}
+#ptitle{display:block;overflow:hidden;white-space:nowrap;width:100%}
 .bar{position:relative;height:13px;background:#1a1c2c;margin-top:4px;border:1px solid #333c57;overflow:hidden}
 .bar i{position:absolute;left:0;top:0;bottom:0;width:100%;transition:width .3s}
 .bar span{position:absolute;left:4px;top:-4px;font-size:15px;color:#f4f4f4;text-shadow:1px 1px 0 #000}
@@ -132,12 +134,35 @@ body{font-family:'VT323',ui-monospace,Consolas,monospace;font-size:20px;user-sel
   .sk{width:50px}
 }
 
+/* Dompet (Alkoin & Botcoin) */
+#wallet{position:absolute;left:16px;top:104px;display:flex;gap:14px;padding:4px 10px;border-color:#ffcd75}
+#wallet .coin{display:flex;align-items:center;gap:5px;font-size:19px;color:#f4f4f4;text-shadow:1px 1px 0 #000}
+#wallet canvas{width:24px;height:24px;image-rendering:pixelated}
+#wallet b{font-weight:normal;min-width:2ch}
+#wallet small{font-size:14px;color:#94b0c2}
+#wallet .btc b{color:#ffcd75}
+.iwallet{display:flex;align-items:center;gap:6px;font-style:normal;font-family:'VT323',monospace;font-size:18px;color:#ffcd75}
+.iwallet canvas{width:20px;height:20px;image-rendering:pixelated}
+.iwallet span{margin-right:8px}
+
+/* Tier item */
+.slot.t-rare{border-color:#41a6f6;background:#14223f}
+.slot.t-epic{border-color:#9d65d8;background:#24163a}
+.slot.t-mythic{border-color:#ffcd75;background:#3a2010;animation:mythic 1.6s ease-in-out infinite}
+.slot.sel.t-rare,.slot.sel.t-epic,.slot.sel.t-mythic{outline:2px solid #f4f4f4;outline-offset:-5px}
+@keyframes mythic{0%,100%{box-shadow:0 0 4px #ef7d57}50%{box-shadow:0 0 12px #ffcd75,inset 0 0 8px #ef7d5766}}
+.dtier{font-family:'Press Start 2P',monospace;font-size:8px;margin:2px 0 4px;letter-spacing:1px}
+.dtier.t-common{color:#94b0c2}.dtier.t-rare{color:#41a6f6}.dtier.t-epic{color:#d4a8ff}.dtier.t-mythic{color:#ffcd75;text-shadow:0 0 6px #ef7d57}
+.dstat{white-space:pre-line;font-size:17px;color:#a7f070;margin-top:6px;border-top:1px dashed #333c57;padding-top:5px}
+#skills .tbar{position:absolute;left:4px;right:4px;top:2px;height:2px}
+.tbar.t-rare{background:#41a6f6}.tbar.t-epic{background:#d4a8ff}.tbar.t-mythic{background:#ffcd75;box-shadow:0 0 4px #ef7d57}
+
 /* Party */
-#party{position:absolute;left:16px;top:104px;display:flex;align-items:center;gap:8px;padding:4px 10px 4px 8px;border-color:#ef7d57}
+#party{position:absolute;left:16px;top:146px;display:flex;align-items:center;gap:8px;padding:4px 10px 4px 8px;border-color:#ef7d57}
 #party .pl{font-family:'Press Start 2P',monospace;font-size:7px;color:#ef7d57}
 #partyCv{width:32px;height:32px;image-rendering:pixelated;background:#2e2440}
 #party .pn{font-size:18px}
-#buffs{position:absolute;left:16px;top:152px;font-size:17px;color:#ffcd75;text-shadow:1px 1px 0 #000;line-height:1.1}
+#buffs{position:absolute;left:16px;top:194px;font-size:17px;color:#ffcd75;text-shadow:1px 1px 0 #000;line-height:1.1}
 .sk .key{position:absolute;left:3px;top:1px;font-size:13px;color:#566c86}
 .sk .cd{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.65);pointer-events:none}
 .sk.on .key{color:#a7f070}
@@ -177,6 +202,23 @@ body{font-family:'VT323',ui-monospace,Consolas,monospace;font-size:20px;user-sel
 .detail .da{margin-top:10px;line-height:1.7;font-family:'Press Start 2P',monospace;font-size:9px;color:#a7f070}
 #flash.red{background:#b13e53}
 
+/* ---- SHOP ---- */
+#shop{position:fixed;inset:0;background:rgba(5,4,10,.7);display:flex;align-items:center;justify-content:center;padding:16px}
+.shopwin{border-color:#ffcd75}
+.stabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.stabs button{font-family:'Press Start 2P',monospace;font-size:9px;padding:7px 10px;background:#1a1c2c;color:#94b0c2;border:2px solid #333c57;cursor:pointer}
+.stabs button.on{color:#1a1c2c;background:#ffcd75;border-color:#ffcd75}
+.slist{flex:1.2;min-width:0;flex-basis:260px;display:flex;flex-direction:column;gap:4px;max-height:min(420px,52vh);overflow-y:auto;overflow-x:hidden}
+.srow{display:flex;align-items:center;gap:8px;padding:4px 8px;flex:none;background:#1a1c2c;border:2px solid #333c57;cursor:pointer}
+.srow canvas{width:32px;height:32px;image-rendering:pixelated;flex:none}
+.srow .snm{flex:1;min-width:0;font-size:19px;color:#f4f4f4;line-height:1}
+.srow .spr{display:grid;grid-template-columns:auto auto;align-items:center;justify-items:end;gap:0 4px;font-size:19px;color:#ffcd75;white-space:nowrap}
+.srow .spr canvas{width:18px;height:18px}
+.srow .spr em{grid-column:1/3;font-style:normal;font-size:14px;color:#b13e53;line-height:1}
+.srow.sel{border-color:#ffcd75;background:#33280f}
+.srow.no .snm,.srow.no canvas{opacity:.5}
+.detail .da.no{color:#b13e53}
+
 /* ---- PROFILE ---- */
 #prof{position:fixed;inset:0;background:rgba(5,4,10,.7);display:flex;align-items:center;justify-content:center;padding:16px}
 .pstat{display:flex;gap:12px;align-items:center;background:#0d0b16;border:2px solid #333c57;padding:8px 10px;flex-wrap:wrap}
@@ -195,6 +237,14 @@ body{font-family:'VT323',ui-monospace,Consolas,monospace;font-size:20px;user-sel
 .sgrid .sk{width:auto;cursor:pointer}
 .sgrid .sk.sel{outline:2px solid #ffcd75;outline-offset:1px}
 @media (max-width:640px){.sgrid{grid-template-columns:repeat(5,1fr)}}
+/* layar HP: minimap & avatar diperkecil supaya tidak menutupi panel stat */
+@media (max-width:560px){
+  #miniCv{width:88px;height:66px}
+  #coord{font-size:13px}
+  #avaCv{width:40px;height:40px}
+  #stat{gap:8px;padding:7px 8px}
+  #stat .info{width:130px}
+}
 
 /* ---- slot skill ---- */
 #skills .sk.skill{margin-left:10px;border-color:#9d65d8;background:#2a1a3e;border-radius:6px}

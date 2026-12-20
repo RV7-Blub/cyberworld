@@ -26,7 +26,7 @@ addEventListener('resize', resize); resize();
 // ---------------- STATE ----------------
 const SAVE_KEY = 'cyberworld_save_v1';
 const G = {
-  mode: 'title', t: 0, lv: 1, exp: 0, hp: 100, cpu: 50, flags: {}, inv: { ping: 1 }, invOrder: ['ping'], borrowed: null,
+  mode: 'title', t: 0, lv: 1, exp: 0, alk: 0, btc: 0, hp: 100, cpu: 50, flags: {}, inv: { ping: 1 }, invOrder: ['ping'], borrowed: null,
   hot: ['ping', null, null, null, null, null, null, null, null, null], sel: 0, bombs: [], press: false, skill: null, anims: [], scanned: [],
   region: -1, regPend: -1, regT: 0, dark: 0, cam: { x: 0, y: 0 }, shake: 0,
   parts: [], shots: [], fx: [], texts: [], cds: {}, sinceHit: 99, stealth: 0, crit: false, lowClueAt: 0, invSel: 0,
@@ -37,6 +37,60 @@ const maxHP = () => 90 + G.lv * 10, maxCPU = () => 45 + G.lv * 5;
 const atk = () => 8 + G.lv * 2;
 const rankOf = lv => lv < 5 ? 'Script Kiddie' : lv < 12 ? 'Pentester' : lv < 18 ? 'Red Teamer' : lv < 25 ? 'Exploit Dev' : lv < 30 ? 'Elite Hacker' : 'ROOT';
 const hasTool = n => { const t = TOOLS.find(t => t.n === n); return (t && G.lv >= t.lv) || G.borrowed === n; };
+// ---------------- KEUANGAN ----------------
+// Dua mata uang dengan kurs tetap. Alkoin (ALK) untuk belanja harian, Botcoin (BTC) langka dan bernilai tinggi.
+// Nanti dipakai untuk membeli item di shop.
+const COINS = {
+  alk: { name: 'Alkoin', sym: 'ALK', col: '#94b0c2' },
+  btc: { name: 'Botcoin', sym: 'BTC', col: '#ffcd75' },
+};
+const BTC_RATE = 1000; // 1 BTC = 1000 ALK
+const walletValue = () => G.alk + G.btc * BTC_RATE; // total kekayaan dalam ALK
+function addCoin(kind, n, x, y) {
+  if (!n) return;
+  G[kind] = Math.max(0, G[kind] + n);
+  if (x !== undefined) floatText(x, y, `+${n} ${COINS[kind].sym}`, COINS[kind].col);
+  updateWallet();
+}
+// bayar pakai satu mata uang; false kalau saldo kurang (untuk shop nanti)
+function spendCoin(kind, n) {
+  if (G[kind] < n) return false;
+  G[kind] -= n; updateWallet(); return true;
+}
+// ---------------- TIER ITEM ----------------
+const TIERS = {
+  common: { name: 'Common', col: '#94b0c2' },
+  rare: { name: 'Rare', col: '#41a6f6' },
+  epic: { name: 'Epic', col: '#d4a8ff' },
+  mythic: { name: 'Mythic', col: '#ffcd75' },
+};
+const tierOf = n => (GEAR[n] && GEAR[n].tier) || (ITEMS[n] && ITEMS[n].tier) || null;
+// Katalog shop Proxy si Pedagang. cur: alk / btc, lv: syarat level.
+// Senjata & perisai (item hotbar selain Patch Kit) hanya bisa dibeli sekali.
+const SHOP = {
+  buy: [
+    { item: 'Patch Kit', price: 60, cur: 'alk' },
+    { item: 'ransum CPU', price: 50, cur: 'alk' },
+    { item: 'exploit.py', price: 150, cur: 'alk' },
+    { item: 'proxy chain', price: 200, cur: 'alk' },
+    { item: 'Panah Paket', price: 400, cur: 'alk' },
+    { item: 'Perisai Firewall', price: 500, cur: 'alk' },
+    { item: 'Bom Logika', price: 600, cur: 'alk' },
+    { item: 'Pedang Kilobyte', price: 1500, cur: 'alk', lv: 8 },
+    { item: 'Pedang Gigabyte', price: 4, cur: 'btc', lv: 15 },
+  ],
+  sell: [
+    { item: 'wordlist.txt', price: 40, cur: 'alk' },
+    { item: 'SSH key', price: 120, cur: 'alk' },
+    { item: 'fragmen 0-day', price: 300, cur: 'alk' },
+  ],
+  swap: [ // kurs tetap BTC_RATE
+    { from: 'alk', to: 'btc' },
+    { from: 'btc', to: 'alk' },
+  ],
+};
+const buyOnce = n => !!GEAR[n] && GEAR[n].kind !== 'heal';
+const MYTHIC_BOX = { item: 'Pedang Zettabyte', minLv: 25, chance: .05, dropChance: .015 }; // peluang dari Locked Box Lv 25+
 const DIRV = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 
 for (const m of W.mons) { const d = MON[m.type]; m.maxhp = Math.round((20 + m.lv * 12) * (d.hpm || 1)); m.hp = m.maxhp; m.cd = 0; m.hit = 0; m.scan = 0; m.dead = false; }
@@ -57,7 +111,7 @@ const chime = () => { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => b
 // ---------------- INPUT ----------------
 const keys = {};
 addEventListener('keydown', e => {
-  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab'].includes(e.code)) e.preventDefault();
   keys[e.code] = true;
   if (e.repeat) return;
   const act = e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter';
@@ -80,6 +134,7 @@ addEventListener('keydown', e => {
   else if (G.mode === 'clue') { if (act) advanceClue(); }
   else if (G.mode === 'inv') invKey(e.code);
   else if (G.mode === 'prof') profKey(e.code);
+  else if (G.mode === 'shop') shopKey(e.code);
   else if (G.mode === 'map') { if (e.code === 'KeyM' || e.code === 'Escape' || act) closeMap(); }
   else if (G.mode === 'hack') { if (act && G.hackDone) closeHack(); }
 });
@@ -106,7 +161,7 @@ function hasSave() { try { return !!localStorage.getItem(SAVE_KEY); } catch (e) 
 function save() {
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify({
-      x: G.p.x, y: G.p.y, lv: G.lv, exp: G.exp, flags: G.flags, inv: G.inv, invOrder: G.invOrder, hot: G.hot, sel: G.sel, skill: G.skill,
+      x: G.p.x, y: G.p.y, lv: G.lv, exp: G.exp, alk: G.alk, btc: G.btc, flags: G.flags, inv: G.inv, invOrder: G.invOrder, hot: G.hot, sel: G.sel, skill: G.skill,
       opened: W.boxes.filter(b => b.opened && !b.drop).map(b => b.id),
     }));
     return true;
@@ -115,7 +170,7 @@ function save() {
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (!s) return;
-    G.p.x = s.x; G.p.y = s.y; G.lv = s.lv; G.exp = s.exp; G.flags = s.flags || {}; G.inv = s.inv || {};
+    G.p.x = s.x; G.p.y = s.y; G.lv = s.lv; G.exp = s.exp; G.alk = s.alk || 0; G.btc = s.btc || 0; G.flags = s.flags || {}; G.inv = s.inv || {};
     G.invOrder = s.invOrder || Object.keys(G.inv);
     for (const id of s.opened || []) { const b = W.boxes.find(b => b.id === id); if (b) b.opened = true; }
     if (!G.inv.ping) { G.inv.ping = 1; G.invOrder.unshift('ping'); }
@@ -142,7 +197,8 @@ function buildHotbar() {
       const c = mkCanvas(16, 16); c.getContext('2d').drawImage(SPR.item[g.icon], 0, 0); d.appendChild(c);
     }
     d.insertAdjacentHTML('beforeend', `<span class="key">${(i + 1) % 10}</span>` +
-      (g ? `<span class="cnt">${g.kind === 'heal' ? 'x' + (G.inv[n] || 0) : g.cpu ? g.cpu : ''}</span><i class="cd" style="height:0"></i>` : ''));
+      (g ? `<span class="cnt">${g.kind === 'heal' ? 'x' + (G.inv[n] || 0) : g.cpu ? g.cpu : ''}</span><i class="cd" style="height:0"></i>` : '') +
+      (g && g.tier && g.tier !== 'common' ? `<b class="tbar t-${g.tier}"></b>` : ''));
     d.onclick = () => { if (G.mode === 'play') selectSlot(i); };
     el.appendChild(d);
   }
@@ -157,12 +213,26 @@ function buildHotbar() {
 }
 function updateHUD() {
   $('ptitle').textContent = rankOf(G.lv); $('plv').textContent = 'Lv ' + G.lv;
+  fitRank();
   const need = expNeed(G.lv);
   $('expBar').style.width = Math.min(100, G.exp / need * 100) + '%'; $('expTxt').textContent = G.exp + '/' + need;
   buildHotbar();
   $('party').hidden = !G.flags.john;
+  updateWallet();
   updateBars();
 }
+function updateWallet() {
+  if (!updateWallet.drawn && SPR.item) { $('alkCv').getContext('2d').drawImage(SPR.item.alk, 0, 0); $('btcCv').getContext('2d').drawImage(SPR.item.btc, 0, 0); updateWallet.drawn = true; }
+  const a = G.alk.toLocaleString('id-ID'), b = G.btc.toLocaleString('id-ID');
+  if ($('alkTxt').textContent !== a) $('alkTxt').textContent = a;
+  if ($('btcTxt').textContent !== b) $('btcTxt').textContent = b;
+}
+// nama rank mengecil sendiri kalau tidak muat di panel stat
+function fitRank() {
+  const el = $('ptitle'); el.style.fontSize = '';
+  for (let f = 10; f > 6 && el.scrollWidth > el.clientWidth; f--) el.style.fontSize = (f - 1) + 'px';
+}
+addEventListener('resize', () => { if (G.mode !== 'title') fitRank(); });
 let lastBars = '';
 function updateBars() {
   const hp = Math.max(0, Math.ceil(G.hp)), cpu = Math.floor(G.cpu), mh = maxHP(), mc = maxCPU();
@@ -343,7 +413,7 @@ const ITEMS = {
     desc: "Cracker password veteran yang ikut party-mu. Dia muncul sendiri saat kamu butuh petunjuk.\n\n\"I'm not the strongest, but at least I can work.\"",
     use: () => { closeInv(); johnTip(); return false; } },
   'rockyou.txt': { icon: 'txt', type: 'Key item', desc: 'Wordlist legendaris berisi 14 juta password bocoran. Bahan bakar hydra dan john.' },
-  'wordlist.txt': { icon: 'txt2', type: 'Material', desc: 'Wordlist kecil hasil rampasan. Proxy si Pedagang mungkin mau membelinya nanti.' },
+  'wordlist.txt': { icon: 'txt2', type: 'Material', desc: 'Wordlist kecil hasil rampasan. Bisa dijual ke Proxy si Pedagang.' },
   'exploit.py': { icon: 'py', type: 'Consumable', act: 'Muat exploit', desc: 'Script exploit sekali pakai. Serangan berikutnya menjadi CRITICAL (x3).',
     use: () => { if (G.crit) { toast('exploit.py sudah dimuat'); return false; } G.crit = true; toast('exploit.py dimuat', 'Serangan berikutnya CRITICAL x3.'); return true; } },
   'fragmen 0-day': { icon: 'zero', type: 'Material', desc: 'Pecahan exploit 0-day yang belum diketahui siapa pun. Kumpulkan, mungkin berguna melawan Kernel.' },
@@ -352,8 +422,11 @@ const ITEMS = {
   'SSH key': { icon: 'key', type: 'Key item', desc: 'Kunci SSH milik seseorang. Mungkin cocok dengan pintu rumah warga... tapi itu tidak sopan.' },
   'ransum CPU': { icon: 'cpu', type: 'Consumable', act: 'Pakai', desc: 'Memulihkan 40 CPU.',
     use: () => { if (G.cpu >= maxCPU()) { toast('CPU sudah penuh'); return false; } G.cpu = Math.min(maxCPU(), G.cpu + 40); floatText(G.p.x, G.p.y - 22, '+40 CPU', C.c); return true; } },
-  ping: { icon: 'ping', type: 'Serang · item hotbar', desc: 'Pinger genggam. Serangan dasar: mengirim paket ICMP ke malware. Gratis, tanpa CPU, bisa ditahan.' },
-  'Pedang Byte': { icon: 'sword', type: 'Serang · item hotbar', desc: 'Tebasan jarak dekat ke arah bidikan. Damage besar, tapi kamu harus mendekat.\n5 CPU · jeda 0,55 dtk.' },
+  ping: { icon: 'ping', type: 'Serang · item hotbar', desc: 'Pinger genggam. Serangan dasar: mengirim paket ICMP ke malware. Gratis, tanpa CPU, bisa ditahan, tapi lemah dan jangkauannya pendek.\nDamage 0,5x · jangkauan 85 · jeda 0,6 dtk.' },
+  'Pedang Byte': { icon: 'sword', type: 'Serang · item hotbar', desc: 'Pedang latihan dari Sudo Sensei. Tebasan jarak dekat ke arah bidikan. Damage besar, tapi kamu harus mendekat.' },
+  'Pedang Kilobyte': { icon: 'swordK', type: 'Serang · item hotbar', desc: 'Bilah baja 1024 byte, lebih lebar dan lebih cepat dari Pedang Byte. Sesekali tebasannya CRITICAL.\nDijual di shop.' },
+  'Pedang Gigabyte': { icon: 'swordG', type: 'Serang · item hotbar', desc: 'Bilah ungu yang dialiri data. Setiap tebasan melepas gelombang pendek ke depan, jadi malware di luar jangkauan pedang ikut kena.\nDijual di shop.' },
+  'Pedang Zettabyte': { icon: 'swordZ', type: 'Serang · item hotbar', desc: 'Pedang legendaris dari inti kernel. Konon hanya muncul di Locked Box Kernel Citadel, itu pun jarang sekali. Tebasannya melepas gelombang, dan setiap malware yang terkena mengisi CPU-mu.' },
   'Panah Paket': { icon: 'bow', type: 'Serang · item hotbar', desc: 'Paket cepat jarak jauh. Cocok untuk mengincar malware dari kejauhan.\n8 CPU · jeda 1,1 dtk.' },
   'Bom Logika': { icon: 'bomb', type: 'Serang · item hotbar', desc: 'Dilempar ke target lalu meledak, mengenai semua malware di sekitarnya. Rootkit Shade yang kena jadi terlihat dan lebih rentan.\n22 CPU · jeda 4 dtk.' },
   'Perisai Firewall': { icon: 'shield', type: 'Bertahan · item hotbar', desc: 'Pasang firewall sementara selama 3,5 detik. Damage yang masuk berkurang 75%.\n15 CPU · jeda 9 dtk.' },
@@ -377,6 +450,12 @@ function openInv() { G.mode = 'inv'; G.invSel = 0; $('inv').hidden = false; rend
 function closeInv() { $('inv').hidden = true; G.mode = 'play'; }
 function renderInv() {
   const list = invList(), grid = $('invGrid'); grid.innerHTML = '';
+  const iw = $('invWallet'); iw.innerHTML = '';
+  for (const k of ['alk', 'btc']) {
+    const c = mkCanvas(16, 16); c.getContext('2d').drawImage(SPR.item[k], 0, 0);
+    const v = document.createElement('span'); v.textContent = `${G[k].toLocaleString('id-ID')} ${COINS[k].sym}`;
+    iw.append(c, v);
+  }
   if (G.invSel >= list.length) G.invSel = Math.max(0, list.length - 1);
   for (let i = 0; i < 16; i++) {
     const s = document.createElement('div'); s.className = 'slot';
@@ -386,6 +465,7 @@ function renderInv() {
       const c = mkCanvas(16, 16); c.getContext('2d').drawImage(SPR.item[def.icon], 0, 0); s.appendChild(c);
       if (G.inv[name] > 1) { const n = document.createElement('span'); n.className = 'cnt'; n.textContent = 'x' + G.inv[name]; s.appendChild(n); }
       if (def.party) s.classList.add('party');
+      const tr = tierOf(name); if (tr) s.classList.add('t-' + tr);
       if (GEAR[name] && G.hot.includes(name)) { const q = document.createElement('span'); q.className = 'eq'; q.textContent = (G.hot.indexOf(name) + 1) % 10; s.appendChild(q); }
       if (i === G.invSel) s.classList.add('sel');
       s.onclick = () => { if (G.invSel === i) useItem(); else { G.invSel = i; renderInv(); } };
@@ -397,13 +477,26 @@ function renderInv() {
   const add = (cls, t) => { const e = document.createElement('div'); e.className = cls; e.textContent = t; d.appendChild(e); };
   if (!name) { add('dd', 'Inventory masih kosong.\nCari John the Ripper di alun-alun, buka box, dan kalahkan malware untuk mendapat item.'); return; }
   const def = ITEMS[name] || { type: 'Item', desc: '' };
-  add('dn', name + (G.inv[name] > 1 ? `  x${G.inv[name]}` : '')); add('dt', def.type); add('dd', def.desc);
+  add('dn', name + (G.inv[name] > 1 ? `  x${G.inv[name]}` : ''));
+  const tr = tierOf(name);
+  if (tr) { d.lastChild.style.color = TIERS[tr].col; add('dtier t-' + tr, TIERS[tr].name.toUpperCase()); }
+  add('dt', def.type); add('dd', def.desc);
+  if (GEAR[name] && GEAR[name].sword) add('dstat', swordStats(GEAR[name]));
   if (def.use) add('da', '[E] ' + def.act);
   if (GEAR[name]) {
     const at = G.hot.indexOf(name);
     add('dt', at >= 0 ? `Terpasang di hotbar slot ${(at + 1) % 10}` : 'Belum dipasang di hotbar');
     add('da', '[1–0] pasang ke slot itu' + (def.use ? '' : ` · [E] pasang ke slot ${(G.sel + 1) % 10}`) + (at >= 0 ? ' · [X] lepas' : ''));
   }
+}
+// ringkasan stat pedang untuk detail inventory (dan shop nanti)
+function swordStats(g) {
+  const f = v => String(v).replace('.', ',');
+  const l = [`Damage ${f(g.dmg)}x · jangkauan ${g.rad}`, `${g.cpu} CPU · jeda ${f(g.cd.toFixed(2))} dtk`];
+  if (g.crit) l.push(`${Math.round(g.crit * 100)}% peluang CRITICAL x2`);
+  if (g.wave) l.push('Tebasan melepas gelombang (50% damage)');
+  if (g.cpuHit) l.push(`+${g.cpuHit} CPU tiap malware terkena`);
+  return l.join('\n');
 }
 function useItem() {
   const name = invList()[G.invSel], def = name && ITEMS[name];
@@ -425,6 +518,106 @@ function invKey(code) {
   if (mv && n) { G.invSel = Math.max(0, Math.min(n - 1, G.invSel + mv)); renderInv(); beep(700, .02); }
 }
 
+// ---------------- SHOP (Proxy si Pedagang) ----------------
+const SHOP_TABS = [['buy', 'BELI'], ['sell', 'JUAL'], ['swap', 'TUKAR KOIN']];
+function openShop() { G.mode = 'shop'; G.shopTab = G.shopTab || 'buy'; G.shopSel = 0; $('shop').hidden = false; renderShop(); beep(600, .04); }
+function closeShop() { $('shop').hidden = true; G.mode = 'play'; }
+const fmt = n => n.toLocaleString('id-ID');
+const priceTxt = (n, cur) => `${fmt(n)} ${COINS[cur].sym}`;
+// alasan baris tidak bisa dipakai ('' = bisa)
+function shopBlock(tab, e) {
+  if (tab === 'buy') {
+    if (buyOnce(e.item) && G.inv[e.item] > 0) return 'Sudah punya';
+    if (e.lv && G.lv < e.lv) return `Butuh Lv ${e.lv}`;
+    if (G[e.cur] < e.price) return 'Saldo kurang';
+  } else if (tab === 'sell') { if (!(G.inv[e.item] > 0)) return 'Tidak punya'; }
+  else if (G[e.from] < (e.from === 'btc' ? 1 : BTC_RATE)) return 'Saldo kurang';
+  return '';
+}
+function shopAct() {
+  const tab = G.shopTab, e = SHOP[tab][G.shopSel]; if (!e) return;
+  const why = shopBlock(tab, e);
+  if (why) { toast(why, tab === 'buy' && why === 'Saldo kurang' ? `Butuh ${priceTxt(e.price, e.cur)}.` : '', 1500); beep(140, .08); return; }
+  if (tab === 'buy') {
+    spendCoin(e.cur, e.price); addItem(e.item); updateHUD();
+    toast(`${e.item} dibeli`, `-${priceTxt(e.price, e.cur)}` + (GEAR[e.item] && e.item !== 'Patch Kit' ? ' · masuk hotbar kalau ada slot kosong' : ''), 2000);
+  } else if (tab === 'sell') {
+    G.inv[e.item]--; addCoin(e.cur, e.price);
+    toast(`${e.item} dijual`, `+${priceTxt(e.price, e.cur)}`, 1500);
+  } else {
+    const give = e.from === 'btc' ? 1 : BTC_RATE, get = e.to === 'btc' ? 1 : BTC_RATE;
+    spendCoin(e.from, give); addCoin(e.to, get);
+    toast('Koin ditukar', `-${priceTxt(give, e.from)} · +${priceTxt(get, e.to)}`, 1500);
+  }
+  chime(); renderShop();
+}
+function renderShop() {
+  const tab = G.shopTab, list = SHOP[tab];
+  if (G.shopSel >= list.length) G.shopSel = list.length - 1;
+  // saldo
+  const w = $('shopWallet'); w.innerHTML = '';
+  for (const k of ['alk', 'btc']) { const c = mkCanvas(16, 16); c.getContext('2d').drawImage(SPR.item[k], 0, 0); const v = document.createElement('span'); v.textContent = priceTxt(G[k], k); w.append(c, v); }
+  // tab
+  const tb = $('shopTabs'); tb.innerHTML = '';
+  for (const [k, l] of SHOP_TABS) {
+    const b = document.createElement('button'); b.textContent = l; if (k === tab) b.className = 'on';
+    b.onclick = () => { G.shopTab = k; G.shopSel = 0; renderShop(); beep(700, .02); }; tb.appendChild(b);
+  }
+  // daftar
+  const ul = $('shopList'); ul.innerHTML = '';
+  list.forEach((e, i) => {
+    const row = document.createElement('div'), why = shopBlock(tab, e);
+    row.className = 'srow' + (i === G.shopSel ? ' sel' : '') + (why ? ' no' : '');
+    let icon, name, price, cur;
+    if (tab === 'swap') {
+      icon = e.to; name = `${COINS[e.from].name} → ${COINS[e.to].name}`;
+      price = e.from === 'btc' ? 1 : BTC_RATE; cur = e.from;
+    } else { icon = (ITEMS[e.item] || { icon: 'txt' }).icon; name = e.item; price = e.price; cur = e.cur; }
+    const c = mkCanvas(16, 16); c.getContext('2d').drawImage(SPR.item[icon], 0, 0); row.appendChild(c);
+    const nm = document.createElement('div'); nm.className = 'snm'; nm.textContent = name;
+    const tr = tab !== 'swap' && tierOf(e.item); if (tr) nm.style.color = TIERS[tr].col;
+    if (tab === 'sell') nm.textContent += `  (punya ${G.inv[e.item] || 0})`;
+    else if (tab === 'buy' && G.inv[e.item] > 0 && !buyOnce(e.item)) nm.textContent += `  (punya ${G.inv[e.item]})`;
+    row.appendChild(nm);
+    const pr = document.createElement('div'); pr.className = 'spr';
+    const pc = mkCanvas(16, 16); pc.getContext('2d').drawImage(SPR.item[cur], 0, 0);
+    const pt = document.createElement('span'); pt.textContent = (tab === 'sell' ? '+' : '') + fmt(price);
+    pr.append(pc, pt); if (why) { const st = document.createElement('em'); st.textContent = why; pr.appendChild(st); }
+    row.appendChild(pr);
+    row.onclick = () => { if (G.shopSel === i) shopAct(); else { G.shopSel = i; renderShop(); } };
+    ul.appendChild(row);
+    if (i === G.shopSel) requestAnimationFrame(() => row.scrollIntoView({ block: 'nearest' }));
+  });
+  // detail
+  const d = $('shopDetail'), e = list[G.shopSel]; d.innerHTML = '';
+  const add = (cls, t) => { const x = document.createElement('div'); x.className = cls; x.textContent = t; d.appendChild(x); return x; };
+  if (tab === 'swap') {
+    add('dn', `${COINS[e.from].name} → ${COINS[e.to].name}`); add('dt', 'Tukar koin · kurs tetap');
+    add('dd', `Kurs tetap: 1 BTC = ${fmt(BTC_RATE)} ALK, tidak naik-turun.\n\nTukar ${priceTxt(e.from === 'btc' ? 1 : BTC_RATE, e.from)} jadi ${priceTxt(e.to === 'btc' ? 1 : BTC_RATE, e.to)}.`);
+  } else {
+    const def = ITEMS[e.item] || { type: 'Item', desc: '' }, tr = tierOf(e.item);
+    const n = add('dn', e.item); if (tr) { n.style.color = TIERS[tr].col; add('dtier t-' + tr, TIERS[tr].name.toUpperCase()); }
+    add('dt', def.type); add('dd', def.desc);
+    if (GEAR[e.item] && GEAR[e.item].sword) add('dstat', swordStats(GEAR[e.item]));
+    const info = [tab === 'sell' ? `Dibeli Proxy: ${priceTxt(e.price, e.cur)}` : `Harga: ${priceTxt(e.price, e.cur)}`];
+    if (e.lv) info.push(`Syarat: Lv ${e.lv}`);
+    if (tab === 'buy' && buyOnce(e.item)) info.push('Hanya bisa dibeli sekali');
+    add('dstat', info.join('\n'));
+  }
+  const why = shopBlock(tab, e);
+  add('da', why ? `✕ ${why}` : `[E] ${tab === 'buy' ? 'beli' : tab === 'sell' ? 'jual' : 'tukar'}`).classList.toggle('no', !!why);
+}
+function shopKey(code) {
+  if (code === 'Escape' || code === 'KeyI') return closeShop();
+  if (code === 'KeyE' || code === 'Enter' || code === 'Space') return shopAct();
+  if (code === 'Tab' || code === 'KeyQ' || code === 'ArrowLeft' || code === 'ArrowRight' || code === 'KeyA' || code === 'KeyD') {
+    const i = SHOP_TABS.findIndex(t => t[0] === G.shopTab), d = code === 'ArrowLeft' || code === 'KeyA' ? -1 : 1;
+    G.shopTab = SHOP_TABS[(i + d + SHOP_TABS.length) % SHOP_TABS.length][0]; G.shopSel = 0; renderShop(); beep(700, .02); return;
+  }
+  const mv = { ArrowUp: -1, KeyW: -1, ArrowDown: 1, KeyS: 1 }[code];
+  if (mv) { G.shopSel = (G.shopSel + mv + SHOP[G.shopTab].length) % SHOP[G.shopTab].length; renderShop(); beep(700, .02); }
+}
+
 // ---------------- PROFILE (P) ----------------
 // Stat karakter, perkembangan rank, dan semua skill (tools). Tools hanya untuk membuka box.
 function openProfile() { G.mode = 'prof'; G.profSel = G.profSel || 0; $('prof').hidden = false; renderProfile(); beep(600, .04); }
@@ -437,7 +630,8 @@ function renderProfile() {
   const info = document.createElement('div');
   info.innerHTML = `<div class="pn">${rankOf(G.lv)} · Lv ${G.lv}</div><div class="pv">
     <span>EXP <b>${G.exp}/${need}</b></span><span>Integrity <b>${maxHP()}</b></span><span>CPU <b>${maxCPU()}</b></span>
-    <span>Damage <b>${atk()}</b></span><span>Skill <b>${open}/${TOOLS.length}</b></span><span>Box dibuka <b>${boxes}</b></span></div>`;
+    <span>Damage <b>${atk()}</b></span><span>Skill <b>${open}/${TOOLS.length}</b></span><span>Box dibuka <b>${boxes}</b></span>
+    <span>Alkoin <b>${G.alk.toLocaleString('id-ID')}</b></span><span>Botcoin <b>${G.btc.toLocaleString('id-ID')}</b></span><span>Total <b>${walletValue().toLocaleString('id-ID')} ALK</b></span></div>`;
   st.appendChild(info);
   const cur = RANKS.filter(r => G.lv >= r[0]).length - 1;
   $('profRank').innerHTML = RANKS.map((r, i) => `<div class="${i < cur ? 'done' : i === cur ? 'now' : ''}">${r[1]}<i>Lv ${r[0]}</i></div>`).join('');
@@ -506,7 +700,13 @@ const NPC_TALK = {
         choose: i => i === 0 ? johnJoin() : say('John the Ripper', 'Tidak apa-apa. Aku tetap di sini kalau kamu berubah pikiran.') },
     ]);
   },
-  proxy() { say('Proxy si Pedagang', 'Selamat datang di tokoku! ...yang belum buka.\nNanti di sini kamu bisa jual wordlist dan beli exploit serta ransum CPU.'); },
+  proxy() {
+    if (G.flags.metProxy) return openShop();
+    dialog([
+      { who: 'Proxy si Pedagang', text: 'Selamat datang di tokoku! Akhirnya buka juga.\nAku menjual perlengkapan hacker: Patch Kit, exploit, senjata, sampai pedang langka.' },
+      { who: 'Proxy si Pedagang', text: 'Bayar pakai Alkoin, barang mahal pakai Botcoin.\nWordlist, SSH key, dan fragmen 0-day hasil rampasanmu juga kubeli. Dan aku bisa menukar koinmu, 1 BTC = 1000 ALK.' },
+    ], () => { G.flags.metProxy = true; openShop(); });
+  },
   ani() { say('Admin Ani', 'Kudengar Firewall Warden menjaga gerbang Kernel Citadel.\nKatanya dia tidak bisa ditembus brute force biasa. Butuh exploit sungguhan.'); },
   bit() { say('Bit', 'Psst! Di Packet Plains ada box yang bisa JALAN SENDIRI.\nByte bilang itu namanya Trojan. Aku nggak percaya.'); },
   byte() { say('Byte', 'Bit penakut. Tapi serius, box yang terlalu gampang ditemukan itu mencurigakan.\nBox asli biasanya ada di tempat terpencil.'); },
@@ -595,8 +795,17 @@ function openBoxReward(b) {
   if (GEAR[item] && GEAR[item].kind !== 'heal' && G.inv[item] > 0) item = 'Patch Kit'; // senjata yang sudah dimiliki diganti
 
   addItem(item);
+  const M = MYTHIC_BOX;
+  if (!b.tut && b.lv >= M.minLv && !G.inv[M.item] && Math.random() < (b.drop ? M.dropChance : M.chance)) {
+    addItem(M.item);
+    setTimeout(() => { banner('ITEM MYTHIC!', `${M.item} didapat dari Locked Box`, TIERS.mythic.col); chime(); setTimeout(chime, 350); }, 400);
+  }
+  const alk = b.tut ? 50 : Math.round((10 + b.lv * 5) * (b.drop ? .6 : 1));
+  const btc = !b.tut && !b.drop && b.lv >= 12 ? 1 + (b.lv >= 24 ? 1 : 0) : 0;
+  addCoin('alk', alk, b.x * TS + 8, b.y * TS - 6); if (btc) addCoin('btc', btc, b.x * TS + 8, b.y * TS - 14);
+  const cash = ` · +${alk} ALK` + (btc ? ` · +${btc} BTC` : '');
   if (b.tut) { addItem('Pedang Byte'); addItem('Patch Kit', 2); }
-  toast(`+${exp} EXP`, 'Item didapat: ' + item + (b.tut ? ' + Patch Kit x2 + Pedang Byte' : ''), 3500);
+  toast(`+${exp} EXP` + cash, 'Item didapat: ' + item + (b.tut ? ' + Patch Kit x2 + Pedang Byte' : ''), 3500);
   gainExp(exp);
   if (b.tut) {
     G.flags.tutBox = true; G.borrowed = null; updateHUD();
@@ -632,8 +841,11 @@ function gainExp(n) {
 // ---- Item combat (hotbar 1-0). Tools TIDAK dipakai menyerang, hanya untuk membuka box. ----
 // type: serang / bertahan. kind: proj (peluru), slash (tebasan dekat), wave (ledakan area), shield (perisai), heal (pulihkan)
 const GEAR = {
-  ping: { icon: 'ping', type: 'serang', cpu: 0, cd: .35, kind: 'proj', dmg: 1, spd: 230, range: 130, col: C.c, size: 3 },
-  'Pedang Byte': { icon: 'sword', type: 'serang', cpu: 5, cd: .55, kind: 'slash', dmg: 1.8, rad: 28, col: C.lb },
+  ping: { icon: 'ping', type: 'serang', cpu: 0, cd: .6, kind: 'proj', dmg: .5, spd: 230, range: 85, noKb: true, col: C.c, size: 3 },
+  'Pedang Byte': { icon: 'sword', type: 'serang', tier: 'common', sword: true, cpu: 5, cd: .55, kind: 'slash', dmg: 1.8, rad: 28, col: C.lb },
+  'Pedang Kilobyte': { icon: 'swordK', type: 'serang', tier: 'rare', sword: true, cpu: 6, cd: .5, kind: 'slash', dmg: 2.4, rad: 31, col: C.w, crit: .1 },
+  'Pedang Gigabyte': { icon: 'swordG', type: 'serang', tier: 'epic', sword: true, cpu: 8, cd: .48, kind: 'slash', dmg: 3.1, rad: 34, col: C.lvio, crit: .15, wave: true },
+  'Pedang Zettabyte': { icon: 'swordZ', type: 'serang', tier: 'mythic', sword: true, cpu: 10, cd: .45, kind: 'slash', dmg: 4, rad: 40, col: C.y, crit: .2, wave: true, cpuHit: 3 },
   'Panah Paket': { icon: 'bow', type: 'serang', cpu: 8, cd: 1.1, kind: 'proj', dmg: 2.2, spd: 330, range: 210, col: C.y, size: 2, arrow: true },
   'Bom Logika': { icon: 'bomb', type: 'serang', cpu: 22, cd: 4, kind: 'throw', dmg: 2, rad: 50, range: 110, col: C.o, scan: 6 },
   'Perisai Firewall': { icon: 'shield', type: 'bertahan', cpu: 15, cd: 9, kind: 'shield', dur: 3.5, col: C.lg },
@@ -708,13 +920,19 @@ function useGear(n) {
   if (n !== 'ping') floatText(p.x, p.y - 24, n, s.col);
   switch (s.kind) {
     case 'proj':
-      G.shots.push({ x: ox + dx * 6, y: oy + dy * 6, vx: dx * s.spd, vy: dy * s.spd, left: s.range, dmg: s.dmg, col: s.col, size: s.size || 3, tool: n, arrow: s.arrow });
+      G.shots.push({ x: ox + dx * 6, y: oy + dy * 6, vx: dx * s.spd, vy: dy * s.spd, left: s.range, dmg: s.dmg, col: s.col, size: s.size || 3, tool: n, arrow: s.arrow, noKb: s.noKb });
       beep(980, .04, 'square', .02); break;
     case 'slash': {
       const cx = ox + dx * 16, cy = oy + dy * 16;
-      G.fx.push({ k: 'arc', x: ox, y: oy, a: Math.atan2(dy, dx), max: 18, col: s.col, t: 0, dur: .2 });
-      for (const m of liveMons()) if (Math.hypot(m.x - cx, m.y - 7 - cy) < s.rad) hurt(m, s.dmg, n);
-      beep(600, .06, 'sawtooth', .03); break;
+      const tier = s.tier || 'common', big = tier === 'epic' || tier === 'mythic';
+      G.fx.push({ k: 'arc', x: ox, y: oy, a: Math.atan2(dy, dx), max: 12 + s.rad * .22, col: s.col, t: 0, dur: .2, glow: big ? TIERS[tier].col : null });
+      const crit = s.crit && Math.random() < s.crit;
+      let hits = 0;
+      for (const m of liveMons()) if (Math.hypot(m.x - cx, m.y - 7 - cy) < s.rad && hurt(m, s.dmg, n, crit)) hits++;
+      if (crit && hits) { G.shake = Math.max(G.shake, .12); floatText(p.x, p.y - 32, 'CRITICAL!', TIERS[tier].col); }
+      if (s.cpuHit && hits) { G.cpu = Math.min(maxCPU(), G.cpu + s.cpuHit * hits); floatText(p.x + 10, p.y - 18, `+${s.cpuHit * hits} CPU`, C.c); }
+      if (s.wave) G.shots.push({ x: ox + dx * 14, y: oy + dy * 14, vx: dx * 260, vy: dy * 260, left: 70, dmg: s.dmg * .5, col: s.col, size: 3, tool: n, wave: Math.atan2(dy, dx) });
+      beep(tier === 'mythic' ? 760 : 600, .06, 'sawtooth', .03); if (big) beep(1200, .05, 'triangle', .02); break;
     }
     case 'throw': { // bom dilempar ke target lock / kursor, meledak saat mendarat
       let tx, ty;
@@ -952,21 +1170,26 @@ const SKILL_FX = {
   },
 };
 
-function hurt(m, mult, tool) {
-  if (m.dead) return;
+function hurt(m, mult, tool, crit2, noKb) {
+  if (m.dead) return false;
   if (m.disguised) revealTrojan(m);
-  if (m.type === 'warden' && tool !== 'metasploit') { floatText(m.x, m.y - 34, 'IMMUNE', C.lgr); return; } // hanya skill metasploit
+  if (m.type === 'warden' && tool !== 'metasploit') { floatText(m.x, m.y - 34, 'IMMUNE', C.lgr); return false; } // hanya skill metasploit
   const def = MON[m.type];
   let d = atk() * mult * (.85 + Math.random() * .3), tag = '';
-  if (def.weak === tool) { d *= 2; tag = 'WEAK '; }
+  const wk = GEAR[tool] && GEAR[tool].sword ? 'Pedang Byte' : tool; // kelemahan pedang berlaku untuk semua tier
+  if (def.weak === wk) { d *= 2; tag = 'WEAK '; }
+  if (crit2) { d *= 2; tag += 'CRIT '; }
   if (m.scan > 0) d *= 1.3;
   if (G.crit) { d *= 3; G.crit = false; tag += 'CRIT '; G.shake = .2; }
   d = Math.max(1, Math.round(d)); m.hp -= d; m.hit = .1; m.stun = Math.max(m.stun, .15);
-  const a = Math.atan2(m.y - G.p.y, m.x - G.p.x);
-  for (let k = 0; k < 4; k++) { tryMove(m, Math.cos(a) * 1.5, 0, hitM); tryMove(m, 0, Math.sin(a) * 1.5, hitM); }
+  if (!noKb) { // knockback (ping hotbar tidak mendorong malware)
+    const a = Math.atan2(m.y - G.p.y, m.x - G.p.x);
+    for (let k = 0; k < 4; k++) { tryMove(m, Math.cos(a) * 1.5, 0, hitM); tryMove(m, 0, Math.sin(a) * 1.5, hitM); }
+  }
   floatText(m.x + (Math.random() - .5) * 8, m.y - SPR.mon[m.type].r[0].height, tag + d, tag ? C.y : C.w);
   beep(250 + Math.random() * 80, .04, 'square', .03);
   if (m.hp <= 0) killMon(m);
+  return true;
 }
 function killMon(m) {
   m.dead = true; m.respawn = 45;
@@ -975,6 +1198,10 @@ function killMon(m) {
   const exp = Math.max(1, Math.round((5 + m.lv * 3) * Math.max(.3, Math.min(1.6, 1 + (m.lv - G.lv) * .1))));
   floatText(m.x, m.y - 26, `+${exp} EXP`, C.y);
   gainExp(exp);
+  const def = MON[m.type];
+  addCoin('alk', Math.round((3 + m.lv * 2) * (.8 + Math.random() * .4) * (def.boss ? 10 : 1)), m.x, m.y - 34);
+  const btc = def.boss ? 3 : m.lv >= 15 && Math.random() < .04 + (m.lv - 15) * .004 ? 1 : 0;
+  if (btc) { addCoin('btc', btc, m.x, m.y - 42); toast(`+${btc} Botcoin!`, `${def.name} menyimpan dompet kripto.`, 2200); chime(); }
   const r = Math.random();
   if (r < .22) dropBox(m);
   else if (r < .4) { const it = Math.random() < .55 ? 'Patch Kit' : 'ransum CPU'; addItem(it); toast('Item didapat', it, 1800); }
@@ -1210,7 +1437,7 @@ function combat(dt) {
     for (const m of ms) {
       if (m.dead) continue;
       const h = SPR.mon[m.type].r[0].height;
-      if (Math.abs(m.x - s.x) < h * .4 + 2 && Math.abs(m.y - h * .4 - s.y) < h * .45 + 2) { hurt(m, s.dmg, s.tool); s.left = 0; burst(s.x, s.y, [s.col, C.w], 5, 40); break; }
+      if (Math.abs(m.x - s.x) < h * .4 + 2 && Math.abs(m.y - h * .4 - s.y) < h * .45 + 2) { hurt(m, s.dmg, s.tool, false, s.noKb); s.left = 0; burst(s.x, s.y, [s.col, C.w], 5, 40); break; }
     }
   }
   G.shots = G.shots.filter(s => s.left > 0);
@@ -1453,6 +1680,13 @@ function render() {
       b.fillStyle = C.r; b.fillRect(Math.round(x - ux * 7), Math.round(y - uy * 7), 1, 1);
       continue;
     }
+    if (s.wave !== undefined) { // gelombang tebasan pedang Epic / Mythic
+      const k = 1 - s.left / 70;
+      b.globalAlpha = 1 - k * .7; b.strokeStyle = s.col; b.lineWidth = 2;
+      b.beginPath(); b.arc(s.x - cx, s.y - cy, 7 + k * 4, s.wave - 1, s.wave + 1); b.stroke();
+      b.strokeStyle = C.w; b.lineWidth = 1; b.stroke(); b.globalAlpha = 1;
+      lights.push([s.x, s.y, 'yel']); continue;
+    }
     b.fillStyle = s.col; b.fillRect(Math.round(s.x - s.size / 2 - cx), Math.round(s.y - s.size / 2 - cy), s.size, s.size);
     b.fillStyle = C.w; b.fillRect(Math.round(s.x - cx), Math.round(s.y - cy), 1, 1);
     lights.push([s.x, s.y, 'cyan']);
@@ -1465,6 +1699,7 @@ function render() {
   }
   for (const f of G.fx) {
     const k = f.t / f.dur; b.globalAlpha = 1 - k; b.strokeStyle = f.col;
+    if (f.k === 'arc' && f.glow) { b.strokeStyle = f.glow; b.lineWidth = 6 - k * 4; b.globalAlpha = (1 - k) * .45; b.beginPath(); b.arc(f.x - cx, f.y - cy, f.max + 2, f.a - 1.3 + k * .4, f.a + 1.3 + k * .4); b.stroke(); b.globalAlpha = 1 - k; b.strokeStyle = f.col; }
     if (f.k === 'arc') { b.lineWidth = 3 - k * 2; b.beginPath(); b.arc(f.x - cx, f.y - cy, f.max, f.a - 1.2 + k * .4, f.a + 1.2 + k * .4); b.stroke(); b.strokeStyle = C.w; b.lineWidth = 1; b.stroke(); }
     else if (f.k === 'wave') { b.lineWidth = 2; b.beginPath(); b.arc(f.x - cx, f.y - cy, f.max * Math.min(1, k * 1.6), 0, Math.PI * 2); b.stroke(); }
     else {
@@ -1503,7 +1738,7 @@ function render() {
   sctx.imageSmoothingEnabled = false;
   sctx.drawImage(buf, 0, 0, VW * S, VH * S);
 
-  if (G.mode !== 'title' && G.mode !== 'hack' && G.mode !== 'map' && G.mode !== 'inv' && G.mode !== 'prof') drawLabels(cx, cy);
+  if (G.mode !== 'title' && G.mode !== 'hack' && G.mode !== 'map' && G.mode !== 'inv' && G.mode !== 'prof' && G.mode !== 'shop') drawLabels(cx, cy);
   drawMini();
 }
 function txt(s, x, y, col, size = 9) {

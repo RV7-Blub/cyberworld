@@ -14,13 +14,17 @@
 
 <div id="hud" hidden>
   <div id="stat" class="panel">
-    <canvas id="avaCv" width="16" height="16"></canvas>
+    <div class="ava"><canvas id="avaCv" width="16" height="16"></canvas><span id="plv">Lv 1</span></div>
     <div class="info">
-      <div class="nm"><span id="ptitle">Script Kiddie</span><span id="plv">Lv 1</span></div>
+      <div class="nm"><span id="ptitle">Script Kiddie</span></div>
       <div class="bar hp"><i id="hpBar"></i><span>INTEGRITY</span><b id="hpTxt"></b></div>
       <div class="bar cpu"><i id="cpuBar"></i><span>CPU</span><b id="cpuTxt"></b></div>
       <div class="bar exp"><i id="expBar"></i><span>EXP</span><b id="expTxt"></b></div>
     </div>
+  </div>
+  <div id="wallet" class="panel">
+    <span class="coin" title="Alkoin: mata uang harian"><canvas id="alkCv" width="16" height="16"></canvas><b id="alkTxt">0</b><small>ALK</small></span>
+    <span class="coin btc" title="Botcoin: langka, 1 BTC = 1000 ALK"><canvas id="btcCv" width="16" height="16"></canvas><b id="btcTxt">0</b><small>BTC</small></span>
   </div>
   <div id="party" class="panel" hidden><span class="pl">PARTY</span><canvas id="partyCv" width="16" height="16"></canvas><span class="pn">John</span></div>
   <div id="buffs"></div>
@@ -47,7 +51,7 @@
 
 <div id="inv" hidden>
   <div class="panel invwin">
-    <div class="ihead">INVENTORY <span>[I] tutup · panah pilih · [E] pakai/pasang · [1–0] pasang ke slot · [X] lepas</span></div>
+    <div class="ihead">INVENTORY <em class="iwallet" id="invWallet"></em><span>[I] tutup · panah pilih · [E] pakai/pasang · [1–0] pasang ke slot · [X] lepas</span></div>
     <div class="ibody">
       <div class="grid" id="invGrid"></div>
       <div class="detail" id="invDetail"></div>
@@ -63,6 +67,17 @@
     <div class="ranks" id="profRank"></div>
     <div class="psec">SKILL <span id="profCnt"></span></div>
     <div class="ibody"><div class="sgrid" id="profSkills"></div><div class="detail" id="profDetail"></div></div>
+  </div>
+</div>
+
+<div id="shop" hidden>
+  <div class="panel invwin shopwin">
+    <div class="ihead">SHOP · PROXY SI PEDAGANG <em class="iwallet" id="shopWallet"></em><span>[Esc] tutup · [Tab/Q] ganti tab · panah pilih · [E] beli/jual</span></div>
+    <div class="stabs" id="shopTabs"></div>
+    <div class="ibody">
+      <div class="slist" id="shopList"></div>
+      <div class="detail" id="shopDetail"></div>
+    </div>
   </div>
 </div>
 
