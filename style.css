@@ -162,6 +162,16 @@ body{font-family:'VT323',ui-monospace,Consolas,monospace;font-size:20px;user-sel
 #party .pl{font-family:'Press Start 2P',monospace;font-size:7px;color:#ef7d57}
 #partyCv{width:32px;height:32px;image-rendering:pixelated;background:#2e2440}
 #party .pn{font-size:18px}
+/* ---- pop-up ITEM BARU (di bawah minimap) ---- */
+#newItem{position:fixed;right:16px;top:170px;width:250px;padding:8px 10px;border-color:#ffcd75;opacity:0;transform:translateX(40px);transition:opacity .3s,transform .3s;pointer-events:none;z-index:19}
+#newItem.show{opacity:1;transform:none}
+#newItem.t-rare{border-color:#41a6f6}#newItem.t-epic{border-color:#9d65d8}#newItem.t-mythic{border-color:#ffcd75;animation:mythic 1.6s ease-in-out infinite}
+#newItem .ni-h{font-family:'Press Start 2P',monospace;font-size:10px;color:#a7f070;letter-spacing:1px;margin-bottom:6px;animation:blink .8s step-end 3}
+#newItem .ni-row{display:flex;align-items:center;gap:10px}
+#newItem canvas{width:40px;height:40px;image-rendering:pixelated;flex:none;background:#1a1c2c;border:2px solid #333c57}
+#newItem .ni-n{font-family:'Press Start 2P',monospace;font-size:10px;line-height:1.4}
+#newItem .ni-t{font-size:16px;color:#94b0c2}
+#newItem .ni-d{font-size:16px;color:#f4f4f4;margin-top:6px;line-height:1.15}
 #buffs{position:absolute;left:16px;top:194px;font-size:17px;color:#ffcd75;text-shadow:1px 1px 0 #000;line-height:1.1}
 .sk .key{position:absolute;left:3px;top:1px;font-size:13px;color:#566c86}
 .sk .cd{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.65);pointer-events:none}
@@ -240,6 +250,7 @@ body{font-family:'VT323',ui-monospace,Consolas,monospace;font-size:20px;user-sel
 /* layar HP: minimap & avatar diperkecil supaya tidak menutupi panel stat */
 @media (max-width:560px){
   #miniCv{width:88px;height:66px}
+  #newItem{top:118px;right:8px;width:210px}
   #coord{font-size:13px}
   #avaCv{width:40px;height:40px}
   #stat{gap:8px;padding:7px 8px}

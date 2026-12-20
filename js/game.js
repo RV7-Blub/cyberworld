@@ -26,7 +26,7 @@ addEventListener('resize', resize); resize();
 // ---------------- STATE ----------------
 const SAVE_KEY = 'cyberworld_save_v1';
 const G = {
-  mode: 'title', t: 0, lv: 1, exp: 0, alk: 0, btc: 0, hp: 100, cpu: 50, flags: {}, inv: { ping: 1 }, invOrder: ['ping'], borrowed: null,
+  mode: 'title', t: 0, lv: 1, exp: 0, alk: 0, btc: 0, hp: 100, cpu: 50, flags: {}, inv: { ping: 1 }, invOrder: ['ping'], seen: ['ping'], borrowed: null,
   hot: ['ping', null, null, null, null, null, null, null, null, null], sel: 0, bombs: [], press: false, skill: null, anims: [], scanned: [],
   region: -1, regPend: -1, regT: 0, dark: 0, cam: { x: 0, y: 0 }, shake: 0,
   parts: [], shots: [], fx: [], texts: [], cds: {}, sinceHit: 99, stealth: 0, crit: false, lowClueAt: 0, invSel: 0,
@@ -49,6 +49,7 @@ const walletValue = () => G.alk + G.btc * BTC_RATE; // total kekayaan dalam ALK
 function addCoin(kind, n, x, y) {
   if (!n) return;
   G[kind] = Math.max(0, G[kind] + n);
+  if (n > 0) markNew(kind);
   if (x !== undefined) floatText(x, y, `+${n} ${COINS[kind].sym}`, COINS[kind].col);
   updateWallet();
 }
@@ -164,13 +165,14 @@ function hasSave() { try { return !!localStorage.getItem(SAVE_KEY); } catch (e) 
 function save() {
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify({
-      x: G.p.x, y: G.p.y, lv: G.lv, exp: G.exp, alk: G.alk, btc: G.btc, flags: G.flags, inv: G.inv, invOrder: G.invOrder, hot: G.hot, sel: G.sel, skill: G.skill,
+      x: G.p.x, y: G.p.y, lv: G.lv, exp: G.exp, alk: G.alk, btc: G.btc, flags: G.flags, inv: G.inv, invOrder: G.invOrder, seen: G.seen, hot: G.hot, sel: G.sel, skill: G.skill,
       opened: W.boxes.filter(b => b.opened && !b.drop).map(b => b.id),
     }));
     return true;
   } catch (e) { return false; }
 }
 function load() {
+  markNew.mute = true; // item yang ditambahkan saat memuat save tidak memunculkan pop-up
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (!s) return;
     G.p.x = s.x; G.p.y = s.y; G.lv = s.lv; G.exp = s.exp; G.alk = s.alk || 0; G.btc = s.btc || 0; G.flags = s.flags || {}; G.inv = s.inv || {};
@@ -185,7 +187,11 @@ function load() {
     }
     if (G.flags.tutBox && !G.inv['Pedang Byte']) addItem('Pedang Byte');
     if (G.flags.john) removeJohnNPC();
+    // save lama belum punya daftar item yang pernah didapat: anggap semua milik pemain sudah pernah dilihat
+    G.seen = s.seen || [...Object.keys(G.inv), ...['alk', 'btc'].filter(k => G[k] > 0)];
+    for (const n of Object.keys(G.inv)) if (!G.seen.includes(n)) G.seen.push(n);
   } catch (e) { }
+  markNew.mute = false;
 }
 
 // ---------------- HUD ----------------
@@ -271,6 +277,33 @@ function banner(a, b, col) {
   const el = $('banner'); el.querySelector('.b1').textContent = a; el.querySelector('.b2').textContent = b;
   el.querySelector('.b1').style.color = col || '#f4f4f4';
   el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+}
+// ---- pop-up ITEM BARU: muncul sekali saat item (atau koin) pertama kali didapat ----
+const COIN_INFO = {
+  alk: { type: 'Mata uang', desc: 'Mata uang harian dari malware dan Locked Box. Dipakai belanja di shop Proxy.' },
+  btc: { type: 'Mata uang langka', desc: 'Koin langka bernilai tinggi. 1 BTC = 1.000 ALK.' },
+};
+const NEWQ = [];
+function markNew(name) {
+  if (markNew.mute || !name || G.seen.includes(name)) return;
+  G.seen.push(name); NEWQ.push(name);
+  if (!markNew.busy) showNew();
+}
+function showNew() {
+  const name = NEWQ.shift(), el = $('newItem');
+  if (!name) { markNew.busy = false; return; }
+  markNew.busy = true;
+  const coin = COINS[name], def = coin ? COIN_INFO[name] : ITEMS[name] || { icon: 'txt', type: 'Item', desc: '' };
+  const tr = coin ? null : tierOf(name);
+  const cv = $('niCv').getContext('2d'); cv.clearRect(0, 0, 16, 16); cv.drawImage(SPR.item[coin ? name : def.icon] || SPR.item.txt, 0, 0);
+  const nm = el.querySelector('.ni-n'); nm.textContent = coin ? `${coin.name} (${coin.sym})` : name;
+  nm.style.color = coin ? coin.col : tr ? TIERS[tr].col : '#f4f4f4';
+  el.querySelector('.ni-t').textContent = (tr ? TIERS[tr].name + ' · ' : '') + def.type;
+  el.querySelector('.ni-d').textContent = (def.desc || '').split('\n')[0].split(/(?<=\.)\s/)[0]; // kalimat pertama saja
+  el.className = 'panel' + (tr ? ' t-' + tr : '');
+  void el.offsetWidth; el.classList.add('show');
+  chime();
+  setTimeout(() => { el.classList.remove('show'); setTimeout(showNew, 350); }, 3500);
 }
 function flash(red) { const f = $('flash'); f.className = red ? 'red' : ''; void f.offsetWidth; f.classList.add('go'); }
 function floatText(x, y, s, col) { G.texts.push({ x, y, s, col, life: .9 }); }
@@ -440,6 +473,7 @@ const ITEMS = {
     use: () => { if (G.hp >= maxHP()) { toast('Integrity sudah penuh'); return false; } G.hp = Math.min(maxHP(), G.hp + 50); floatText(G.p.x, G.p.y - 22, '+50', C.lg); return true; } },
 };
 function addItem(name, n = 1, front = false) {
+  if (n > 0) markNew(name);
   if (!G.invOrder.includes(name)) { if (front) G.invOrder.unshift(name); else G.invOrder.push(name); }
   G.inv[name] = (G.inv[name] || 0) + n;
   if (GEAR[name]) {
