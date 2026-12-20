@@ -338,6 +338,27 @@ function itemIcons() {
       R(5, 1, 2, 1, C.br); R(4, 2, 1, 2, C.br); R(3, 4, 1, 8, C.br); R(4, 12, 1, 2, C.br); R(5, 14, 2, 1, C.br); R(4, 5, 1, 6, C.lbr);
       R(7, 2, 1, 12, C.lgr); R(3, 7, 10, 1, C.y); R(12, 6, 1, 3, C.w); R(13, 7, 2, 1, C.w); R(3, 6, 1, 1, C.r); R(3, 8, 1, 1, C.r);
     }),
+    // Rare: Busur Megabit. Busur baja, tali serat optik, mata panah biru
+    bowM: spr(16, 16, R => {
+      R(5, 1, 2, 1, C.lgr); R(4, 2, 1, 2, C.lgr); R(3, 4, 1, 8, C.gr); R(4, 12, 1, 2, C.lgr); R(5, 14, 2, 1, C.lgr); R(4, 5, 1, 6, C.lgr);
+      R(6, 0, 1, 1, C.lb); R(6, 15, 1, 1, C.lb); R(2, 6, 1, 3, C.db);
+      R(7, 2, 1, 12, C.c); R(3, 7, 10, 1, C.lgr); R(12, 6, 1, 3, C.lb); R(13, 7, 2, 1, C.w); R(3, 6, 1, 1, C.b); R(3, 8, 1, 1, C.b);
+    }),
+    // Epic: Busur Gigabit. Busur ungu bercahaya, ujung emas, permata merah, panah dialiri data
+    bowG: spr(16, 16, R => {
+      R(5, 1, 2, 1, C.vio); R(4, 2, 1, 2, C.vio); R(3, 4, 1, 8, C.pu); R(4, 12, 1, 2, C.vio); R(5, 14, 2, 1, C.vio); R(4, 5, 1, 6, C.lvio);
+      R(6, 0, 2, 1, C.y); R(6, 15, 2, 1, C.y); R(2, 7, 1, 1, C.r);
+      R(7, 2, 1, 12, C.lvio); R(3, 7, 10, 1, C.lgr); R(6, 7, 1, 1, C.w); R(9, 7, 1, 1, C.w);
+      R(11, 6, 2, 3, C.lvio); R(12, 7, 1, 1, C.w); R(13, 7, 2, 1, C.w); R(3, 6, 1, 1, C.pu); R(3, 8, 1, 1, C.pu);
+    }),
+    // Mythic: Busur Terabit. Busur emas bersayap, tali cahaya, panah ber-rune, kilau
+    bowT: spr(16, 16, R => {
+      R(5, 1, 2, 1, C.y); R(4, 2, 1, 2, C.y); R(3, 4, 1, 8, C.o); R(4, 12, 1, 2, C.y); R(5, 14, 2, 1, C.y); R(4, 5, 1, 6, C.y);
+      R(6, 0, 3, 1, C.w); R(8, 1, 1, 1, C.y); R(6, 15, 3, 1, C.w); R(8, 14, 1, 1, C.y); R(2, 6, 1, 3, C.r);
+      R(7, 2, 1, 12, C.w); R(3, 7, 10, 1, C.y); R(6, 7, 1, 1, C.r); R(9, 7, 1, 1, C.r);
+      R(12, 5, 1, 5, C.y); R(13, 6, 1, 3, C.w); R(14, 7, 2, 1, C.w); R(3, 6, 1, 1, C.c); R(3, 8, 1, 1, C.c);
+      R(14, 1, 1, 3, C.w); R(13, 2, 3, 1, C.w); // kilau
+    }, '#3a1020'),
     bomb: spr(16, 16, R => { // bom logika dengan sumbu menyala
       R(5, 5, 6, 10, C.dgr); R(4, 6, 8, 8, C.dgr); R(3, 7, 10, 6, C.dgr); R(5, 7, 2, 2, C.gr); R(7, 9, 2, 3, C.o); R(8, 10, 1, 1, C.y);
       R(7, 4, 2, 1, C.lgr); R(8, 2, 1, 2, C.lbr); R(9, 1, 2, 1, C.lbr); R(11, 0, 1, 1, C.y); R(12, 1, 1, 1, C.o); R(10, 0, 1, 1, C.o);

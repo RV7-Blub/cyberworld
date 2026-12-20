@@ -78,6 +78,8 @@ const SHOP = {
     { item: 'Bom Logika', price: 600, cur: 'alk' },
     { item: 'Pedang Kilobyte', price: 1500, cur: 'alk', lv: 8 },
     { item: 'Pedang Gigabyte', price: 4, cur: 'btc', lv: 15 },
+    { item: 'Busur Megabit', price: 1500, cur: 'alk', lv: 8 },
+    { item: 'Busur Gigabit', price: 4, cur: 'btc', lv: 15 },
   ],
   sell: [
     { item: 'wordlist.txt', price: 40, cur: 'alk' },
@@ -90,7 +92,8 @@ const SHOP = {
   ],
 };
 const buyOnce = n => !!GEAR[n] && GEAR[n].kind !== 'heal';
-const MYTHIC_BOX = { item: 'Pedang Zettabyte', minLv: 25, chance: .05, dropChance: .015 }; // peluang dari Locked Box Lv 25+
+// item Mythic dari Locked Box Lv 25+: satu peluang per box, item dipilih acak dari yang belum dimiliki
+const MYTHIC_BOX = { items: ['Pedang Zettabyte', 'Busur Terabit'], minLv: 25, chance: .05, dropChance: .015 };
 const DIRV = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 
 for (const m of W.mons) { const d = MON[m.type]; m.maxhp = Math.round((20 + m.lv * 12) * (d.hpm || 1)); m.hp = m.maxhp; m.cd = 0; m.hit = 0; m.scan = 0; m.dead = false; }
@@ -427,7 +430,10 @@ const ITEMS = {
   'Pedang Kilobyte': { icon: 'swordK', type: 'Serang · item hotbar', desc: 'Bilah baja 1024 byte, lebih lebar dan lebih cepat dari Pedang Byte. Sesekali tebasannya CRITICAL.\nDijual di shop.' },
   'Pedang Gigabyte': { icon: 'swordG', type: 'Serang · item hotbar', desc: 'Bilah ungu yang dialiri data. Setiap tebasan melepas gelombang pendek ke depan, jadi malware di luar jangkauan pedang ikut kena.\nDijual di shop.' },
   'Pedang Zettabyte': { icon: 'swordZ', type: 'Serang · item hotbar', desc: 'Pedang legendaris dari inti kernel. Konon hanya muncul di Locked Box Kernel Citadel, itu pun jarang sekali. Tebasannya melepas gelombang, dan setiap malware yang terkena mengisi CPU-mu.' },
-  'Panah Paket': { icon: 'bow', type: 'Serang · item hotbar', desc: 'Paket cepat jarak jauh. Cocok untuk mengincar malware dari kejauhan.\n8 CPU · jeda 1,1 dtk.' },
+  'Panah Paket': { icon: 'bow', type: 'Serang · item hotbar', desc: 'Busur kayu yang melontarkan paket data jarak jauh. Cocok untuk mengincar malware dari kejauhan.' },
+  'Busur Megabit': { icon: 'bowM', type: 'Serang · item hotbar', desc: 'Busur baja bertali kabel serat optik. Panahnya melesat sejuta bit per detik, lebih cepat dan lebih jauh dari Panah Paket. Sesekali CRITICAL.\nDijual di shop.' },
+  'Busur Gigabit': { icon: 'bowG', type: 'Serang · item hotbar', desc: 'Busur ungu yang dialiri bandwidth besar. Panahnya menembus beberapa malware dalam satu garis sebelum habis.\nDijual di shop.' },
+  'Busur Terabit': { icon: 'bowT', type: 'Serang · item hotbar', desc: 'Busur legendaris dari backbone internet. Konon hanya muncul di Locked Box Kernel Citadel, itu pun jarang sekali. Sekali tarik melepas 3 panah menyebar yang menembus, dan setiap panah yang kena mengisi CPU-mu.' },
   'Bom Logika': { icon: 'bomb', type: 'Serang · item hotbar', desc: 'Dilempar ke target lalu meledak, mengenai semua malware di sekitarnya. Rootkit Shade yang kena jadi terlihat dan lebih rentan.\n22 CPU · jeda 4 dtk.' },
   'Perisai Firewall': { icon: 'shield', type: 'Bertahan · item hotbar', desc: 'Pasang firewall sementara selama 3,5 detik. Damage yang masuk berkurang 75%.\n15 CPU · jeda 9 dtk.' },
   'Patch Kit': { icon: 'patch', type: 'Bertahan · item hotbar', act: 'Pakai', desc: 'Menambal celah keamanan. Memulihkan 50 Integrity.',
@@ -481,7 +487,7 @@ function renderInv() {
   const tr = tierOf(name);
   if (tr) { d.lastChild.style.color = TIERS[tr].col; add('dtier t-' + tr, TIERS[tr].name.toUpperCase()); }
   add('dt', def.type); add('dd', def.desc);
-  if (GEAR[name] && GEAR[name].sword) add('dstat', swordStats(GEAR[name]));
+  if (hasStats(name)) add('dstat', gearStats(GEAR[name]));
   if (def.use) add('da', '[E] ' + def.act);
   if (GEAR[name]) {
     const at = G.hot.indexOf(name);
@@ -489,10 +495,13 @@ function renderInv() {
     add('da', '[1–0] pasang ke slot itu' + (def.use ? '' : ` · [E] pasang ke slot ${(G.sel + 1) % 10}`) + (at >= 0 ? ' · [X] lepas' : ''));
   }
 }
-// ringkasan stat pedang untuk detail inventory (dan shop nanti)
-function swordStats(g) {
+// ringkasan stat pedang & busur untuk detail inventory dan shop
+const hasStats = n => !!GEAR[n] && (GEAR[n].sword || GEAR[n].bow);
+function gearStats(g) {
   const f = v => String(v).replace('.', ',');
-  const l = [`Damage ${f(g.dmg)}x · jangkauan ${g.rad}`, `${g.cpu} CPU · jeda ${f(g.cd.toFixed(2))} dtk`];
+  const l = [`Damage ${f(g.dmg)}x · jangkauan ${g.bow ? g.range : g.rad}`, `${g.cpu} CPU · jeda ${f(g.cd.toFixed(2))} dtk`];
+  if (g.multi) l.push(`Melepas ${g.multi} panah menyebar`);
+  if (g.pierce) l.push(`Panah menembus sampai ${g.pierce + 1} malware`);
   if (g.crit) l.push(`${Math.round(g.crit * 100)}% peluang CRITICAL x2`);
   if (g.wave) l.push('Tebasan melepas gelombang (50% damage)');
   if (g.cpuHit) l.push(`+${g.cpuHit} CPU tiap malware terkena`);
@@ -598,7 +607,7 @@ function renderShop() {
     const def = ITEMS[e.item] || { type: 'Item', desc: '' }, tr = tierOf(e.item);
     const n = add('dn', e.item); if (tr) { n.style.color = TIERS[tr].col; add('dtier t-' + tr, TIERS[tr].name.toUpperCase()); }
     add('dt', def.type); add('dd', def.desc);
-    if (GEAR[e.item] && GEAR[e.item].sword) add('dstat', swordStats(GEAR[e.item]));
+    if (hasStats(e.item)) add('dstat', gearStats(GEAR[e.item]));
     const info = [tab === 'sell' ? `Dibeli Proxy: ${priceTxt(e.price, e.cur)}` : `Harga: ${priceTxt(e.price, e.cur)}`];
     if (e.lv) info.push(`Syarat: Lv ${e.lv}`);
     if (tab === 'buy' && buyOnce(e.item)) info.push('Hanya bisa dibeli sekali');
@@ -795,10 +804,11 @@ function openBoxReward(b) {
   if (GEAR[item] && GEAR[item].kind !== 'heal' && G.inv[item] > 0) item = 'Patch Kit'; // senjata yang sudah dimiliki diganti
 
   addItem(item);
-  const M = MYTHIC_BOX;
-  if (!b.tut && b.lv >= M.minLv && !G.inv[M.item] && Math.random() < (b.drop ? M.dropChance : M.chance)) {
-    addItem(M.item);
-    setTimeout(() => { banner('ITEM MYTHIC!', `${M.item} didapat dari Locked Box`, TIERS.mythic.col); chime(); setTimeout(chime, 350); }, 400);
+  const M = MYTHIC_BOX, myth = M.items.filter(n => !G.inv[n]);
+  if (!b.tut && b.lv >= M.minLv && myth.length && Math.random() < (b.drop ? M.dropChance : M.chance)) {
+    const mi = myth[Math.floor(Math.random() * myth.length)];
+    addItem(mi);
+    setTimeout(() => { banner('ITEM MYTHIC!', `${mi} didapat dari Locked Box`, TIERS.mythic.col); chime(); setTimeout(chime, 350); }, 400);
   }
   const alk = b.tut ? 50 : Math.round((10 + b.lv * 5) * (b.drop ? .6 : 1));
   const btc = !b.tut && !b.drop && b.lv >= 12 ? 1 + (b.lv >= 24 ? 1 : 0) : 0;
@@ -846,10 +856,20 @@ const GEAR = {
   'Pedang Kilobyte': { icon: 'swordK', type: 'serang', tier: 'rare', sword: true, cpu: 6, cd: .5, kind: 'slash', dmg: 2.4, rad: 31, col: C.w, crit: .1 },
   'Pedang Gigabyte': { icon: 'swordG', type: 'serang', tier: 'epic', sword: true, cpu: 8, cd: .48, kind: 'slash', dmg: 3.1, rad: 34, col: C.lvio, crit: .15, wave: true },
   'Pedang Zettabyte': { icon: 'swordZ', type: 'serang', tier: 'mythic', sword: true, cpu: 10, cd: .45, kind: 'slash', dmg: 4, rad: 40, col: C.y, crit: .2, wave: true, cpuHit: 3 },
-  'Panah Paket': { icon: 'bow', type: 'serang', cpu: 8, cd: 1.1, kind: 'proj', dmg: 2.2, spd: 330, range: 210, col: C.y, size: 2, arrow: true },
+  'Panah Paket': { icon: 'bow', type: 'serang', tier: 'common', bow: true, cpu: 8, cd: 1.1, kind: 'proj', dmg: 2.2, spd: 330, range: 210, col: C.y, size: 2, arrow: true },
+  'Busur Megabit': { icon: 'bowM', type: 'serang', tier: 'rare', bow: true, cpu: 9, cd: .9, kind: 'proj', dmg: 2.8, spd: 370, range: 230, col: C.lb, size: 2, arrow: true, crit: .1 },
+  'Busur Gigabit': { icon: 'bowG', type: 'serang', tier: 'epic', bow: true, cpu: 11, cd: .8, kind: 'proj', dmg: 3.4, spd: 400, range: 250, col: C.lvio, size: 2, arrow: true, crit: .15, pierce: 2 },
+  'Busur Terabit': { icon: 'bowT', type: 'serang', tier: 'mythic', bow: true, cpu: 14, cd: .75, kind: 'proj', dmg: 3.8, spd: 430, range: 270, col: C.y, size: 2, arrow: true, crit: .2, pierce: 2, multi: 3, cpuHit: 2 },
   'Bom Logika': { icon: 'bomb', type: 'serang', cpu: 22, cd: 4, kind: 'throw', dmg: 2, rad: 50, range: 110, col: C.o, scan: 6 },
   'Perisai Firewall': { icon: 'shield', type: 'bertahan', cpu: 15, cd: 9, kind: 'shield', dur: 3.5, col: C.lg },
   'Patch Kit': { icon: 'patch', type: 'bertahan', cpu: 0, cd: 1, kind: 'heal', col: C.lg },
+};
+// tampilan panah terbang per tier busur
+const ARROW_LOOK = {
+  common: { shaft: C.lbr, head: C.w, fl: C.r },
+  rare: { shaft: C.lgr, head: C.c, fl: C.b, light: 'blue' },
+  epic: { shaft: C.lvio, head: C.w, fl: C.pu, trail: C.vio, light: 'vio' },
+  mythic: { shaft: C.y, head: C.w, fl: C.r, trail: C.o, light: 'yel' },
 };
 const USE_DUR = { proj: .15, slash: .22, throw: .3, shield: .3, heal: .45 };
 const hasGear = n => !!n && (n === 'ping' || G.inv[n] > 0);
@@ -919,9 +939,15 @@ function useGear(n) {
   faceAim(dx, dy);
   if (n !== 'ping') floatText(p.x, p.y - 24, n, s.col);
   switch (s.kind) {
-    case 'proj':
-      G.shots.push({ x: ox + dx * 6, y: oy + dy * 6, vx: dx * s.spd, vy: dy * s.spd, left: s.range, dmg: s.dmg, col: s.col, size: s.size || 3, tool: n, arrow: s.arrow, noKb: s.noKb });
-      beep(980, .04, 'square', .02); break;
+    case 'proj': { // busur Mythic melepas beberapa panah menyebar; tiap panah punya peluang CRITICAL sendiri
+      const cnt = s.multi || 1, a0 = Math.atan2(dy, dx), tier = s.tier || 'common';
+      for (let i = 0; i < cnt; i++) {
+        const an = a0 + (i - (cnt - 1) / 2) * .2, vx = Math.cos(an), vy = Math.sin(an);
+        G.shots.push({ x: ox + vx * 6, y: oy + vy * 6, vx: vx * s.spd, vy: vy * s.spd, left: s.range, dmg: s.dmg, col: s.col, size: s.size || 3, tool: n, arrow: s.arrow, noKb: s.noKb,
+          tier: s.bow ? tier : null, crit: !!(s.crit && Math.random() < s.crit), pierce: s.pierce || 0, cpuHit: s.cpuHit || 0, hits: s.pierce ? [] : null });
+      }
+      beep(980, .04, 'square', .02); if (tier === 'epic' || tier === 'mythic') beep(1400, .05, 'triangle', .02); break;
+    }
     case 'slash': {
       const cx = ox + dx * 16, cy = oy + dy * 16;
       const tier = s.tier || 'common', big = tier === 'epic' || tier === 'mythic';
@@ -1176,7 +1202,7 @@ function hurt(m, mult, tool, crit2, noKb) {
   if (m.type === 'warden' && tool !== 'metasploit') { floatText(m.x, m.y - 34, 'IMMUNE', C.lgr); return false; } // hanya skill metasploit
   const def = MON[m.type];
   let d = atk() * mult * (.85 + Math.random() * .3), tag = '';
-  const wk = GEAR[tool] && GEAR[tool].sword ? 'Pedang Byte' : tool; // kelemahan pedang berlaku untuk semua tier
+  const gt = GEAR[tool], wk = gt && gt.sword ? 'Pedang Byte' : gt && gt.bow ? 'Panah Paket' : tool; // kelemahan pedang & busur berlaku untuk semua tier
   if (def.weak === wk) { d *= 2; tag = 'WEAK '; }
   if (crit2) { d *= 2; tag += 'CRIT '; }
   if (m.scan > 0) d *= 1.3;
@@ -1437,7 +1463,14 @@ function combat(dt) {
     for (const m of ms) {
       if (m.dead) continue;
       const h = SPR.mon[m.type].r[0].height;
-      if (Math.abs(m.x - s.x) < h * .4 + 2 && Math.abs(m.y - h * .4 - s.y) < h * .45 + 2) { hurt(m, s.dmg, s.tool, false, s.noKb); s.left = 0; burst(s.x, s.y, [s.col, C.w], 5, 40); break; }
+      if (s.hits && s.hits.includes(m)) continue; // panah tembus tidak mengenai malware yang sama dua kali
+      if (Math.abs(m.x - s.x) < h * .4 + 2 && Math.abs(m.y - h * .4 - s.y) < h * .45 + 2) {
+        const ok = hurt(m, s.dmg, s.tool, s.crit, s.noKb); burst(s.x, s.y, [s.col, C.w], 5, 40);
+        if (ok && s.crit && s.tier) { floatText(m.x, m.y - h - 8, 'CRITICAL!', TIERS[s.tier].col); G.shake = Math.max(G.shake, .1); }
+        if (ok && s.cpuHit) { G.cpu = Math.min(maxCPU(), G.cpu + s.cpuHit); floatText(G.p.x + 10, G.p.y - 18, `+${s.cpuHit} CPU`, C.c); }
+        if (s.pierce > 0) { s.pierce--; s.hits.push(m); } else s.left = 0;
+        break;
+      }
     }
   }
   G.shots = G.shots.filter(s => s.left > 0);
@@ -1673,11 +1706,16 @@ function render() {
 
   // peluru & efek skill
   for (const s of G.shots) {
-    if (s.arrow) { // panah: garis searah laju + mata panah
+    if (s.arrow) { // panah: garis searah laju + mata panah, warnanya mengikuti tier busur
       const l = Math.hypot(s.vx, s.vy), ux = s.vx / l, uy = s.vy / l, x = s.x - cx, y = s.y - cy;
-      b.strokeStyle = C.lbr; b.lineWidth = 1; b.beginPath(); b.moveTo(x - ux * 7, y - uy * 7); b.lineTo(x, y); b.stroke();
-      b.fillStyle = C.w; b.fillRect(Math.round(x) - 1, Math.round(y) - 1, 2, 2);
-      b.fillStyle = C.r; b.fillRect(Math.round(x - ux * 7), Math.round(y - uy * 7), 1, 1);
+      const t = s.tier || 'common', A = ARROW_LOOK[t], len = t === 'mythic' ? 9 : 7;
+      if (A.trail) { // jejak cahaya untuk Epic & Mythic
+        b.globalAlpha = .45; b.strokeStyle = A.trail; b.lineWidth = 2; b.beginPath(); b.moveTo(x - ux * (len + 6), y - uy * (len + 6)); b.lineTo(x - ux * 2, y - uy * 2); b.stroke(); b.globalAlpha = 1;
+      }
+      b.strokeStyle = A.shaft; b.lineWidth = 1; b.beginPath(); b.moveTo(x - ux * len, y - uy * len); b.lineTo(x, y); b.stroke();
+      b.fillStyle = A.head; b.fillRect(Math.round(x) - 1, Math.round(y) - 1, 2, 2);
+      b.fillStyle = A.fl; b.fillRect(Math.round(x - ux * len), Math.round(y - uy * len), 1, 1);
+      if (A.light) lights.push([s.x, s.y, A.light]);
       continue;
     }
     if (s.wave !== undefined) { // gelombang tebasan pedang Epic / Mythic
