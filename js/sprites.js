@@ -349,32 +349,33 @@ function kaliDragon(f) {
     layer(g => { g.fillStyle = bodyG(g); g.beginPath(); g.ellipse(21, 28.5, 4.2, 4.6, .3, 0, Math.PI * 2); g.fill(); }); // paha belakang
     layer(g => { limb(g, [20, 31], [17.5, 36.5], [22, 37.6], 2.8, '#2f5fcf'); claws(g, 22.5, 38, '#ffffff'); }); // kaki belakang dekat (dilipat)
     const hornG = g => lgrad(g, 36, 1, 48, 8, [[0, '#ffffff'], [.6, '#c8ccd8'], [1, '#8a8fa8']]);
-    layer(g => { g.fillStyle = hornG(g); g.beginPath(); g.moveTo(46.6, 7.8); g.quadraticCurveTo(44, 3.5, 41.8, 1); g.quadraticCurveTo(46.6, 2.8, 48.8, 7.4); g.fill(); }); // tanduk jauh
-    layer(g => { // leher melengkung & kepala bermulut terbuka
-    tube(g, [32, 22.5], [38.5, 21], [39, 14], [45, 12.5], 4.4, 3.1, bodyG(g), 30);
-    g.strokeStyle = '#dff0ff'; g.lineWidth = 2; g.beginPath(); g.moveTo(35.5, 25.6); g.bezierCurveTo(41.5, 23.5, 41.3, 17.5, 46.5, 15.6); g.stroke();
-    for (let i = 1; i < 6; i++) { const [x, y] = bez([32, 22.5], [38.5, 21], [39, 14], [45, 12.5], i / 6); poly(g, [[x - 2.4, y - 2.4], [x - 4.8, y - 4.2], [x - 2.8, y - .2]], '#dff0ff'); }
-    poly(g, [[43.5, 14.4], [38.8, 17], [44, 16.6]], '#1f3a8a');
-    poly(g, [[50, 14.2], [56.6, 13.6], [55.6, 17.6], [48, 16.4]], '#b13e53'); // isi mulut
-    g.fillStyle = lgrad(g, 0, 15, 0, 20, [[0, '#2f5fcf'], [1, '#1f3a8a']]);
-    g.beginPath(); g.moveTo(45.6, 15.2); g.lineTo(55.8, 17.3); g.quadraticCurveTo(56.8, 18.5, 55.4, 19.2); g.lineTo(48, 18.6); g.quadraticCurveTo(44.8, 18, 45.6, 15.2); g.fill(); // rahang bawah
-    g.fillStyle = lgrad(g, 0, 6.5, 0, 16, [[0, '#8cc4ff'], [.35, '#4c8af0'], [.75, '#2f5fcf'], [1, '#1f3a8a']]);
-    g.beginPath(); g.moveTo(42, 11); g.bezierCurveTo(43, 7.4, 47, 6.4, 50, 7.8); g.quadraticCurveTo(54, 8.8, 57.5, 11.2); g.quadraticCurveTo(58.6, 12.4, 57.6, 13.6);
-    g.lineTo(51, 14.4); g.quadraticCurveTo(47, 15.6, 44.5, 16); g.quadraticCurveTo(41.5, 15, 42, 11); g.fill();
-    g.strokeStyle = '#1f3a8a'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(47.2, 8.8); g.quadraticCurveTo(49.6, 7.9, 52, 9.4); g.stroke(); // alis
-    g.fillStyle = '#73eff7'; g.beginPath(); g.ellipse(49.6, 10.4, 1.6, 1.05, .15, 0, Math.PI * 2); g.fill();
+    layer(g => { g.fillStyle = hornG(g); g.beginPath(); g.moveTo(47.2, 7.8); g.quadraticCurveTo(44.8, 3.4, 42.2, .9); g.quadraticCurveTo(47.4, 2.6, 49.4, 7.6); g.fill(); }); // tanduk jauh
+    layer(g => { // leher ramping melengkung S & kepala lonjong bermulut terbuka
+    const N = [[32, 22.5], [37.5, 23], [37.5, 14.5], [45.5, 11.5]];
+    tube(g, ...N, 3, 2, bodyG(g), 30);
+    g.strokeStyle = '#dff0ff'; g.lineWidth = 1.3; g.beginPath(); g.moveTo(34.5, 24.6); g.bezierCurveTo(39.8, 24.2, 39.8, 16, 46, 13.4); g.stroke();
+    for (let i = 1; i < 6; i++) { const [x, y] = bez(...N, i / 6); poly(g, [[x - 1.6, y - 1.6], [x - 3.6, y - 3], [x - 2, y - .1]], '#dff0ff'); }
+    poly(g, [[44.5, 13.2], [40, 15.2], [45, 14.8]], '#1f3a8a'); // sirip pipi
+    poly(g, [[50, 13.4], [57, 12.9], [56, 15.6], [48, 15]], '#b13e53'); // isi mulut
+    g.fillStyle = lgrad(g, 0, 14, 0, 17, [[0, '#2f5fcf'], [1, '#1f3a8a']]);
+    g.beginPath(); g.moveTo(46, 13.8); g.lineTo(56.5, 15.6); g.quadraticCurveTo(57.2, 16.4, 56, 16.9); g.lineTo(48.5, 16.4); g.quadraticCurveTo(45.6, 15.8, 46, 13.8); g.fill(); // rahang bawah tipis
+    g.fillStyle = lgrad(g, 0, 7.4, 0, 14.6, [[0, '#8cc4ff'], [.35, '#4c8af0'], [.75, '#2f5fcf'], [1, '#1f3a8a']]);
+    g.beginPath(); g.moveTo(43, 10.6); g.bezierCurveTo(44, 8, 47, 7.4, 50, 8.2); g.quadraticCurveTo(54.5, 9.2, 58.3, 11.4); g.quadraticCurveTo(58.7, 12.4, 57.8, 12.9);
+    g.lineTo(51, 13.6); g.quadraticCurveTo(47.5, 14.6, 45, 14.4); g.quadraticCurveTo(42.6, 13.4, 43, 10.6); g.fill(); // tengkorak pipih, moncong panjang
+    g.strokeStyle = '#1f3a8a'; g.lineWidth = 1.1; g.beginPath(); g.moveTo(47.6, 9); g.quadraticCurveTo(49.8, 8.2, 52.2, 9.4); g.stroke(); // alis tajam
+    g.fillStyle = '#73eff7'; g.beginPath(); g.ellipse(50, 10.3, 1.4, .8, .15, 0, Math.PI * 2); g.fill();
     });
-    layer(g => { g.fillStyle = hornG(g); g.beginPath(); g.moveTo(44.2, 9); g.quadraticCurveTo(39.6, 4.4, 35.4, 2.2); g.quadraticCurveTo(41.2, 3.2, 47.2, 8.2); g.fill(); }); // tanduk dekat
+    layer(g => { g.fillStyle = hornG(g); g.beginPath(); g.moveTo(45, 8.8); g.quadraticCurveTo(40, 3.8, 34.8, 1.6); g.quadraticCurveTo(41.4, 2.6, 48, 8.2); g.fill(); }); // tanduk dekat
     layer(g => { limb(g, [32.5, 27.5], [36.5, 31.8], [40.5, 31.6], 3, '#2f5fcf'); claws(g, 41, 31.6, '#ffffff'); }); // kaki depan dekat, menjulur
     layer(g => wing(g, 0, 0, false)); // sayap dekat
   }, KALI_PAL, R => {
     const E = WG.E;
     for (const q of WG.F) { const x = E[0] + (q[0] - E[0]) * .42, y = E[1] + (q[1] - E[1]) * .42; R(x + 2, y, 1, 1, '#ffffff'); R(x + 3, y + 1, 1, 1, '#dff0ff'); }
-    R(49, 10, 1, 2, '#101018'); R(50, 10, 1, 1, '#ffffff'); // pupil & kilau mata
-    R(56, 11, 1, 1, '#101018'); // lubang hidung
-    R(54, 14, 1, 1, '#ffffff'); R(52, 14, 1, 1, '#ffffff'); R(53, 17, 1, 1, '#ffffff'); // gigi
+    R(50, 9, 1, 2, '#101018'); R(51, 9, 1, 1, '#ffffff'); // pupil & kilau mata
+    R(57, 11, 1, 1, '#101018'); // lubang hidung
+    R(55, 13, 1, 1, '#ffffff'); R(53, 13, 1, 1, '#ffffff'); R(54, 15, 1, 1, '#ffffff'); // gigi
     R(40, 3, 2, 1, '#ffffff'); R(45, 2, 1, 1, '#ffffff'); // kilau tanduk
-    R(25, 20, 3, 1, '#dff0ff'); R(41, 13, 2, 1, '#8cc4ff'); // kilau badan & leher
+    R(25, 20, 3, 1, '#dff0ff'); R(40, 15, 1, 1, '#8cc4ff'); // kilau badan & leher
   });
 }
 // "Author?": raja penyihir raksasa berjubah ungu (mahkota emas, wajah gelap bermata ungu, tongkat orb). Seukuran naga Kali.
