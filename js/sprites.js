@@ -791,6 +791,29 @@ function itemIcons() {
       R(4, 4, 8, 7, C.r); R(4, 6, 8, 1, C.o); R(4, 8, 8, 1, C.o); R(7, 4, 1, 2, C.o); R(5, 7, 1, 1, C.o); R(10, 7, 1, 1, C.o); R(8, 9, 1, 2, C.o);
     }),
     patch: spr(16, 16, R => { R(6, 2, 4, 2, C.lgr); R(2, 4, 12, 9, C.w); R(2, 11, 12, 2, C.lgr); R(7, 5, 2, 6, C.g); R(5, 7, 6, 2, C.g); }),
+    // ---- Set Antivirus (armor) + Perisai Sandbox ----
+    helmAv: spr(16, 16, R => { // helm biru dengan visor cyan dan lampu centang hijau
+      R(4, 2, 8, 1, C.b); R(3, 3, 10, 2, C.b); R(2, 5, 12, 6, C.b); R(2, 11, 3, 2, C.db); R(11, 11, 3, 2, C.db);
+      R(4, 3, 4, 1, C.lb); R(3, 5, 2, 3, C.lb); // kilau
+      R(4, 7, 8, 3, C.c); R(4, 7, 8, 1, C.w); R(5, 10, 6, 1, C.dg); // visor
+      R(7, 2, 2, 1, C.lg); // lampu status
+    }),
+    vestAv: spr(16, 16, R => { // rompi biru berlambang centang antivirus
+      R(3, 2, 3, 2, C.b); R(10, 2, 3, 2, C.b); R(2, 4, 12, 9, C.b); R(3, 13, 10, 1, C.db); R(6, 2, 4, 2, C.k);
+      R(2, 4, 1, 9, C.lb); R(7, 4, 2, 9, C.db); // ritsleting
+      R(9, 6, 4, 4, C.g); R(10, 8, 1, 1, C.w); R(11, 7, 1, 1, C.w); R(12, 6, 1, 1, C.w); // lencana centang
+    }),
+    pantsAv: spr(16, 16, R => { // celana biru dengan garis data cyan
+      R(3, 2, 10, 2, C.db); R(3, 4, 10, 4, C.b); R(3, 8, 4, 6, C.b); R(9, 8, 4, 6, C.b); R(3, 14, 4, 1, C.db); R(9, 14, 4, 1, C.db);
+      R(4, 2, 1, 2, C.y); R(7, 2, 2, 2, C.lgr); // sabuk
+      R(3, 5, 1, 9, C.c); R(12, 5, 1, 9, C.c); // garis samping
+    }),
+    sandbox: spr(16, 16, R => { // perisai bundar berisi kotak pasir (sandbox) yang mengurung virus
+      R(5, 1, 6, 1, C.lgr); R(3, 2, 10, 2, C.lgr); R(2, 4, 12, 7, C.lgr); R(3, 11, 10, 2, C.lgr); R(5, 13, 6, 1, C.lgr); R(7, 14, 2, 1, C.lgr);
+      R(3, 3, 10, 1, C.w); R(4, 4, 8, 8, C.dgr);
+      R(5, 6, 6, 5, C.y); R(5, 6, 6, 1, C.lbr); R(5, 10, 6, 1, C.lbr); R(5, 6, 1, 5, C.lbr); R(10, 6, 1, 5, C.lbr); // kotak pasir
+      R(7, 8, 2, 2, C.r); R(6, 7, 1, 1, C.r); R(9, 7, 1, 1, C.r); // virus terkurung
+    }),
     // ---- ikon mata uang ----
     alk: spr(16, 16, R => { // Alkoin: koin perak, huruf A
       coin(R, C.gr, C.lgr, C.w);

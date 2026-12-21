@@ -28,7 +28,7 @@ addEventListener('resize', resize); resize();
 let VK = null; // naga Kali penjaga desa (lihat bagian NAGA KALI PENJAGA DESA)
 const SAVE_KEY = 'cyberworld_save_v1';
 const G = {
-  mode: 'title', t: 0, lv: 1, exp: 0, alk: 0, btc: 0, hp: 100, cpu: 50, flags: {}, inv: { ping: 1 }, invOrder: ['ping'], seen: ['ping'], johnWeapon: null, dangerT: 99, borrowed: null,
+  mode: 'title', t: 0, lv: 1, exp: 0, alk: 0, btc: 0, hp: 100, cpu: 50, flags: {}, inv: { ping: 1 }, invOrder: ['ping'], seen: ['ping'], johnWeapon: null, dangerT: 99, borrowed: null, equip: { helm: null, badan: null, celana: null, shield: null }, shieldCd: 0,
   hot: ['ping', null, null, null, null, null, null, null, null, null], sel: 0, bombs: [], press: false, skill: null, anims: [], scanned: [],
   playT: 0, dst: {}, dun: null, eshots: [], bossM: null,
   region: -1, regPend: -1, regT: 0, dark: 0, cam: { x: 0, y: 0 }, shake: 0,
@@ -36,7 +36,7 @@ const G = {
   p: { x: VIL.x * TS + 8, y: (VIL.y + 3) * TS + 10, dir: 'down', moving: false, anim: 0, inv: 0, atkT: 0 },
 };
 const expNeed = lv => 40 + lv * 20;
-const maxHP = () => 90 + G.lv * 10, maxCPU = () => 45 + G.lv * 5;
+const maxHP = () => 90 + G.lv * 10 + (setBonus() ? setBonus().hp : 0), maxCPU = () => 45 + G.lv * 5;
 const atk = () => 8 + G.lv * 2;
 const rankOf = lv => lv < 5 ? 'Script Kiddie' : lv < 12 ? 'Pentester' : lv < 18 ? 'Red Teamer' : lv < 25 ? 'Exploit Dev' : lv < 30 ? 'Elite Hacker' : 'ROOT';
 const hasTool = n => { const t = TOOLS.find(t => t.n === n); return (t && G.lv >= t.lv) || G.borrowed === n; };
@@ -80,6 +80,10 @@ const SHOP = {
     { item: 'Panah Paket', price: 400, cur: 'alk' },
     { item: 'Perisai Firewall', price: 500, cur: 'alk' },
     { item: 'Bom Logika', price: 600, cur: 'alk' },
+    { item: 'Helm Antivirus', price: 300, cur: 'alk' },
+    { item: 'Rompi Antivirus', price: 500, cur: 'alk' },
+    { item: 'Celana Antivirus', price: 350, cur: 'alk' },
+    { item: 'Perisai Sandbox', price: 600, cur: 'alk' },
     { item: 'Pisau Bit', price: 250, cur: 'alk' },
     { item: 'Golok Cookie', price: 350, cur: 'alk', lv: 3 },
     { item: 'Pedang Kilobyte', price: 1500, cur: 'alk', lv: 8 },
@@ -99,7 +103,24 @@ const SHOP = {
   ],
 };
 const owned = n => G.inv[n] > 0 || G.johnWeapon === n;
-const buyOnce = n => !!GEAR[n] && GEAR[n].kind !== 'heal';
+const buyOnce = n => (!!GEAR[n] && GEAR[n].kind !== 'heal') || !!ARMOR[n];
+// ---------------- PERLENGKAPAN (armor + shield) ----------------
+// Slot di inventory: helm, badan, celana, shield. Armor mengurangi damage yang masuk.
+// Shield bekerja otomatis: memblok penuh satu serangan, lalu menunggu cooldown.
+const EQ_SLOTS = [['helm', 'HELM'], ['badan', 'BADAN'], ['celana', 'CELANA'], ['shield', 'SHIELD']];
+const ARMOR = {
+  'Helm Antivirus': { slot: 'helm', def: .05, set: 'av' },
+  'Rompi Antivirus': { slot: 'badan', def: .10, set: 'av' },
+  'Celana Antivirus': { slot: 'celana', def: .05, set: 'av' },
+  'Perisai Sandbox': { slot: 'shield', cd: 8 },
+};
+const ARMOR_SETS = { av: { name: 'Set Antivirus', hp: 20 } };
+const EQ_NAME = Object.fromEntries(EQ_SLOTS);
+const armorDef = () => Object.values(G.equip).reduce((s, n) => s + (n && ARMOR[n].def || 0), 0);
+function setBonus() { // set lengkap = helm, badan, celana dari set yang sama
+  const s = G.equip.helm && ARMOR[G.equip.helm].set;
+  return s && ['badan', 'celana'].every(k => G.equip[k] && ARMOR[G.equip[k]].set === s) ? ARMOR_SETS[s] : null;
+}
 // item Mythic dari Locked Box Lv 25+: satu peluang per box, item dipilih acak dari yang belum dimiliki
 const MYTHIC_BOX = { items: ['Pedang Zettabyte', 'Pedang /dev/null', 'Busur Terabit'], minLv: 25, chance: .05, dropChance: .015 };
 // Piramida pedang: Common 6 · Rare 5 · Epic 4 (satu per region tempur) · Mythic 2
@@ -188,7 +209,7 @@ function hasSave() { try { return !!localStorage.getItem(SAVE_KEY); } catch (e) 
 function save() {
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify({
-      x: G.dun ? G.dun.x * TS + 8 : G.p.x, y: G.dun ? (G.dun.y + 1) * TS + 10 : G.p.y, lv: G.lv, playT: G.playT, dst: G.dst, exp: G.exp, alk: G.alk, btc: G.btc, flags: G.flags, inv: G.inv, invOrder: G.invOrder, seen: G.seen, johnWeapon: G.johnWeapon, hot: G.hot, sel: G.sel, skill: G.skill,
+      x: G.dun ? G.dun.x * TS + 8 : G.p.x, y: G.dun ? (G.dun.y + 1) * TS + 10 : G.p.y, lv: G.lv, playT: G.playT, dst: G.dst, exp: G.exp, alk: G.alk, btc: G.btc, flags: G.flags, inv: G.inv, invOrder: G.invOrder, seen: G.seen, johnWeapon: G.johnWeapon, equip: G.equip, hot: G.hot, sel: G.sel, skill: G.skill,
       opened: OW.boxes.filter(b => b.opened && !b.drop).map(b => b.id),
     }));
     return true;
@@ -205,6 +226,7 @@ function load() {
     if (!G.inv.ping) { G.inv.ping = 1; G.invOrder.unshift('ping'); }
     G.skill = s.skill || null;
     G.johnWeapon = s.johnWeapon || null;
+    for (const [k] of EQ_SLOTS) { const n = s.equip && s.equip[k]; G.equip[k] = n && ARMOR[n] && ARMOR[n].slot === k && G.inv[n] > 0 ? n : null; }
     if (s.hot) { G.hot = s.hot; G.sel = s.sel || 0; }
     else { // save lama: susun hotbar dari item yang dimiliki
       G.hot = Array(10).fill(null); let k = 0;
@@ -296,6 +318,7 @@ function updateBars() {
   if (G.crit) b.push('⚡ exploit.py: serangan berikutnya CRIT');
   if (G.stealth > 0) b.push(`🕶 proxy chain: ${Math.ceil(G.stealth)} dtk`);
   if (G.shield > 0) b.push(`🛡 Perisai Firewall: ${Math.ceil(G.shield)} dtk`);
+  if (G.equip.shield) b.push(G.shieldCd > 0 ? `🔰 ${G.equip.shield}: siap dalam ${Math.ceil(G.shieldCd)} dtk` : `🔰 ${G.equip.shield}: SIAP`);
   const bt = b.join('\n'); if ($('buffs').textContent !== bt) { $('buffs').textContent = bt; $('buffs').style.whiteSpace = 'pre'; }
 }
 let toastT = 0;
@@ -690,6 +713,10 @@ const ITEMS = {
   'Busur Terabit': { icon: 'bowT', type: 'Serang · item hotbar', desc: 'Busur legendaris dari backbone internet. Konon hanya muncul di Locked Box Kernel Citadel, itu pun jarang sekali. Sekali tarik melepas 3 panah menyebar yang menembus, dan setiap panah yang kena mengisi CPU-mu.' },
   'Bom Logika': { icon: 'bomb', type: 'Serang · item hotbar', desc: 'Dilempar ke target lalu meledak, mengenai semua malware di sekitarnya. Rootkit Shade yang kena jadi terlihat dan lebih rentan.\n22 CPU · jeda 4 dtk.' },
   'Perisai Firewall': { icon: 'shield', type: 'Bertahan · item hotbar', desc: 'Pasang firewall sementara selama 3,5 detik. Damage yang masuk berkurang 75%.\n15 CPU · jeda 9 dtk.' },
+  'Helm Antivirus': { icon: 'helmAv', type: 'Armor · Helm', desc: 'Helm biru dengan visor pemindai. Menyaring serangan yang mengarah ke kepala.\nBagian dari Set Antivirus.\nDijual di shop.' },
+  'Rompi Antivirus': { icon: 'vestAv', type: 'Armor · Badan', desc: 'Rompi berlambang centang hijau, tanda sistem bersih. Bagian armor paling tebal.\nBagian dari Set Antivirus.\nDijual di shop.' },
+  'Celana Antivirus': { icon: 'pantsAv', type: 'Armor · Celana', desc: 'Celana bergaris data cyan. Ringan, tapi tetap meredam serangan.\nBagian dari Set Antivirus.\nDijual di shop.' },
+  'Perisai Sandbox': { icon: 'sandbox', type: 'Shield · otomatis', desc: 'Perisai yang mengurung serangan di dalam sandbox. Bekerja sendiri tanpa CPU: serangan pertama yang mengenaimu langsung diblok penuh, lalu perisai perlu jeda untuk siap lagi.\nDijual di shop.' },
   'Patch Kit': { icon: 'patch', type: 'Bertahan · item hotbar', act: 'Pakai', desc: 'Menambal celah keamanan. Memulihkan 50 Integrity.',
     use: () => { if (G.hp >= maxHP()) { toast('Integrity sudah penuh'); return false; } G.hp = Math.min(maxHP(), G.hp + 50); floatText(G.p.x, G.p.y - 22, '+50', C.lg); return true; } },
 };
@@ -731,13 +758,14 @@ function renderInv() {
       if (def.party) s.classList.add('party');
       const tr = tierOf(name); if (tr) s.classList.add('t-' + tr);
       if (GEAR[name] && G.hot.includes(name)) { const q = document.createElement('span'); q.className = 'eq'; q.textContent = (G.hot.indexOf(name) + 1) % 10; s.appendChild(q); }
+      if (ARMOR[name] && G.equip[ARMOR[name].slot] === name) { const q = document.createElement('span'); q.className = 'eq'; q.textContent = 'E'; s.appendChild(q); }
       if (i === G.invSel) { s.classList.add('sel'); selEl = s; }
       s.onclick = () => { if (DRAG.justDropped) return; if (G.invSel === i) useItem(); else { G.invSel = i; renderInv(); } };
     }
     grid.appendChild(s);
   }
   if (selEl && renderInv.scroll) { selEl.scrollIntoView({ block: 'nearest' }); renderInv.scroll = false; }
-  renderInvHot();
+  renderInvHot(); renderInvEquip();
   const d = $('invDetail'), name = list[G.invSel];
   d.innerHTML = '';
   const add = (cls, t) => { const e = document.createElement('div'); e.className = cls; e.textContent = t; d.appendChild(e); };
@@ -748,6 +776,12 @@ function renderInv() {
   if (tr) { d.lastChild.style.color = TIERS[tr].col; add('dtier t-' + tr, TIERS[tr].name.toUpperCase()); }
   add('dt', def.type); add('dd', def.desc);
   if (hasStats(name)) add('dstat', gearStats(GEAR[name]));
+  if (ARMOR[name]) {
+    const a = ARMOR[name], on = G.equip[a.slot] === name;
+    add('dstat', a.cd ? `Blok penuh 1 serangan · jeda ${a.cd} dtk` : `Damage masuk -${Math.round(a.def * 100)}%` + (a.set ? `\nBonus ${ARMOR_SETS[a.set].name} lengkap: +${ARMOR_SETS[a.set].hp} Integrity maks` : ''));
+    add('dt', on ? `Terpasang di slot ${EQ_NAME[a.slot]}` : `Belum dipasang (slot ${EQ_NAME[a.slot]})`);
+    add('da', on ? '[E] / [X] lepas' : `[E] pasang ke slot ${EQ_NAME[a.slot]}`);
+  }
   if (def.use) add('da', '[E] ' + def.act);
   if (name === 'John the Ripper') {
     const w = G.johnWeapon;
@@ -788,6 +822,34 @@ function renderInvHot() {
     el.appendChild(d);
   }
 }
+const EQ_GHOST = { helm: 'helmAv', badan: 'vestAv', celana: 'pantsAv', shield: 'sandbox' };
+function renderInvEquip() {
+  const el = $('invEquip'); el.innerHTML = '';
+  for (const [k, label] of EQ_SLOTS) {
+    const n = G.equip[k], d = document.createElement('div');
+    d.className = 'hs eqs ' + (n ? 'has' : 'empty'); d.dataset.eq = k; d.title = n || `Slot ${label} kosong`;
+    const c = mkCanvas(16, 16); c.getContext('2d').drawImage(SPR.item[n ? ITEMS[n].icon : EQ_GHOST[k]], 0, 0); d.appendChild(c);
+    d.insertAdjacentHTML('beforeend', `<span class="key">${label}</span>`);
+    if (n && k === 'shield' && G.shieldCd > 0) d.insertAdjacentHTML('beforeend', `<i class="scd" style="height:${G.shieldCd / ARMOR[n].cd * 100}%"></i>`);
+    if (n) d.onpointerdown = e => dragStart(e, n, 'eq:' + k, d);
+    d.onclick = () => { if (DRAG.justDropped || !n) return; const i = invList().indexOf(n); if (i >= 0) { G.invSel = i; renderInv.scroll = true; renderInv(); } };
+    el.appendChild(d);
+  }
+  const sb = setBonus(), def = armorDef();
+  $('eqInfo').textContent = (def ? `armor: damage -${Math.round(def * 100)}%` : 'belum memakai armor') + (sb ? ` · ${sb.name} lengkap: +${sb.hp} Integrity maks` : '');
+}
+function equipArmor(name) {
+  const a = ARMOR[name]; if (!a || !(G.inv[name] > 0)) return;
+  const prev = G.equip[a.slot]; G.equip[a.slot] = name;
+  if (a.slot === 'shield' && prev !== name) G.shieldCd = 0;
+  const sb = setBonus(); beep(900, .04); updateBars();
+  toast(`${name} dipasang`, sb ? `${sb.name} lengkap! +${sb.hp} Integrity maks` : prev ? `${prev} dilepas.` : '', 1800);
+}
+function unequipArmor(slot) {
+  const n = G.equip[slot]; if (!n) return;
+  G.equip[slot] = null; G.hp = Math.min(G.hp, maxHP()); beep(400, .04); updateBars();
+  toast(`${n} dilepas`, '', 1500);
+}
 function dragStart(e, name, from, el) {
   if (e.button !== 0 || G.mode !== 'inv') return;
   Object.assign(DRAG, { on: true, started: false, name, from, el, x0: e.clientX, y0: e.clientY, tgt: null });
@@ -796,15 +858,18 @@ function dragTarget(x, y) {
   const el = document.elementFromPoint(x, y);
   const hs = el && el.closest('#invHot .hs');
   if (hs) return { slot: +hs.dataset.slot, el: hs };
+  const es = el && el.closest('#invEquip .hs');
+  if (es) return { eq: es.dataset.eq, el: es };
   if (el && el.closest('#invGrid')) return { grid: true, el: $('invGrid') };
   return null;
 }
 function dragMark(t) {
-  document.querySelectorAll('#invHot .hs.ok, #invHot .hs.bad').forEach(e => e.classList.remove('ok', 'bad'));
+  document.querySelectorAll('#invHot .hs.ok, #invHot .hs.bad, #invEquip .hs.ok, #invEquip .hs.bad').forEach(e => e.classList.remove('ok', 'bad'));
   $('invGrid').classList.remove('drop-out');
   if (!t) return;
   if (t.slot !== undefined) t.el.classList.add(GEAR[DRAG.name] ? 'ok' : 'bad');
-  else if (t.grid && DRAG.from >= 0) t.el.classList.add('drop-out');
+  else if (t.eq) t.el.classList.add(ARMOR[DRAG.name] && ARMOR[DRAG.name].slot === t.eq ? 'ok' : 'bad');
+  else if (t.grid && (DRAG.from >= 0 || String(DRAG.from).startsWith('eq:'))) t.el.classList.add('drop-out');
 }
 addEventListener('pointermove', e => {
   if (!DRAG.on) return;
@@ -827,7 +892,11 @@ addEventListener('pointerup', e => {
   $('dragGhost').hidden = true; document.body.classList.remove('dragging'); dragMark(null);
   DRAG.justDropped = true; setTimeout(() => DRAG.justDropped = false, 0);
   const t = dragTarget(e.clientX, e.clientY), n = DRAG.name, from = DRAG.from;
-  if (t && t.slot !== undefined) {
+  if (t && t.eq) { // seret ke slot perlengkapan
+    if (ARMOR[n] && ARMOR[n].slot === t.eq) { if (G.equip[t.eq] !== n) equipArmor(n); }
+    else { beep(140, .08); toast(`${n} tidak cocok di slot ${EQ_NAME[t.eq]}`, ARMOR[n] ? `Item ini untuk slot ${EQ_NAME[ARMOR[n].slot]}.` : 'Slot perlengkapan hanya untuk armor dan shield.', 1800); }
+  } else if (String(from).startsWith('eq:')) { if (!(t && t.eq)) unequipArmor(from.slice(3)); } // diseret keluar dari slot perlengkapan
+  else if (t && t.slot !== undefined) {
     if (!GEAR[n]) { beep(140, .08); toast(`${n} tidak bisa dipasang`, 'Hotbar hanya untuk item serang dan bertahan.', 1800); }
     else if (from >= 0) { // tukar antarslot hotbar
       if (from !== t.slot) { const o = G.hot[t.slot]; G.hot[t.slot] = n; G.hot[from] = o; buildHotbar(); beep(900, .04); toast(`${n} → slot ${(t.slot + 1) % 10}`, o ? `${o} pindah ke slot ${(from + 1) % 10}.` : '', 1500); }
@@ -851,6 +920,7 @@ function gearStats(g) {
 }
 function useItem() {
   const name = invList()[G.invSel], def = name && ITEMS[name];
+  if (ARMOR[name]) { const k = ARMOR[name].slot; if (G.equip[k] === name) unequipArmor(k); else equipArmor(name); renderInv(); return; }
   if (def && !def.use && GEAR[name]) { equip(name, G.sel); renderInv(); return; }
   if (!def || !def.use) { beep(140, .08); return; }
   const used = def.use();
@@ -865,6 +935,7 @@ function invKey(code) {
   const cur = invList()[G.invSel];
   if (/^Digit\d$/.test(code) && GEAR[cur]) { const d = +code.slice(5); equip(cur, d === 0 ? 9 : d - 1); return renderInv(); }
   if ((code === 'KeyX' || code === 'Backspace') && GEAR[cur]) { unequip(cur); return renderInv(); }
+  if ((code === 'KeyX' || code === 'Backspace') && ARMOR[cur] && G.equip[ARMOR[cur].slot] === cur) { unequipArmor(ARMOR[cur].slot); return renderInv(); }
   if (code === 'KeyG' && G.flags.john) {
     if (cur === 'John the Ripper' && G.johnWeapon) { takeJohnWeapon(); return renderInv(); }
     if (GEAR[cur] && GEAR[cur].sword) { giveJohnWeapon(cur); return renderInv(); }
@@ -1857,6 +1928,14 @@ function dropBox(m) {
 }
 function damagePlayer(n, from) {
   const p = G.p; if (p.inv > 0 || G.mode !== 'play') return;
+  if (G.equip.shield && G.shieldCd <= 0) { // shield otomatis: blok penuh satu serangan, lalu cooldown
+    G.shieldCd = ARMOR[G.equip.shield].cd; p.inv = .5;
+    floatText(p.x + 8, p.y - 30, 'BLOCK', C.c);
+    G.fx.push({ k: 'wave', x: p.x, y: p.y - 7, max: 22, col: C.c, t: 0, dur: .35 });
+    burst(p.x, p.y - 8, [C.c, C.w, C.y], 10, 50); beep(1200, .06, 'square', .04); setTimeout(() => beep(900, .08, 'square', .03), 50);
+    return;
+  }
+  const ad = armorDef(); if (ad > 0) n = Math.max(1, Math.round(n * (1 - ad)));
   if (G.shield > 0) { n = Math.max(1, Math.round(n * .25)); floatText(p.x + 8, p.y - 30, 'BLOCK', C.lg); }
   G.hp -= n; p.inv = .7; G.sinceHit = 0; G.dangerT = 0; G.shake = .2; flash(true);
   floatText(p.x, p.y - 22, '-' + n, C.r); beep(110, .12, 'sawtooth', .05);
@@ -2574,6 +2653,7 @@ function combat(dt) {
   }
   G.bombs = G.bombs.filter(b => !b.done);
   if (G.shield > 0) G.shield -= dt;
+  if (G.shieldCd > 0 && (G.shieldCd -= dt) <= 0 && G.equip.shield) { floatText(G.p.x, G.p.y - 30, 'SHIELD SIAP', C.c); beep(1000, .05, 'square', .02); }
   G.sinceHit += dt;
   if (G.stealth > 0) G.stealth -= dt;
   G.cpu = Math.min(maxCPU(), G.cpu + 5 * dt);

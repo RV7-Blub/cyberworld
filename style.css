@@ -311,3 +311,18 @@ body.dragging,body.dragging *{cursor:grabbing!important}
 .pbadge .bn{font-size:20px;color:#f4f4f4;line-height:1.1}
 .pbadge .bs{font-size:15px;color:#94b0c2;max-width:180px}
 .pbadge.on .bs{color:#a7f070}
+/* slot perlengkapan (armor + shield) */
+.hs.eqs{border-color:#3b5dc9;background:#141a33}
+.hs.eqs.has{border-color:#41a6f6;background:#16254a;cursor:grab}
+.hs.eqs .key{color:#41a6f6;font-family:'Press Start 2P',monospace;font-size:7px;left:4px;top:4px}
+.hs.eqs.empty .key{left:0;right:0;top:auto;bottom:auto;text-align:center;color:#566c86}
+.hs.eqs.empty canvas{opacity:.25}
+.hs.eqs .scd{position:absolute;left:0;right:0;bottom:0;background:#29366fcc}
+/* perlengkapan dan hotbar sebaris supaya inventory tidak makin tinggi */
+.ifoot{display:flex;gap:18px;align-items:flex-start;margin-top:12px;border-top:2px solid #333c57;flex-shrink:0}
+.ifoot .ihot{margin-top:0;border-top:0;flex:1;min-width:0}
+.ifoot .ieq{flex:0 0 auto;max-width:260px}
+.ieq .ihbar{justify-content:flex-start}
+.eqinfo{font-size:15px;color:#a7f070;margin-top:5px;line-height:1.1}
+#inv .ibody{overflow-y:auto}
+@media (max-width:900px){.ifoot{flex-wrap:wrap;gap:4px}.ifoot .ieq{max-width:none}.hs{width:50px;height:50px}.hs canvas{width:34px;height:34px}}
