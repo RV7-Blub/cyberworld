@@ -1122,7 +1122,7 @@ function buildSprites() {
   };
   SPR.chest = [chestSpr(false), chestSpr(true)];
   SPR.epic = [0, 1, 2].map(epicSpr);
-  SPR.glow = { vio: makeGlow(C.vio, 22), cyan: makeGlow(C.c, 28), red: makeGlow(C.r, 18), green: makeGlow(C.lg, 18), yel: makeGlow(C.y, 16), blue: makeGlow(C.lb, 22), big: makeGlow(C.lvio, 40) };
+  SPR.glow = { vio: makeGlow(C.vio, 22), cyan: makeGlow(C.c, 28), red: makeGlow(C.r, 18), green: makeGlow(C.lg, 18), yel: makeGlow(C.y, 16), blue: makeGlow(C.lb, 22), big: makeGlow(C.lvio, 40), lava: makeGlow(C.o, 30) };
 }
 
 function buildTiles() {

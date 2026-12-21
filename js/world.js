@@ -69,13 +69,13 @@ const MON = {
   golem: { name: 'Ransomware Golem', spd: 16, sz: 24, weak: 'Pedang Byte', hpm: 2, dm: 1.4 },
   warden: { name: 'Firewall Warden', spd: 0, sz: 32, boss: true, weak: null, hpm: 10, dm: 3 },
   // mini boss penjaga Kotak Epic di ruang terakhir dungeon. atks = daftar serangan khusus, minion = malware yang dipanggil
-  wormking: { name: 'Worm King', spd: 34, sz: 32, mini: true, weak: 'Pedang Byte', hpm: 7, dm: 1.2, atks: ['dash', 'summon', 'spread'], minion: 'worm' },
-  crystalroot: { name: 'Crystal Rootkit', spd: 28, sz: 32, mini: true, weak: 'Bom Logika', hpm: 7, dm: 1.2, atks: ['blink', 'ring', 'summon'], minion: 'shade' },
-  phishqueen: { name: 'Phish Queen', spd: 30, sz: 32, mini: true, weak: 'Panah Paket', hpm: 7.5, dm: 1.25, atks: ['spread', 'summon', 'ring', 'dash'], minion: 'frog' },
-  ransomlord: { name: 'Ransom Overlord', spd: 22, sz: 32, mini: true, weak: 'Pedang Byte', hpm: 8, dm: 1.35, atks: ['slam', 'ring', 'summon', 'dash'], minion: 'bug' },
+  wormking: { name: 'Worm King', spd: 34, sz: 32, mini: true, weak: 'Pedang Byte', hpm: 7, dm: 1.2, atks: ['dash', 'summon', 'spread', 'cables', 'cables'], minion: 'worm' },
+  crystalroot: { name: 'Crystal Rootkit', spd: 28, sz: 32, mini: true, weak: 'Bom Logika', hpm: 7, dm: 1.2, atks: ['blink', 'ring', 'summon', 'icewave', 'icewave'], minion: 'shade' },
+  phishqueen: { name: 'Phish Queen', spd: 30, sz: 32, mini: true, weak: 'Panah Paket', hpm: 7.5, dm: 1.25, atks: ['spread', 'summon', 'ring', 'dash', 'fog', 'fog'], minion: 'frog' },
+  ransomlord: { name: 'Ransom Overlord', spd: 22, sz: 32, mini: true, weak: 'Pedang Byte', hpm: 8, dm: 1.35, atks: ['slam', 'ring', 'summon', 'dash', 'erupt', 'erupt'], minion: 'bug' },
   // LAST BOSS di Ruang Root. Mengaku wakil Sang Author; nama aslinya (Bob) baru terungkap setelah kalah.
   // Pola serangannya sementara memakai pola mini boss yang sudah ada.
-  author: { name: 'Author?', spd: 26, sz: 56, mini: true, final: true, weak: null, hpm: 18, dm: 1.5, atks: ['ring', 'spread', 'blink', 'summon', 'slam'], minion: 'shade' },
+  author: { name: 'Author?', spd: 26, sz: 56, mini: true, final: true, weak: null, hpm: 18, dm: 1.5, atks: ['ring', 'spread', 'blink', 'summon', 'slam', 'cables', 'icewave', 'fog', 'erupt'], minion: 'shade' },
 };
 
 // ---------- DUNGEON ----------

@@ -326,3 +326,6 @@ body.dragging,body.dragging *{cursor:grabbing!important}
 .eqinfo{font-size:15px;color:#a7f070;margin-top:5px;line-height:1.1;max-width:250px;overflow-wrap:anywhere}
 #inv .ibody{overflow-y:auto}
 @media (max-width:900px){.ifoot{flex-wrap:wrap;gap:4px}.ifoot .ieq,.ifoot .ihot{max-width:none;flex:1 1 100%}.eqinfo{max-width:none}.hs{width:50px;height:50px}.hs canvas{width:34px;height:34px}}
+/* sinematik boss: HUD memudar supaya letterbox & kartu nama terlihat */
+#hud{transition:opacity .35s}
+body.cine #hud{opacity:0;pointer-events:none}
