@@ -2471,22 +2471,44 @@ function openMap() {
   const c = $('bigCv'), k = 4; c.width = MW * k; c.height = MH * k;
   const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
   g.drawImage(W.mini, 0, 0, MW * k, MH * k);
-  g.textAlign = 'center';
+  // penempatan label anti-tumpuk: setiap label mencoba beberapa posisi, dipilih yang tidak menabrak label/penanda lain
+  const placed = [], px = G.p.x / TS * k, py = G.p.y / TS * k;
+  const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+  const outside = r => r.x < 2 || r.y < 2 || r.x + r.w > c.width - 2 || r.y + r.h > c.height - 2;
+  const cost = r => (outside(r) ? 1e6 : 0) + placed.reduce((s, p) => s + (overlap(r, p) ? 1 : 0), 0);
+  const pick = cands => { let best = cands[0], bc = Infinity; for (const r of cands) { const s = cost(r); if (s === 0) return r; if (s < bc) { bc = s; best = r; } } return best; };
+  // penanda titik ikut jadi penghalang, supaya teks tidak menutupi titik dungeon/checkpoint/kamu
+  for (const D of W.dungeons) placed.push({ x: D.x * k - 6, y: D.y * k - 6, w: 13, h: 13 });
+  for (const kq of W.kiosks) placed.push({ x: kq.x * k - 4, y: kq.y * k - 4, w: 9, h: 9 });
+  placed.push({ x: px - 6, y: py - 6, w: 12, h: 12 });
+  const labels = [];
+  g.font = '10px "Press Start 2P", monospace';
   REGIONS.forEach((r, i) => {
-    const [x, y] = W.centers[i];
-    g.font = '10px "Press Start 2P", monospace';
-    g.fillStyle = '#000a'; const w = g.measureText(r.name).width + 12; g.fillRect(x * k - w / 2, y * k - 14, w, 30);
-    g.fillStyle = r.col; g.fillText(r.name, x * k, y * k);
-    g.fillStyle = '#ffcd75'; g.font = '8px "Press Start 2P", monospace'; g.fillText(r.lv, x * k, y * k + 12);
+    const [x, y] = W.centers[i], w = g.measureText(r.name).width + 12, cands = [];
+    for (const dy of [0, -16, 16, -32, 32, -48, 48, -64, 64]) for (const dx of [0, -40, 40]) cands.push({ x: x * k - w / 2 + dx, y: y * k - 14 + dy, w, h: 30 });
+    const R = pick(cands); placed.push(R); labels.push(() => {
+      g.textAlign = 'center'; const cx = R.x + R.w / 2;
+      g.fillStyle = '#000a'; g.fillRect(R.x, R.y, R.w, R.h);
+      g.font = '10px "Press Start 2P", monospace'; g.fillStyle = r.col; g.fillText(r.name, cx, R.y + 14);
+      g.fillStyle = '#ffcd75'; g.font = '8px "Press Start 2P", monospace'; g.fillText(r.lv, cx, R.y + 26);
+    });
   });
-  for (const kq of W.kiosks) { g.fillStyle = C.lg; g.fillRect(kq.x * k - 3, kq.y * k - 3, 7, 7); }
   g.font = '7px "Press Start 2P", monospace';
   for (const D of W.dungeons) {
-    g.fillStyle = C.k; g.fillRect(D.x * k - 5, D.y * k - 5, 11, 11); g.fillStyle = C.o; g.fillRect(D.x * k - 3, D.y * k - 3, 7, 7);
-    g.fillStyle = '#000a'; const w = g.measureText(D.name).width + 6; g.fillRect(D.x * k - w / 2, D.y * k + 7, w, 11);
-    g.fillStyle = C.o; g.fillText(D.name, D.x * k, D.y * k + 15);
+    const x = D.x * k, y = D.y * k, w = g.measureText(D.name).width + 6, h = 11, cands = [
+      { x: x - w / 2, y: y + 7 }, { x: x - w / 2, y: y - 7 - h }, { x: x + 8, y: y - h / 2 }, { x: x - 8 - w, y: y - h / 2 },
+      { x: x + 8, y: y + 7 }, { x: x - 8 - w, y: y + 7 }, { x: x + 8, y: y - 7 - h }, { x: x - 8 - w, y: y - 7 - h },
+      { x: x - w / 2, y: y + 20 }, { x: x - w / 2, y: y - 20 - h }, { x: x - w / 2, y: y + 33 }, { x: x - w / 2, y: y - 33 - h }];
+    const R = pick(cands.map(p => ({ ...p, w, h }))); placed.push(R); labels.push(() => {
+      g.textAlign = 'left'; g.font = '7px "Press Start 2P", monospace';
+      g.fillStyle = '#000a'; g.fillRect(R.x, R.y, R.w, R.h);
+      g.fillStyle = C.o; g.fillText(D.name, R.x + 3, R.y + 9);
+    });
   }
-  const px = G.p.x / TS * k, py = G.p.y / TS * k;
+  labels.forEach(f => f());
+  g.textAlign = 'center';
+  for (const kq of W.kiosks) { g.fillStyle = C.lg; g.fillRect(kq.x * k - 3, kq.y * k - 3, 7, 7); }
+  for (const D of W.dungeons) { g.fillStyle = C.k; g.fillRect(D.x * k - 5, D.y * k - 5, 11, 11); g.fillStyle = C.o; g.fillRect(D.x * k - 3, D.y * k - 3, 7, 7); }
   g.fillStyle = C.k; g.fillRect(px - 5, py - 5, 10, 10); g.fillStyle = C.w; g.fillRect(px - 3, py - 3, 6, 6);
   $('legend').innerHTML = REGIONS.map(r => `<span><i style="background:${r.col}"></i>${r.name} <span style="color:#94b0c2">${r.lv}</span></span>`).join('') +
     `<span><i style="background:${C.lg}"></i>Checkpoint</span><span><i style="background:${C.o}"></i>Dungeon</span><span><i style="background:#fff"></i>Kamu</span>`;
