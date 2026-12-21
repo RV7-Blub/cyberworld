@@ -80,7 +80,10 @@ const SHOP = {
     { item: 'Panah Paket', price: 400, cur: 'alk' },
     { item: 'Perisai Firewall', price: 500, cur: 'alk' },
     { item: 'Bom Logika', price: 600, cur: 'alk' },
+    { item: 'Pisau Bit', price: 250, cur: 'alk' },
+    { item: 'Golok Cookie', price: 350, cur: 'alk', lv: 3 },
     { item: 'Pedang Kilobyte', price: 1500, cur: 'alk', lv: 8 },
+    { item: 'Pedang Megabyte', price: 2500, cur: 'alk', lv: 11 },
     { item: 'Pedang Gigabyte', price: 4, cur: 'btc', lv: 15 },
     { item: 'Busur Megabit', price: 1500, cur: 'alk', lv: 8 },
     { item: 'Busur Gigabit', price: 4, cur: 'btc', lv: 15 },
@@ -98,7 +101,21 @@ const SHOP = {
 const owned = n => G.inv[n] > 0 || G.johnWeapon === n;
 const buyOnce = n => !!GEAR[n] && GEAR[n].kind !== 'heal';
 // item Mythic dari Locked Box Lv 25+: satu peluang per box, item dipilih acak dari yang belum dimiliki
-const MYTHIC_BOX = { items: ['Pedang Zettabyte', 'Busur Terabit'], minLv: 25, chance: .05, dropChance: .015 };
+const MYTHIC_BOX = { items: ['Pedang Zettabyte', 'Pedang /dev/null', 'Busur Terabit'], minLv: 25, chance: .05, dropChance: .015 };
+// Piramida pedang: Common 6 · Rare 5 · Epic 4 (satu per region tempur) · Mythic 2
+const SWORD_DROP = {
+  common: ['Pedang Nibble', 'Belati Cache', 'Parang Pixel', 'Pisau Bit', 'Golok Cookie'], // drop malware & peti dungeon
+  rare: ['Katana Ethernet', 'Pedang Router', 'Rapier Proxy'], // Locked Box Lv 8+
+  monChance: .03, chestChance: .07, boxChance: .08, boxLv: 8,
+  epicChance: .004, // pedang Epic region dari malware region itu, jarang sekali
+};
+const regionSword = r => Object.keys(GEAR).find(n => GEAR[n].sword && GEAR[n].tier === 'epic' && GEAR[n].region === r);
+const pickNew = l => { const f = l.filter(n => !owned(n)); return f.length ? f[(Math.random() * f.length) | 0] : null; };
+function swordFound(n, from) {
+  addItem(n); const t = GEAR[n].tier;
+  if (t === 'epic' || t === 'mythic') { setTimeout(() => { banner(`PEDANG ${TIERS[t].name.toUpperCase()}!`, `${n} didapat dari ${from}`, TIERS[t].col); chime(); setTimeout(chime, 300); }, 300); }
+  else { toast(`Pedang ${TIERS[t].name}: ${n}`, `Didapat dari ${from}.`, 2600); chime(); }
+}
 const DIRV = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 
 function initMon(m) { const d = MON[m.type]; m.maxhp = Math.round((20 + m.lv * 12) * (d.hpm || 1)); m.hp = m.maxhp; m.cd = 0; m.hit = 0; m.scan = 0; m.dead = false; }
@@ -484,6 +501,7 @@ function johnStats() {
   if (g.crit) l.push(`${Math.round(g.crit * 100)}% peluang CRITICAL x2`);
   if (g.wave) l.push('Tebasan melepas gelombang');
   if (g.cpuHit) l.push(`+${g.cpuHit} CPU untukmu tiap malware terkena`);
+  if (g.pas) l.push(`Pasif ${PASSIVE[g.pas].name} ikut aktif`);
   return l.join('\n');
 }
 function giveJohnWeapon(n) {
@@ -650,9 +668,22 @@ const ITEMS = {
     use: () => { if (G.cpu >= maxCPU()) { toast('CPU sudah penuh'); return false; } G.cpu = Math.min(maxCPU(), G.cpu + 40); floatText(G.p.x, G.p.y - 22, '+40 CPU', C.c); return true; } },
   ping: { icon: 'ping', type: 'Serang · item hotbar', desc: 'Pinger genggam. Serangan dasar: mengirim paket ICMP ke malware. Gratis, tanpa CPU, bisa ditahan, tapi lemah dan jangkauannya pendek.\nDamage 0,5x · jangkauan 85 · jeda 0,6 dtk.' },
   'Pedang Byte': { icon: 'sword', type: 'Serang · item hotbar', desc: 'Pedang latihan dari Sudo Sensei. Tebasan jarak dekat ke arah bidikan. Damage besar, tapi kamu harus mendekat.' },
+  'Pisau Bit': { icon: 'swordBit', type: 'Serang · item hotbar', desc: 'Pisau sekecil 1 bit. Damage-nya kecil, tapi ayunannya paling cepat dan hampir tidak makan CPU.' },
+  'Pedang Nibble': { icon: 'swordNib', type: 'Serang · item hotbar', desc: 'Setengah byte, setengah pedang. Ringan dan hemat CPU, cocok untuk pemula yang suka menebas terus.' },
+  'Belati Cache': { icon: 'swordCache', type: 'Serang · item hotbar', desc: 'Belati yang menyimpan tebasan terakhir di cache. Cepat, dan kadang tebasannya CRITICAL.' },
+  'Golok Cookie': { icon: 'swordCookie', type: 'Serang · item hotbar', desc: 'Golok lebar bertabur choco chip, ditempa dari cookie browser yang kedaluwarsa. Berat dan lambat, tapi pukulannya keras.' },
+  'Parang Pixel': { icon: 'swordPixel', type: 'Serang · item hotbar', desc: 'Parang dari pixel warna-warni. Jangkauannya paling lebar di antara pedang Common.' },
   'Pedang Kilobyte': { icon: 'swordK', type: 'Serang · item hotbar', desc: 'Bilah baja 1024 byte, lebih lebar dan lebih cepat dari Pedang Byte. Sesekali tebasannya CRITICAL.\nDijual di shop.' },
-  'Pedang Gigabyte': { icon: 'swordG', type: 'Serang · item hotbar', desc: 'Bilah ungu yang dialiri data. Setiap tebasan melepas gelombang pendek ke depan, jadi malware di luar jangkauan pedang ikut kena.\nDijual di shop.' },
-  'Pedang Zettabyte': { icon: 'swordZ', type: 'Serang · item hotbar', desc: 'Pedang legendaris dari inti kernel. Konon hanya muncul di Locked Box Kernel Citadel, itu pun jarang sekali. Tebasannya melepas gelombang, dan setiap malware yang terkena mengisi CPU-mu.' },
+  'Pedang Megabyte': { icon: 'swordM', type: 'Serang · item hotbar', desc: 'Bilah biru sejuta byte dengan urat data. Kakak besar Kilobyte, lebih keras dan lebih sering CRITICAL.\nDijual di shop.' },
+  'Katana Ethernet': { icon: 'swordEth', type: 'Serang · item hotbar', desc: 'Katana bergagang kabel LAN kuning. Ayunannya secepat koneksi kabel dan sering CRITICAL.\nKadang ditemukan di Locked Box.' },
+  'Pedang Router': { icon: 'swordRouter', type: 'Serang · item hotbar', desc: 'Pedang lebar berlampu LED yang meneruskan tebasan ke segala arah. Jangkauannya paling luas di tier Rare, tapi lambat.\nKadang ditemukan di Locked Box.' },
+  'Rapier Proxy': { icon: 'swordProxy', type: 'Serang · item hotbar', desc: 'Rapier tipis yang menyerang lewat perantara. Jangkauannya pendek, tapi peluang CRITICAL-nya paling tinggi di tier Rare.\nKadang ditemukan di Locked Box.' },
+  'Pedang Gigabyte': { icon: 'swordG', type: 'Serang · item hotbar', desc: 'Pedang Epic Packet Plains. Bilah ungu yang dialiri data. Setiap tebasan melepas gelombang pendek ke depan.\nPASIF SETRUM: tebasan kadang melompat sebagai listrik ke 2 malware terdekat.\nDijual di shop, atau dari Kotak Epic dungeon Packet Plains.' },
+  'Pedang Kristal Hash': { icon: 'swordHash', type: 'Serang · item hotbar', desc: 'Pedang Epic Hash Caverns, dipahat dari kristal hash yang dingin.\nPASIF BEKU: malware yang terkena membeku dan bergerak jauh lebih lambat selama beberapa detik.\nDari Kotak Epic dungeon Hash Caverns, atau sangat jarang dari malware di sana.' },
+  'Pedang Rawa Injeksi': { icon: 'swordSwamp', type: 'Serang · item hotbar', desc: 'Pedang Epic SQL Swamp, bilahnya meneteskan payload injeksi.\nPASIF RACUN: setiap tebasan menambah 1 tumpukan racun (maks 5). Racun melukai malware tiap detik.\nDari Kotak Epic dungeon SQL Swamp, atau sangat jarang dari malware di sana.' },
+  'Pedang Kernel Panic': { icon: 'swordPanic', type: 'Serang · item hotbar', desc: 'Pedang Epic Kernel Citadel, ditempa di lava firewall. Tebasannya melepas gelombang.\nPASIF API: malware yang terkena terbakar dan terus kehilangan HP. Kadang apinya menyambar malware di dekatnya.\nDari Kotak Epic dungeon Kernel Citadel, atau sangat jarang dari malware di sana.' },
+  'Pedang Zettabyte': { icon: 'swordZ', type: 'Serang · item hotbar', desc: 'Pedang legendaris dari inti kernel. Konon hanya muncul di Locked Box Kernel Citadel, itu pun jarang sekali. Tebasannya melepas gelombang, dan setiap malware yang terkena mengisi CPU-mu.\nPASIF OVERFLOW: malware yang tumbang oleh pedang ini meledak dan melukai malware di sekitarnya.' },
+  'Pedang /dev/null': { icon: 'swordNull', type: 'Serang · item hotbar', desc: 'Pedang Mythic dari lubang hitam sistem. Apa pun yang masuk ke /dev/null tidak pernah kembali. Tebasannya melepas gelombang.\nPASIF HAPUS: malware biasa yang HP-nya di bawah 15% langsung dihapus. Tidak berlaku untuk mini boss dan boss.\nHanya muncul di Locked Box Lv 25+, jarang sekali.' },
   'Panah Paket': { icon: 'bow', type: 'Serang · item hotbar', desc: 'Busur kayu yang melontarkan paket data jarak jauh. Cocok untuk mengincar malware dari kejauhan.' },
   'Busur Megabit': { icon: 'bowM', type: 'Serang · item hotbar', desc: 'Busur baja bertali kabel serat optik. Panahnya melesat sejuta bit per detik, lebih cepat dan lebih jauh dari Panah Paket. Sesekali CRITICAL.\nDijual di shop.' },
   'Busur Gigabit': { icon: 'bowG', type: 'Serang · item hotbar', desc: 'Busur ungu yang dialiri bandwidth besar. Panahnya menembus beberapa malware dalam satu garis sebelum habis.\nDijual di shop.' },
@@ -736,6 +767,7 @@ function gearStats(g) {
   if (g.crit) l.push(`${Math.round(g.crit * 100)}% peluang CRITICAL x2`);
   if (g.wave) l.push('Tebasan melepas gelombang (50% damage)');
   if (g.cpuHit) l.push(`+${g.cpuHit} CPU tiap malware terkena`);
+  if (g.pas) l.push(`PASIF ${PASSIVE[g.pas].name.toUpperCase()}: ${PASSIVE_TXT[g.pas]}`);
   return l.join('\n');
 }
 function useItem() {
@@ -1095,6 +1127,7 @@ function openBoxReward(b) {
   if (GEAR[item] && GEAR[item].kind !== 'heal' && owned(item)) item = 'Patch Kit'; // senjata yang sudah dimiliki diganti
 
   addItem(item);
+  if (!b.tut && b.lv >= SWORD_DROP.boxLv && Math.random() < SWORD_DROP.boxChance) { const rs = pickNew(SWORD_DROP.rare); if (rs) swordFound(rs, 'Locked Box'); }
   const M = MYTHIC_BOX, myth = M.items.filter(n => !owned(n));
   if (!b.tut && b.lv >= M.minLv && myth.length && Math.random() < (b.drop ? M.dropChance : M.chance)) {
     const mi = myth[Math.floor(Math.random() * myth.length)];
@@ -1201,9 +1234,23 @@ function kaliMerge() {
 const GEAR = {
   ping: { icon: 'ping', type: 'serang', cpu: 0, cd: .6, kind: 'proj', dmg: .5, spd: 230, range: 85, noKb: true, col: C.c, size: 3 },
   'Pedang Byte': { icon: 'sword', type: 'serang', tier: 'common', sword: true, cpu: 5, cd: .55, kind: 'slash', dmg: 1.8, rad: 28, col: C.lb },
+  'Pisau Bit': { icon: 'swordBit', type: 'serang', tier: 'common', sword: true, cpu: 3, cd: .38, kind: 'slash', dmg: 1.3, rad: 22, col: C.lgr },
+  'Pedang Nibble': { icon: 'swordNib', type: 'serang', tier: 'common', sword: true, cpu: 4, cd: .5, kind: 'slash', dmg: 1.6, rad: 26, col: C.lg },
+  'Belati Cache': { icon: 'swordCache', type: 'serang', tier: 'common', sword: true, cpu: 4, cd: .45, kind: 'slash', dmg: 1.5, rad: 24, col: C.c, crit: .08 },
+  'Golok Cookie': { icon: 'swordCookie', type: 'serang', tier: 'common', sword: true, cpu: 6, cd: .75, kind: 'slash', dmg: 2.3, rad: 30, col: C.lbr },
+  'Parang Pixel': { icon: 'swordPixel', type: 'serang', tier: 'common', sword: true, cpu: 6, cd: .62, kind: 'slash', dmg: 1.7, rad: 34, col: C.b },
   'Pedang Kilobyte': { icon: 'swordK', type: 'serang', tier: 'rare', sword: true, cpu: 6, cd: .5, kind: 'slash', dmg: 2.4, rad: 31, col: C.w, crit: .1 },
-  'Pedang Gigabyte': { icon: 'swordG', type: 'serang', tier: 'epic', sword: true, cpu: 8, cd: .48, kind: 'slash', dmg: 3.1, rad: 34, col: C.lvio, crit: .15, wave: true },
-  'Pedang Zettabyte': { icon: 'swordZ', type: 'serang', tier: 'mythic', sword: true, cpu: 10, cd: .45, kind: 'slash', dmg: 4, rad: 40, col: C.y, crit: .2, wave: true, cpuHit: 3 },
+  'Pedang Megabyte': { icon: 'swordM', type: 'serang', tier: 'rare', sword: true, cpu: 7, cd: .52, kind: 'slash', dmg: 2.7, rad: 32, col: C.lb, crit: .12 },
+  'Katana Ethernet': { icon: 'swordEth', type: 'serang', tier: 'rare', sword: true, cpu: 6, cd: .4, kind: 'slash', dmg: 2.1, rad: 30, col: C.y, crit: .15 },
+  'Pedang Router': { icon: 'swordRouter', type: 'serang', tier: 'rare', sword: true, cpu: 8, cd: .6, kind: 'slash', dmg: 2.6, rad: 37, col: C.lg },
+  'Rapier Proxy': { icon: 'swordProxy', type: 'serang', tier: 'rare', sword: true, cpu: 6, cd: .44, kind: 'slash', dmg: 2.3, rad: 28, col: C.lvio, crit: .22 },
+  // Epic ke atas punya pasif (pas). Epic: satu pedang per region tempur.
+  'Pedang Gigabyte': { icon: 'swordG', type: 'serang', tier: 'epic', sword: true, cpu: 8, cd: .48, kind: 'slash', dmg: 3.1, rad: 34, col: C.lvio, crit: .15, wave: true, pas: 'shock', region: 1 },
+  'Pedang Kristal Hash': { icon: 'swordHash', type: 'serang', tier: 'epic', sword: true, cpu: 8, cd: .5, kind: 'slash', dmg: 3, rad: 34, col: C.c, crit: .12, pas: 'frost', region: 2 },
+  'Pedang Rawa Injeksi': { icon: 'swordSwamp', type: 'serang', tier: 'epic', sword: true, cpu: 8, cd: .45, kind: 'slash', dmg: 2.8, rad: 33, col: C.lg, crit: .12, pas: 'poison', region: 3 },
+  'Pedang Kernel Panic': { icon: 'swordPanic', type: 'serang', tier: 'epic', sword: true, cpu: 9, cd: .5, kind: 'slash', dmg: 3.3, rad: 36, col: C.o, crit: .15, wave: true, pas: 'burn', region: 4 },
+  'Pedang Zettabyte': { icon: 'swordZ', type: 'serang', tier: 'mythic', sword: true, cpu: 10, cd: .45, kind: 'slash', dmg: 4, rad: 40, col: C.y, crit: .2, wave: true, cpuHit: 3, pas: 'overflow' },
+  'Pedang /dev/null': { icon: 'swordNull', type: 'serang', tier: 'mythic', sword: true, cpu: 10, cd: .48, kind: 'slash', dmg: 4.2, rad: 38, col: C.vio, crit: .15, wave: true, pas: 'null' },
   'Panah Paket': { icon: 'bow', type: 'serang', tier: 'common', bow: true, cpu: 8, cd: 1.1, kind: 'proj', dmg: 2.2, spd: 330, range: 210, col: C.y, size: 2, arrow: true },
   'Busur Megabit': { icon: 'bowM', type: 'serang', tier: 'rare', bow: true, cpu: 9, cd: .9, kind: 'proj', dmg: 2.8, spd: 370, range: 230, col: C.lb, size: 2, arrow: true, crit: .1 },
   'Busur Gigabit': { icon: 'bowG', type: 'serang', tier: 'epic', bow: true, cpu: 11, cd: .8, kind: 'proj', dmg: 3.4, spd: 400, range: 250, col: C.lvio, size: 2, arrow: true, crit: .15, pierce: 2 },
@@ -1563,6 +1610,8 @@ function hurt(m, mult, tool, crit2, noKb, from) {
   if (!from) G.dangerT = 0; // pemain sedang bertarung
   else m.jAggro = 3; // malware yang dipukul John balas mengejarnya
   d = Math.max(1, Math.round(d)); m.hp -= d; m.hit = .1; m.stun = Math.max(m.stun, .15);
+  m.lastPas = (gt && gt.pas) || null; // dipakai Overflow: hanya kalau pukulan terakhir dari pedang berpasif itu
+  if (gt && gt.pas && m.hp > 0) applyPassive(m, gt.pas, mult, from);
   if (!noKb && !def.mini) { // knockback (ping hotbar tidak mendorong malware; mini boss terlalu berat untuk didorong)
     const o = from || G.p, a = Math.atan2(m.y - o.y, m.x - o.x);
     for (let k = 0; k < 4; k++) { tryMove(m, Math.cos(a) * 1.5, 0, hitM); tryMove(m, 0, Math.sin(a) * 1.5, hitM); }
@@ -1572,8 +1621,129 @@ function hurt(m, mult, tool, crit2, noKb, from) {
   if (m.hp <= 0) killMon(m);
   return true;
 }
+// ---------------- PASIF PEDANG (Epic ke atas) ----------------
+// shock: listrik melompat ke 2 malware terdekat · frost: lambat · poison: racun bertumpuk · burn: terbakar & menyambar
+// overflow: malware yang tumbang meledak · null: malware biasa di bawah 15% HP langsung dihapus
+const PASSIVE = {
+  shock: { name: 'Setrum', col: C.y, chance: .35, jumps: 2, k: .6, range: 64 },
+  frost: { name: 'Beku', col: C.c, dur: 2.5, slow: .4, bossSlow: .7 },
+  poison: { name: 'Racun', col: C.lg, dur: 4, max: 5, k: .1 },
+  burn: { name: 'Api', col: C.o, dur: 3, k: .22, every: .5, spread: .2 },
+  overflow: { name: 'Overflow', col: C.y, rad: 42, k: 1.5 },
+  null: { name: 'Hapus', col: C.lvio, hp: .15 },
+};
+const PASSIVE_TXT = {
+  shock: '35% tebasan melompat ke 2 malware terdekat (60% damage)',
+  frost: 'Malware melambat 60% selama 2,5 dtk (mini boss 30%)',
+  poison: 'Racun bertumpuk sampai 5, melukai tiap detik selama 4 dtk',
+  burn: 'Membakar 3 dtk, kadang menyambar malware di dekatnya',
+  overflow: 'Malware yang tumbang meledak, melukai sekitarnya',
+  null: 'Malware biasa di bawah 15% HP langsung dihapus',
+};
+const slowK = m => m.frost > 0 ? (MON[m.type].mini ? PASSIVE.frost.bossSlow : PASSIVE.frost.slow) : 1;
+function clearStatus(m) { m.frost = 0; m.poison = null; m.burn = 0; m.lastPas = null; }
+function applyPassive(m, pas, mult, from) {
+  const P = PASSIVE[pas], def = MON[m.type];
+  switch (pas) {
+    case 'shock': {
+      if (Math.random() >= P.chance) break;
+      const near = liveMons().filter(o => o !== m && !o.disguised && o.type !== 'warden' && Math.hypot(o.x - m.x, o.y - m.y) < P.range)
+        .sort((a, b) => Math.hypot(a.x - m.x, a.y - m.y) - Math.hypot(b.x - m.x, b.y - m.y)).slice(0, P.jumps);
+      let px = m.x, py = m.y - 8;
+      for (const o of near) { zapFx(px, py, o.x, o.y - 8); hurt(o, mult * P.k, 'shock', false, true, from); px = o.x; py = o.y - 8; }
+      zapFx(m.x - 6, m.y - 16, m.x + 6, m.y - 2);
+      if (near.length) { floatText(m.x, m.y - 30, 'SETRUM!', P.col); beep(1600, .04, 'square', .02); }
+      break;
+    }
+    case 'frost':
+      if (!(m.frost > 0)) floatText(m.x, m.y - 30, 'BEKU', P.col);
+      m.frost = P.dur; break;
+    case 'poison':
+      if (!m.poison) m.poison = { n: 0, t: 0, tick: 1 };
+      m.poison.n = Math.min(P.max, m.poison.n + 1); m.poison.t = P.dur;
+      if (m.poison.n === P.max && !m.poison.maxed) { m.poison.maxed = true; floatText(m.x, m.y - 30, 'RACUN x5', P.col); }
+      break;
+    case 'burn':
+      if (!(m.burn > 0)) { floatText(m.x, m.y - 30, 'TERBAKAR', P.col); m.burnTick = P.every; }
+      m.burn = P.dur; break;
+    case 'null':
+      if (!def.mini && !def.boss && m.hp < m.maxhp * P.hp) {
+        floatText(m.x, m.y - 30, 'rm -rf', P.col); burst(m.x, m.y - 8, [C.k, C.vio, C.lvio], 18, 50);
+        beep(90, .2, 'sawtooth', .04); m.hp = 0;
+      }
+      break;
+  }
+}
+function zapFx(x0, y0, x1, y1) { // garis listrik patah-patah
+  let ax = x0, ay = y0;
+  for (let i = 1; i <= 3; i++) {
+    const bx = x0 + (x1 - x0) * i / 3 + (i < 3 ? (Math.random() - .5) * 10 : 0), by = y0 + (y1 - y0) * i / 3 + (i < 3 ? (Math.random() - .5) * 10 : 0);
+    G.fx.push({ k: 'zap', x0: ax, y0: ay, x1: bx, y1: by, col: i % 2 ? C.y : C.w, t: 0, dur: .18 }); ax = bx; ay = by;
+  }
+}
+function dotHurt(m, d, col) {
+  if (m.dead || m.dying) return;
+  d = Math.max(1, Math.round(d)); m.hp -= d; m.hit = .06;
+  floatText(m.x + (Math.random() - .5) * 10, m.y - LH(SPR.mon[m.type].r[0]), d, col);
+  if (m.hp <= 0) killMon(m);
+}
+function overflowBlast(m) {
+  const P = PASSIVE.overflow;
+  G.fx.push({ k: 'wave', x: m.x, y: m.y - 8, max: P.rad, col: P.col, t: 0, dur: .35 });
+  burst(m.x, m.y - 8, [C.y, C.o, C.w], 18, 90); floatText(m.x, m.y - 36, 'OVERFLOW!', P.col);
+  for (const o of liveMons()) if (o !== m && Math.hypot(o.x - m.x, o.y - m.y) < P.rad) { o.lastPas = null; hurt(o, P.k, 'overflow', false, false, m); }
+}
+function updStatus(dt) {
+  for (const m of W.mons) {
+    if (m.dead || m.dying) continue;
+    if (m.frost > 0) m.frost -= dt;
+    const ps = m.poison;
+    if (ps) {
+      ps.t -= dt; ps.tick -= dt;
+      if (ps.tick <= 0) { ps.tick = 1; dotHurt(m, atk() * PASSIVE.poison.k * ps.n, C.lg); if (m.dead) continue; }
+      if (ps.t <= 0) m.poison = null;
+    }
+    if (m.burn > 0) {
+      const P = PASSIVE.burn; m.burn -= dt; m.burnTick -= dt;
+      if (m.burnTick <= 0) {
+        m.burnTick = P.every; dotHurt(m, atk() * P.k, C.o); if (m.dead) continue;
+        if (Math.random() < P.spread) {
+          const o = W.mons.find(o => o !== m && !o.dead && !o.dying && !o.disguised && o.type !== 'warden' && !(o.burn > 0) && Math.hypot(o.x - m.x, o.y - m.y) < 30);
+          if (o) { o.burn = P.dur * .6; o.burnTick = P.every; burst(o.x, o.y - 8, [C.o, C.y], 6, 30); }
+        }
+      }
+    }
+  }
+}
+// tanda status di atas malware
+function drawStatus(b, m, cx, cy, ih) {
+  const x = Math.round(m.x - cx), y = Math.round(m.y - cy), top = y - ih, mid = y - ih / 2, t = G.t, w = ih / 2 + 3;
+  if (m.frost > 0) { // es: lingkaran beku di kaki + serpihan salju mengitari
+    b.globalAlpha = .45; b.fillStyle = C.c; b.beginPath(); b.ellipse(x, y, w, 3, 0, 0, Math.PI * 2); b.fill();
+    b.globalAlpha = .9;
+    for (let i = 0; i < 6; i++) { const a = t * 1.6 + i * 1.05; b.fillStyle = i % 2 ? C.w : C.c; b.fillRect(x + Math.round(Math.cos(a) * w), Math.round(mid + Math.sin(a) * 5), 2, 2); }
+    b.globalAlpha = 1;
+  }
+  if (m.poison) { // racun: gelembung hijau naik, makin banyak tumpukan makin banyak gelembung
+    for (let i = 0; i < m.poison.n + 1; i++) {
+      const k = (t * .9 + i / (m.poison.n + 1)) % 1, bx = x - w + 2 + ((i * 7) % (w * 2 - 2));
+      b.globalAlpha = 1 - k; b.fillStyle = i % 2 ? C.lg : C.g; b.fillRect(bx, Math.round(mid + 4 - k * 14), 3, 3);
+    }
+    b.globalAlpha = 1;
+  }
+  if (m.burn > 0) { // api: lidah api naik dari badan
+    for (let i = 0; i < 5; i++) {
+      const k = (t * 2.4 + i / 5) % 1, fx = x - w + 2 + i * Math.round((w * 2 - 4) / 4) + Math.round(Math.sin(t * 9 + i) * 1);
+      b.globalAlpha = 1 - k * .8; b.fillStyle = k < .3 ? C.y : k < .65 ? C.o : C.r; const sz = k < .5 ? 3 : 2;
+      b.fillRect(fx, Math.round(y - 2 - k * (ih * .9)), sz, sz);
+    }
+    b.globalAlpha = 1;
+  }
+}
 function killMon(m) {
   const def = MON[m.type];
+  if (m.lastPas === 'overflow') overflowBlast(m);
+  clearStatus(m);
   m.dead = true; m.respawn = def.mini ? Infinity : 45; // mini boss kembali lewat timer 15 menit, bukan respawn biasa
   burst(m.x, m.y - 8, [C.w, C.c, C.lg, C.y], 22, 80);
   beep(180, .15, 'square', .04); setTimeout(() => beep(90, .2, 'square', .04), 80);
@@ -1585,6 +1755,10 @@ function killMon(m) {
   if (btc) { addCoin('btc', btc, m.x, m.y - 42); if (!def.mini) { toast(`+${btc} Botcoin!`, `${def.name} menyimpan dompet kripto.`, 2200); chime(); } }
   if (def.mini) return bossKilled(m);
   if (m.minion) return; // minion mini boss tidak menjatuhkan box
+  const reg = W.arena ? -1 : G.dun ? W.theme.region : W.reg[idx(Math.floor(m.x / TS), Math.floor(m.y / TS))];
+  const es = reg > 0 && regionSword(reg);
+  if (es && !owned(es) && Math.random() < SWORD_DROP.epicChance) return swordFound(es, def.name);
+  if (Math.random() < SWORD_DROP.monChance) { const cs = pickNew(SWORD_DROP.common); if (cs) return swordFound(cs, def.name); }
   const r = Math.random();
   if (r < .22) dropBox(m);
   else if (r < .4) { const it = Math.random() < .55 ? 'Patch Kit' : 'ransum CPU'; addItem(it); toast('Item didapat', it, 1800); }
@@ -1750,7 +1924,8 @@ function closeHack() { $('hack').hidden = true; G.mode = 'play'; const cb = G.ha
 // Masuk lewat lubang tangga di overworld (2 per region tempur). Peta dungeon dibuat ulang dari seed tetap setiap kali masuk,
 // lalu loot yang sudah diambil ditandai dari G.dst. Semua timer memakai waktu main (G.playT), ikut tersimpan.
 const RESTOCK = 900; // 15 menit: Kotak Epic terisi lagi, mini boss kembali, peti & item dungeon muncul lagi
-const EPIC_BOX = ['Pedang Gigabyte', 'Busur Gigabit']; // isi wajib Kotak Epic (yang belum dimiliki)
+// isi wajib Kotak Epic (yang belum dimiliki): pedang Epic region dungeon itu + Busur Gigabit
+const epicBox = theme => [regionSword(DTHEME[theme].region), 'Busur Gigabit'];
 const dState = id => G.dst[id] || (G.dst[id] = { t: {}, boss: null });
 const lootTaken = (id, key) => { const t = dState(id).t[key]; return t != null && G.playT - t < RESTOCK; };
 const takeLoot = key => { if (G.dun) dState(G.dun.id).t[key] = G.playT; };
@@ -1830,6 +2005,7 @@ function openChest(c) {
   const D = G.dun, lv = D.lv[0] + ((Math.random() * (D.lv[1] - D.lv[0] + 1)) | 0), x = c.x * TS + 8, y = c.y * TS;
   const items = []; for (let k = Math.random() < .45 ? 2 : 1; k > 0; k--) items.push(DLOOT[(Math.random() * DLOOT.length) | 0]);
   for (const n of items) addItem(n);
+  if (Math.random() < SWORD_DROP.chestChance) { const cs = pickNew(SWORD_DROP.common); if (cs) swordFound(cs, 'peti dungeon'); }
   const alk = Math.round((15 + lv * 4) * (.8 + Math.random() * .5)), btc = Math.random() < (lv >= 12 ? .12 : .05) ? 1 : 0;
   addCoin('alk', alk, x, y - 6); if (btc) addCoin('btc', 1, x, y - 14);
   burst(x, y + 4, [C.y, C.w, C.o], 16, 50); chime();
@@ -1842,7 +2018,7 @@ function openEpic(c) {
   if (c.locked) return say('Kotak Epic', `Kotak Epic dirantai oleh ${bn}.\nKalahkan mini boss itu untuk melepas rantainya.`);
   c.opened = true; takeLoot('epic');
   const x = c.x * TS + 8, y = c.y * TS, got = [];
-  const ep = EPIC_BOX.filter(n => !owned(n));
+  const ep = epicBox(D.theme).filter(n => !owned(n));
   if (ep.length) got.push(ep[(Math.random() * ep.length) | 0]);
   const M = MYTHIC_BOX, my = M.items.filter(n => !owned(n));
   const myth = D.theme === 3 && my.length && Math.random() < .15 ? my[(Math.random() * my.length) | 0] : null; // dungeon Citadel: peluang kecil Mythic
@@ -1939,7 +2115,7 @@ function updBoss(m, dt) {
   const stunned = m.stun > 0; if (stunned) m.stun -= dt; // stun hanya menahan langkah, pola serangan tetap jalan
   if (m.act) { const A = m.act; A.t += dt; BOSS_ACT[A.k].run(m, A, dt, rage); if (A.t >= A.dur) m.act = null; }
   else {
-    if (d > 18 && !stunned) { const sp = def.spd * (rage ? 1.3 : 1) * dt; tryMove(m, dx / d * sp, 0, hitM); tryMove(m, 0, dy / d * sp, hitM); }
+    if (d > 18 && !stunned) { const sp = def.spd * (rage ? 1.3 : 1) * slowK(m) * dt; tryMove(m, dx / d * sp, 0, hitM); tryMove(m, 0, dy / d * sp, hitM); }
     m.face = dx < 0 ? -1 : 1;
     if ((m.next -= dt) <= 0) {
       const k = def.atks[(Math.random() * def.atks.length) | 0];
@@ -2350,7 +2526,7 @@ function updMonsters(dt) {
     if (m.stun > 0) { m.stun -= dt; continue; }
     const def = MON[m.type];
     const aggro = d < 72 && G.stealth <= 0 && Math.hypot(m.x - m.hx, m.y - m.hy) < 170;
-    let tx, ty, sp = def.spd;
+    let tx, ty, sp = def.spd * slowK(m);
     if (aggro && G.flags.john) G.dangerT = 0;
     if (m.jAggro > 0) m.jAggro -= dt;
     const jx = JF && !JF.out ? JF.x - m.x : 0, jy = JF && !JF.out ? JF.y - m.y : 0, jd = Math.hypot(jx, jy);
@@ -2422,7 +2598,7 @@ function updParticles(dt) {
 function update(dt) {
   G.t += dt;
   if (G.mode !== 'title') G.playT += dt; // waktu main: dipakai timer 15 menit dungeon
-  if (G.mode === 'play') { movePlayer(dt); combat(dt); updAnims(dt); updMonsters(dt); updJohn(dt); updKali(dt); updVK(dt); updRegion(dt); if (G.dun) updDungeon(dt); }
+  if (G.mode === 'play') { movePlayer(dt); combat(dt); updAnims(dt); updMonsters(dt); updStatus(dt); updJohn(dt); updKali(dt); updVK(dt); updRegion(dt); if (G.dun) updDungeon(dt); }
   else if (G.mode === 'dialog') updDialog(dt);
   else if (G.mode === 'clue') updClue(dt);
   else if (G.mode === 'crash') { G.crashT -= dt; if (G.crashT <= 0) respawnPlayer(); }
@@ -2560,6 +2736,7 @@ function render() {
       shadow(m.x - cx, m.y - cy, sz * .7);
       b.globalAlpha = a; drawSpr(b, img, m.x - sz / 2 - cx, m.y - ih + 2 + fl - cy); b.globalAlpha = 1;
       if (m.scan > 0) { b.fillStyle = C.lg; b.fillRect(Math.round(m.x - cx) - 1, Math.round(m.y - ih - 2 - cy), 3, 1); }
+      if (!m.disguised && (m.frost > 0 || m.poison || m.burn > 0)) drawStatus(b, m, cx, cy, ih);
     } });
     if (m.type === 'warden') lights.push([m.x, m.y - 20, 'red']);
     else if (MON[m.type].mini) lights.push([m.x, m.y - 16, BOSS_SHOT[m.type][1]]);

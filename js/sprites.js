@@ -659,6 +659,52 @@ function whiteOf(c) {
   const o = mkCanvas(c.width, c.height), g = o.getContext('2d');
   g.drawImage(c, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#ffffff'; g.fillRect(0, 0, c.width, c.height); return o;
 }
+// Pembuat ikon pedang diagonal (gagang kiri bawah, ujung kanan atas), dipakai untuk pedang-pedang baru.
+// len: panjang bilah, w: lebar bilah, guard/grip/pom: pelindung/gagang/pangkal, vein: [warna, jarak] urat di bilah, extra: detail tambahan.
+function bladeIcon(o) {
+  return spr(16, 16, (R, g) => {
+    const L = o.len || 9, w = o.w || 3;
+    for (let i = 0; i < L; i++) { R(5 + i, 9 - i, w, 2, o.blade); R(6 + i, 9 - i, 1, 1, o.edge); if (w > 2) R(5 + i, 10 - i, 1, 1, o.shade); }
+    if (o.vein) for (let i = 1; i < L - 1; i += o.vein[1]) R(7 + i, 8 - i, 1, 1, o.vein[0]);
+    R(5 + L, 9 - L, 1, 1, o.tip || C.w);
+    const gl = o.guardLen == null ? 6 : o.guardLen;
+    if (gl) for (let i = -1; i < gl - 1; i++) R(3 + i, 8 + i, 2, 1, o.guard);
+    if (o.gem) R(5, 10, 2, 1, o.gem);
+    R(3, 11, 2, 2, o.grip); R(2, 12, 2, 2, o.grip2 || o.grip); R(0, 14, 2, 2, o.pom);
+    if (o.extra) o.extra(R, g);
+  }, o.ol);
+}
+function swordIcons() {
+  return {
+    // ---- Common ----
+    swordBit: bladeIcon({ len: 5, w: 2, blade: C.lgr, edge: C.w, guard: C.gr, guardLen: 4, grip: C.br, grip2: C.dbr, pom: C.gr }), // Pisau Bit: pisau pendek
+    swordNib: bladeIcon({ len: 7, w: 2, blade: C.lg, edge: C.w, guard: C.lgr, guardLen: 5, grip: C.dg, grip2: C.dgr, pom: C.lg }), // Pedang Nibble: 4 bit, bilah hijau
+    swordCache: bladeIcon({ len: 6, w: 2, blade: C.c, edge: C.w, guard: C.b, guardLen: 5, grip: C.db, grip2: C.dgr, pom: C.c, // Belati Cache
+      extra: R => { R(8, 6, 1, 1, C.lb); R(10, 4, 1, 1, C.lb); } }),
+    swordCookie: bladeIcon({ len: 8, w: 4, blade: C.lbr, edge: C.y, shade: C.br, guard: C.dbr, grip: C.dbr, grip2: C.br, pom: C.lbr, // Golok Cookie: bilah lebar cokelat bertabur choco chip
+      extra: R => { R(8, 6, 1, 1, C.dbr); R(11, 4, 1, 1, C.dbr); R(10, 6, 1, 1, C.dbr); } }),
+    swordPixel: bladeIcon({ len: 9, w: 3, blade: C.b, edge: C.lb, shade: C.db, guard: C.r, grip: C.dgr, grip2: C.k, pom: C.y, // Parang Pixel: kotak-kotak warna
+      extra: R => { R(8, 6, 1, 1, C.r); R(10, 4, 1, 1, C.lg); R(12, 2, 1, 1, C.y); } }),
+    // ---- Rare ----
+    swordM: bladeIcon({ len: 9, w: 3, blade: C.lb, edge: C.w, shade: C.b, guard: C.lgr, gem: C.lg, grip: C.dg, grip2: C.db, pom: C.lgr, vein: [C.c, 3] }), // Pedang Megabyte
+    swordEth: bladeIcon({ len: 10, w: 2, blade: C.lgr, edge: C.w, guardLen: 0, grip: C.y, grip2: C.o, pom: C.y, tip: C.lb, // Katana Ethernet: tsuba bulat, gagang kabel kuning
+      extra: R => { R(4, 9, 3, 3, C.dgr); R(5, 10, 1, 1, C.y); R(1, 14, 1, 1, C.lg); R(0, 15, 1, 1, C.lg); } }),
+    swordRouter: bladeIcon({ len: 9, w: 4, blade: C.gr, edge: C.lgr, shade: C.dgr, guard: C.dgr, gem: C.lg, grip: C.k, grip2: C.dgr, pom: C.gr, // Pedang Router: bilah gelap berlampu LED
+      extra: R => { R(9, 5, 1, 1, C.lg); R(11, 3, 1, 1, C.lg); R(13, 1, 1, 1, C.o); } }),
+    swordProxy: bladeIcon({ len: 10, w: 1, blade: C.w, edge: C.w, guard: C.lvio, guardLen: 4, gem: C.vio, grip: C.pu, grip2: C.dgr, pom: C.lvio, // Rapier Proxy: bilah tipis, pelindung keranjang
+      extra: R => { R(2, 9, 1, 3, C.lvio); R(4, 13, 3, 1, C.lvio); } }),
+    // ---- Epic regional ----
+    swordHash: bladeIcon({ len: 9, w: 3, blade: C.c, edge: C.w, shade: C.lb, guard: C.lvio, gem: C.vio, grip: C.db, grip2: C.pu, pom: C.lvio, ol: '#132040', // Kristal Hash: bilah kristal es
+      extra: R => { R(8, 5, 1, 1, C.w); R(12, 2, 1, 1, C.w); R(15, 1, 1, 1, C.c); R(1, 1, 1, 3, C.c); R(0, 2, 3, 1, C.c); } }),
+    swordSwamp: bladeIcon({ len: 9, w: 3, blade: C.g, edge: C.lg, shade: C.dg, guard: C.dbr, gem: C.lg, grip: C.dg, grip2: C.dbr, pom: C.g, vein: [C.pu, 3], ol: '#10261c', // Rawa Injeksi: bilah beracun meneteskan cairan
+      extra: R => { R(9, 7, 1, 2, C.lg); R(12, 4, 1, 2, C.lg); R(12, 7, 1, 1, C.lg); } }),
+    swordPanic: bladeIcon({ len: 9, w: 3, blade: C.o, edge: C.y, shade: C.r, guard: C.dgr, gem: C.y, grip: C.k, grip2: C.r, pom: C.o, vein: [C.w, 3], ol: '#3a1010', // Kernel Panic: bilah lava menyala
+      extra: R => { R(15, 0, 1, 1, C.y); R(13, 0, 1, 1, C.o); R(2, 2, 1, 1, C.o); R(1, 4, 1, 1, C.y); } }),
+    // ---- Mythic ----
+    swordNull: bladeIcon({ len: 9, w: 3, blade: C.k, edge: C.vio, shade: C.pu, guard: C.lvio, gem: C.w, grip: C.dgr, grip2: C.k, pom: C.lvio, tip: C.lvio, vein: [C.lvio, 2], ol: '#5d275d', // /dev/null: bilah hampa
+      extra: R => { R(1, 1, 1, 1, C.lvio); R(3, 3, 1, 1, C.vio); R(14, 4, 1, 1, C.vio); } }),
+  };
+}
 function itemIcons() {
   const paper = (R, line) => { R(3, 1, 10, 14, C.w); R(10, 1, 3, 3, C.lgr); R(5, 5, 6, 1, line); R(5, 8, 6, 1, line); R(5, 11, 4, 1, line); };
   return {
@@ -710,6 +756,7 @@ function itemIcons() {
       R(3, 11, 2, 2, C.dbr); R(2, 12, 2, 2, C.r); R(0, 14, 2, 2, C.y);
       R(2, 1, 1, 3, C.w); R(1, 2, 3, 1, C.w); // kilau
     }, '#3a1020'),
+    ...swordIcons(),
     bow: spr(16, 16, R => { // busur + panah
       R(5, 1, 2, 1, C.br); R(4, 2, 1, 2, C.br); R(3, 4, 1, 8, C.br); R(4, 12, 1, 2, C.br); R(5, 14, 2, 1, C.br); R(4, 5, 1, 6, C.lbr);
       R(7, 2, 1, 12, C.lgr); R(3, 7, 10, 1, C.y); R(12, 6, 1, 3, C.w); R(13, 7, 2, 1, C.w); R(3, 6, 1, 1, C.r); R(3, 8, 1, 1, C.r);
