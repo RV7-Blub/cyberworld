@@ -53,9 +53,11 @@ function flipH(c) {
 }
 
 // ---------------- PLAYER ----------------
-function playerFrame(dir, step) {
+// look: palet armor yang dipakai { helm, body, legs } (lihat ARMOR_PAL). null = pakaian hacker biasa.
+function playerFrame(dir, step, look = {}) {
   return spr(16, 16, R => {
-    const hood = C.dgr, hoodL = C.gr, coat = C.db, coatL = C.b, pants = '#262b44', boot = C.pu;
+    const H = look.helm, B = look.body, Lg = look.legs;
+    const hood = H ? H.m : C.dgr, hoodL = H ? H.l : C.gr, coat = B ? B.m : C.db, coatL = B ? B.l : C.b, pants = Lg ? Lg.m : '#262b44', boot = Lg ? Lg.d : C.pu;
     if (dir === 'side') {
       if (step === 1) { R(4, 12, 3, 2, pants); R(9, 12, 3, 2, pants); R(3, 14, 3, 1, boot); R(10, 14, 3, 1, boot); }
       else if (step === 2) { R(6, 12, 4, 2, pants); R(6, 14, 2, 1, boot); R(8, 14, 3, 1, boot); }
@@ -66,6 +68,12 @@ function playerFrame(dir, step) {
       if (step === 1) { R(9, 9, 2, 2, coatL); R(10, 11, 1, 1, C.skin); }
       else if (step === 2) { R(5, 9, 2, 2, coatL); R(5, 11, 1, 1, C.skin); }
       else { R(7, 9, 2, 3, coatL); R(7, 12, 1, 1, C.skin); }
+      if (Lg) { R(6, 12, 4, 1, Lg.l); }
+      if (B) { R(5, 8, 3, 1, B.h); R(10, 9, 1, 2, B.d); R(5, 11, 6, 1, B.d); }
+      if (H) { // helm dari samping: dahi logam, visor bercahaya, jambul
+        R(8, 4, 4, 1, H.m); R(8, 5, 4, 1, H.d); R(10, 5, 2, 1, H.v); R(4, 2, 2, 1, H.h); R(11, 3, 1, 1, H.l); R(4, 7, 4, 1, H.d); R(3, 6, 1, 1, H.d);
+        if (H.plume) { R(5, 0, 3, 1, H.plume); R(4, 1, 2, 1, H.plume); }
+      }
     } else {
       const la = step === 1 ? 1 : 0, lb = step === 2 ? 1 : 0;
       R(5, 12, 2, 2 - la, pants); R(5, 14 - la, 2, 1, boot);
@@ -75,10 +83,16 @@ function playerFrame(dir, step) {
       R(4, 2, 8, 6, hood); R(5, 1, 6, 1, hoodL); R(3, 3, 1, 4, hood); R(12, 3, 1, 4, hood); R(5, 2, 6, 1, hoodL);
       if (dir === 'down') {
         R(5, 4, 6, 4, C.skin); R(5, 4, 6, 1, C.skinD); R(5, 5, 6, 1, C.g); R(6, 5, 2, 1, C.lg);
-        R(6, 8, 1, 2, C.w); R(9, 8, 1, 2, C.w); R(8, 9, 1, 3, C.c);
+        if (B) { R(4, 8, 2, 1, B.h); R(10, 8, 2, 1, B.h); R(4, 11, 8, 1, B.d); B.emb(R, 7, 9); } // bahu, sabuk, lambang dada
+        else { R(6, 8, 1, 2, C.w); R(9, 8, 1, 2, C.w); R(8, 9, 1, 3, C.c); }
+        if (H) { R(5, 4, 6, 1, H.m); R(5, 5, 6, 1, H.d); R(6, 5, 1, 1, H.v); R(9, 5, 1, 1, H.v); R(7, 1, 2, 2, H.h); R(4, 3, 1, 3, H.l); R(4, 7, 1, 1, H.d); R(11, 7, 1, 1, H.d); R(3, 6, 1, 1, H.d); R(12, 6, 1, 1, H.d); }
       } else {
-        R(5, 7, 6, 1, hood); R(6, 3, 4, 1, hoodL); R(7, 9, 2, 2, C.lg);
+        R(5, 7, 6, 1, hood); R(6, 3, 4, 1, hoodL);
+        if (B) { R(4, 8, 2, 1, B.h); R(10, 8, 2, 1, B.h); R(7, 8, 2, 3, B.d); } else R(7, 9, 2, 2, C.lg);
+        if (H) { R(7, 2, 2, 5, H.l); R(7, 1, 2, 1, H.h); R(4, 7, 8, 1, H.d); }
       }
+      if (Lg) { R(5, 12, 2, 1, Lg.l); R(9, 12, 2, 1, Lg.l); }
+      if (H && H.plume) { R(7, 0, 2, 1, H.plume); }
     }
   });
 }
@@ -791,29 +805,6 @@ function itemIcons() {
       R(4, 4, 8, 7, C.r); R(4, 6, 8, 1, C.o); R(4, 8, 8, 1, C.o); R(7, 4, 1, 2, C.o); R(5, 7, 1, 1, C.o); R(10, 7, 1, 1, C.o); R(8, 9, 1, 2, C.o);
     }),
     patch: spr(16, 16, R => { R(6, 2, 4, 2, C.lgr); R(2, 4, 12, 9, C.w); R(2, 11, 12, 2, C.lgr); R(7, 5, 2, 6, C.g); R(5, 7, 6, 2, C.g); }),
-    // ---- Set Antivirus (armor) + Perisai Sandbox ----
-    helmAv: spr(16, 16, R => { // helm biru dengan visor cyan dan lampu centang hijau
-      R(4, 2, 8, 1, C.b); R(3, 3, 10, 2, C.b); R(2, 5, 12, 6, C.b); R(2, 11, 3, 2, C.db); R(11, 11, 3, 2, C.db);
-      R(4, 3, 4, 1, C.lb); R(3, 5, 2, 3, C.lb); // kilau
-      R(4, 7, 8, 3, C.c); R(4, 7, 8, 1, C.w); R(5, 10, 6, 1, C.dg); // visor
-      R(7, 2, 2, 1, C.lg); // lampu status
-    }),
-    vestAv: spr(16, 16, R => { // rompi biru berlambang centang antivirus
-      R(3, 2, 3, 2, C.b); R(10, 2, 3, 2, C.b); R(2, 4, 12, 9, C.b); R(3, 13, 10, 1, C.db); R(6, 2, 4, 2, C.k);
-      R(2, 4, 1, 9, C.lb); R(7, 4, 2, 9, C.db); // ritsleting
-      R(9, 6, 4, 4, C.g); R(10, 8, 1, 1, C.w); R(11, 7, 1, 1, C.w); R(12, 6, 1, 1, C.w); // lencana centang
-    }),
-    pantsAv: spr(16, 16, R => { // celana biru dengan garis data cyan
-      R(3, 2, 10, 2, C.db); R(3, 4, 10, 4, C.b); R(3, 8, 4, 6, C.b); R(9, 8, 4, 6, C.b); R(3, 14, 4, 1, C.db); R(9, 14, 4, 1, C.db);
-      R(4, 2, 1, 2, C.y); R(7, 2, 2, 2, C.lgr); // sabuk
-      R(3, 5, 1, 9, C.c); R(12, 5, 1, 9, C.c); // garis samping
-    }),
-    sandbox: spr(16, 16, R => { // perisai bundar berisi kotak pasir (sandbox) yang mengurung virus
-      R(5, 1, 6, 1, C.lgr); R(3, 2, 10, 2, C.lgr); R(2, 4, 12, 7, C.lgr); R(3, 11, 10, 2, C.lgr); R(5, 13, 6, 1, C.lgr); R(7, 14, 2, 1, C.lgr);
-      R(3, 3, 10, 1, C.w); R(4, 4, 8, 8, C.dgr);
-      R(5, 6, 6, 5, C.y); R(5, 6, 6, 1, C.lbr); R(5, 10, 6, 1, C.lbr); R(5, 6, 1, 5, C.lbr); R(10, 6, 1, 5, C.lbr); // kotak pasir
-      R(7, 8, 2, 2, C.r); R(6, 7, 1, 1, C.r); R(9, 7, 1, 1, C.r); // virus terkurung
-    }),
     // ---- ikon mata uang ----
     alk: spr(16, 16, R => { // Alkoin: koin perak, huruf A
       coin(R, C.gr, C.lgr, C.w);
@@ -1001,6 +992,96 @@ const ANIM_DRAW = {
   GATE: (R, r, f) => { R(0, 0, 16, 16, C.k); for (let b = 0; b < 4; b++) { const x = 1 + b * 4; R(x, 0, 2, 16, C.r); R(x, (f * 4 + b * 3) % 16, 2, 4, C.o); } R(0, 0, 16, 2, C.dgr); },
 };
 
+// ---------------- ARMOR (ikon + palet karakter) ----------------
+// Palet tiap set: d gelap · m utama · l terang · h kilau · v visor · a/a2 aksen lambang · plume jambul helm (Epic ke atas)
+const ARMOR_PAL = {
+  av: { d: '#29366f', m: '#3b5dc9', l: '#41a6f6', h: '#73eff7', v: '#73eff7', a: C.g, a2: '#1f5a3a' },
+  enc: { d: '#333c57', m: '#566c86', l: '#94b0c2', h: '#f4f4f4', v: '#41a6f6', a: C.y, a2: '#b07820' },
+  hon: { d: '#8a3c1c', m: '#ef7d57', l: '#ffcd75', h: '#fff1b0', v: '#ffcd75', a: '#ffcd75', a2: '#b07820', plume: C.r },
+  qt: { d: '#2a0d40', m: '#7a3fb8', l: '#b88cf0', h: '#e6d4ff', v: '#73eff7', a: C.y, a2: '#ef7d57', plume: '#ffcd75', glow: true },
+};
+// lambang 3x3 / 4x4 tiap set (dipakai di ikon dan di dada karakter)
+const ARMOR_EMB = {
+  av: (R, x, y) => { R(x, y, 2, 2, C.g); R(x, y + 1, 1, 1, C.lg); R(x + 1, y, 1, 1, C.w); }, // centang hijau
+  enc: (R, x, y) => { R(x, y, 2, 2, C.y); R(x, y, 2, 1, '#94b0c2'); R(x + 1, y + 1, 1, 1, C.k); }, // gembok
+  hon: (R, x, y) => { R(x, y, 2, 2, C.y); R(x + 1, y + 1, 1, 1, '#b07820'); }, // sel madu
+  qt: (R, x, y) => { R(x, y, 2, 2, C.c); R(x, y, 1, 1, C.w); R(x + 1, y + 1, 1, 1, C.y); }, // inti atom
+};
+const ARMOR_EMB_BIG = {
+  av: (R, x, y) => { R(x, y, 4, 4, '#1f5a3a'); R(x, y + 1, 1, 1, C.lg); R(x + 1, y + 2, 1, 1, C.lg); R(x + 2, y + 1, 1, 1, C.lg); R(x + 3, y, 1, 1, C.lg); },
+  enc: (R, x, y) => { R(x + 1, y, 2, 1, '#f4f4f4'); R(x, y + 1, 1, 1, '#f4f4f4'); R(x + 3, y + 1, 1, 1, '#f4f4f4'); R(x, y + 2, 4, 2, C.y); R(x + 1, y + 2, 2, 1, '#fff1b0'); R(x + 2, y + 3, 1, 1, C.k); },
+  hon: (R, x, y) => { R(x + 1, y, 2, 1, C.y); R(x, y + 1, 4, 2, C.y); R(x + 1, y + 3, 2, 1, C.y); R(x + 1, y + 1, 2, 2, '#b07820'); R(x + 1, y + 1, 1, 1, '#fff1b0'); },
+  qt: (R, x, y) => { R(x, y, 1, 1, C.y); R(x + 3, y, 1, 1, C.y); R(x, y + 3, 1, 1, C.y); R(x + 3, y + 3, 1, 1, C.y); R(x + 1, y + 1, 2, 2, C.c); R(x + 1, y + 1, 1, 1, C.w); R(x + 2, y, 1, 1, '#ef7d57'); R(x + 1, y + 3, 1, 1, '#ef7d57'); },
+};
+for (const k in ARMOR_PAL) ARMOR_PAL[k].emb = ARMOR_EMB[k];
+const twinkle = R => { R(13, 0, 1, 3, C.w); R(12, 1, 3, 1, C.w); }; // kilau Mythic
+// helm ksatria: kubah berkilau, jambul tengah, pelindung pipi, celah visor bercahaya
+function helmIcon(P) {
+  return spr(16, 16, R => {
+    R(5, 1, 6, 1, P.m); R(4, 2, 8, 1, P.m); R(3, 3, 10, 8, P.m); R(4, 11, 8, 1, P.d);
+    R(3, 10, 3, 3, P.d); R(10, 10, 3, 3, P.d); R(3, 10, 2, 1, P.m); R(11, 10, 2, 1, P.m); // pelindung pipi
+    R(12, 3, 1, 7, P.d); R(11, 4, 1, 3, P.d); // bayangan kanan
+    R(4, 3, 1, 4, P.l); R(5, 2, 2, 1, P.l); R(4, 2, 1, 1, P.h); R(5, 3, 1, 2, P.h); // kilau kiri atas
+    R(7, 1, 2, 6, P.l); R(7, 1, 2, 1, P.h); // jambul logam
+    R(4, 7, 8, 2, P.d); R(5, 8, 2, 1, P.v); R(9, 8, 2, 1, P.v); R(7, 9, 2, 2, P.d); // visor
+    if (P.plume) { R(6, 0, 4, 1, P.plume); R(9, 1, 3, 1, P.plume); R(11, 2, 2, 1, P.plume); }
+    if (P.glow) twinkle(R);
+  });
+}
+// zirah badan: bahu (pauldron) besar, pelat dada, sabuk, lambang set di dada
+function bodyIcon(P, k) {
+  return spr(16, 16, R => {
+    R(4, 2, 8, 11, P.m); R(5, 13, 6, 1, P.d); R(5, 2, 6, 1, P.d); R(6, 3, 4, 1, P.d); // badan + kerah
+    R(1, 3, 4, 4, P.m); R(11, 3, 4, 4, P.m); R(1, 3, 4, 1, P.l); R(11, 3, 4, 1, P.l); R(1, 3, 1, 1, P.h); R(11, 3, 1, 1, P.h);
+    R(1, 6, 4, 1, P.d); R(11, 6, 4, 1, P.d); R(2, 7, 2, 2, P.d); R(12, 7, 2, 2, P.d); // tepi bahu + lengan
+    R(4, 7, 1, 4, P.l); R(5, 7, 1, 2, P.h); R(11, 7, 1, 6, P.d); // kilau kiri, bayangan kanan
+    R(4, 11, 8, 1, P.d); R(7, 11, 2, 1, P.a); // sabuk + gesper
+    ARMOR_EMB_BIG[k](R, 6, 6);
+    if (P.glow) twinkle(R);
+  });
+}
+// celana zirah: sabuk, dua kaki berlapis, pelindung lutut, sepatu besi
+function legsIcon(P) {
+  return spr(16, 16, R => {
+    R(3, 1, 10, 2, P.d); R(4, 1, 8, 1, P.m); R(7, 1, 2, 2, P.a); // sabuk + gesper
+    R(3, 3, 4, 10, P.m); R(9, 3, 4, 10, P.m); R(7, 3, 2, 2, P.m);
+    R(3, 3, 1, 5, P.l); R(9, 3, 1, 5, P.l); R(6, 4, 1, 9, P.d); R(12, 4, 1, 9, P.d); // kilau & bayangan
+    R(3, 7, 4, 2, P.l); R(9, 7, 4, 2, P.l); R(4, 7, 2, 1, P.h); R(10, 7, 2, 1, P.h); R(3, 9, 4, 1, P.d); R(9, 9, 4, 1, P.d); // lutut
+    R(2, 13, 5, 2, P.d); R(9, 13, 5, 2, P.d); R(2, 13, 4, 1, P.m); R(10, 13, 4, 1, P.m); // sepatu besi
+    if (P.glow) twinkle(R);
+  });
+}
+// perisai heater: bingkai terang, muka dibelah dua warna, lambang di tengah
+function shieldIcon(P, emb) {
+  return spr(16, 16, R => {
+    R(2, 1, 12, 8, P.l); R(3, 9, 10, 2, P.l); R(4, 11, 8, 1, P.l); R(5, 12, 6, 1, P.l); R(6, 13, 4, 1, P.l); R(7, 14, 2, 1, P.l);
+    R(3, 2, 10, 7, P.m); R(4, 9, 8, 2, P.m); R(5, 11, 6, 1, P.m); R(6, 12, 4, 1, P.m); R(7, 13, 2, 1, P.m);
+    R(8, 2, 5, 7, P.d); R(8, 9, 4, 2, P.d); R(8, 11, 3, 1, P.d); R(8, 12, 2, 1, P.d); // belahan gelap kanan
+    R(2, 1, 12, 1, P.h); R(3, 2, 1, 4, P.h); // kilau tepi
+    emb(R, 6, 5);
+    if (P.glow) twinkle(R);
+  });
+}
+const SANDBOX_EMB = (R, x, y) => { R(x, y, 4, 4, '#b07a4a'); R(x + 1, y + 1, 2, 2, C.y); R(x + 1, y + 2, 1, 1, C.r); R(x + 2, y + 1, 1, 1, C.r); };
+function armorIcons(o) {
+  for (const k in ARMOR_PAL) {
+    const P = ARMOR_PAL[k];
+    o['arm_' + k + '_helm'] = helmIcon(P); o['arm_' + k + '_badan'] = bodyIcon(P, k); o['arm_' + k + '_celana'] = legsIcon(P);
+    o['arm_' + k + '_shield'] = shieldIcon(P, k === 'av' ? SANDBOX_EMB : ARMOR_EMB_BIG[k]);
+  }
+  return o;
+}
+// frame karakter untuk kombinasi armor tertentu (di-cache per kombinasi)
+const LOOK_CACHE = {};
+function playerLook(helm, body, legs) {
+  const key = (helm || '-') + '|' + (body || '-') + '|' + (legs || '-');
+  if (LOOK_CACHE[key]) return LOOK_CACHE[key];
+  const look = { helm: helm && ARMOR_PAL[helm], body: body && ARMOR_PAL[body], legs: legs && ARMOR_PAL[legs] }, o = {};
+  for (const d of ['down', 'up', 'side']) o[d] = [0, 1, 2].map(s => playerFrame(d, s, look));
+  o.right = o.side; o.left = o.side.map(flipH);
+  return LOOK_CACHE[key] = o;
+}
+
 const SPR = {};
 const TIMG = {};
 function buildSprites() {
@@ -1027,7 +1108,7 @@ function buildSprites() {
     wormking: mk(wormking), crystalroot: mk(crystalroot), phishqueen: mk(phishqueen), ransomlord: mk(ransomlord), author: mk(authorBoss) };
   SPR.monW = {};
   for (const k in SPR.mon) SPR.monW[k] = { r: SPR.mon[k].r.map(whiteOf), l: SPR.mon[k].l.map(whiteOf) };
-  SPR.item = itemIcons();
+  SPR.item = armorIcons(itemIcons());
   SPR.skill = skillIcons();
 
   SPR.box = {};

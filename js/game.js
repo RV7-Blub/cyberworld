@@ -84,6 +84,14 @@ const SHOP = {
     { item: 'Rompi Antivirus', price: 500, cur: 'alk' },
     { item: 'Celana Antivirus', price: 350, cur: 'alk' },
     { item: 'Perisai Sandbox', price: 600, cur: 'alk' },
+    { item: 'Helm Enkripsi', price: 900, cur: 'alk', lv: 10 },
+    { item: 'Zirah Enkripsi', price: 1500, cur: 'alk', lv: 10 },
+    { item: 'Celana Enkripsi', price: 1000, cur: 'alk', lv: 10 },
+    { item: 'Perisai VPN', price: 1600, cur: 'alk', lv: 10 },
+    { item: 'Helm Honeypot', price: 2, cur: 'btc', lv: 18 },
+    { item: 'Zirah Honeypot', price: 3, cur: 'btc', lv: 18 },
+    { item: 'Celana Honeypot', price: 2, cur: 'btc', lv: 18 },
+    { item: 'Perisai Honeypot', price: 3, cur: 'btc', lv: 18 },
     { item: 'Pisau Bit', price: 250, cur: 'alk' },
     { item: 'Golok Cookie', price: 350, cur: 'alk', lv: 3 },
     { item: 'Pedang Kilobyte', price: 1500, cur: 'alk', lv: 8 },
@@ -108,21 +116,47 @@ const buyOnce = n => (!!GEAR[n] && GEAR[n].kind !== 'heal') || !!ARMOR[n];
 // Slot di inventory: helm, badan, celana, shield. Armor mengurangi damage yang masuk.
 // Shield bekerja otomatis: memblok penuh satu serangan, lalu menunggu cooldown.
 const EQ_SLOTS = [['helm', 'HELM'], ['badan', 'BADAN'], ['celana', 'CELANA'], ['shield', 'SHIELD']];
-const ARMOR = {
-  'Helm Antivirus': { slot: 'helm', def: .05, set: 'av' },
-  'Rompi Antivirus': { slot: 'badan', def: .10, set: 'av' },
-  'Celana Antivirus': { slot: 'celana', def: .05, set: 'av' },
-  'Perisai Sandbox': { slot: 'shield', cd: 8 },
+// satu set per tier: helm + badan + celana (+ shield sendiri). Bonus set aktif kalau 3 bagian dari set yang sama.
+const ARMOR_SETS = {
+  av: { name: 'Set Antivirus', tier: 'common', hp: 20 },
+  enc: { name: 'Set Enkripsi', tier: 'rare', hp: 40 },
+  hon: { name: 'Set Honeypot', tier: 'epic', hp: 70, pas: 'thorns' },
+  qt: { name: 'Set Quantum', tier: 'mythic', hp: 120, pas: 'regen' },
 };
-const ARMOR_SETS = { av: { name: 'Set Antivirus', hp: 20 } };
+const SET_PAS = { thorns: 'DURI: 30% damage yang kamu terima dipantulkan ke malware penyerang', regen: 'REGEN: Integrity pulih 1% per detik, walau sedang bertarung' };
+// [nama, slot, set, pengurangan damage, jeda shield, efek shield, deskripsi]
+const ARMOR_LIST = [
+  ['Helm Antivirus', 'helm', 'av', .05, 0, null, 'Helm biru dengan visor pemindai. Menyaring serangan yang mengarah ke kepala.'],
+  ['Rompi Antivirus', 'badan', 'av', .10, 0, null, 'Zirah dada berlambang centang hijau, tanda sistem bersih. Bagian armor paling tebal.'],
+  ['Celana Antivirus', 'celana', 'av', .05, 0, null, 'Celana zirah bergaris data cyan. Ringan, tapi tetap meredam serangan.'],
+  ['Perisai Sandbox', 'shield', 'av', 0, 8, null, 'Perisai yang mengurung serangan di dalam sandbox. Bekerja sendiri tanpa CPU: serangan pertama yang mengenaimu langsung diblok penuh, lalu perisai perlu jeda untuk siap lagi.'],
+  ['Helm Enkripsi', 'helm', 'enc', .07, 0, null, 'Helm baja perak yang dienkripsi AES-256. Serangan yang mengenainya hanya terbaca sebagai sampah acak.'],
+  ['Zirah Enkripsi', 'badan', 'enc', .14, 0, null, 'Zirah perak bergembok emas. Setiap pelatnya dikunci dengan kunci yang berbeda.'],
+  ['Celana Enkripsi', 'celana', 'enc', .07, 0, null, 'Celana zirah perak dengan pelindung lutut terenkripsi.'],
+  ['Perisai VPN', 'shield', 'enc', 0, 6.5, null, 'Perisai yang membelokkan serangan lewat terowongan terenkripsi. Memblok penuh satu serangan, jedanya lebih singkat dari Perisai Sandbox.'],
+  ['Helm Honeypot', 'helm', 'hon', .09, 0, null, 'Helm emas berjambul merah. Malware tertarik menyerangnya, lalu terjebak.'],
+  ['Zirah Honeypot', 'badan', 'hon', .18, 0, null, 'Zirah emas berpola sarang madu. Umpan sempurna yang ternyata sangat keras.'],
+  ['Celana Honeypot', 'celana', 'hon', .09, 0, null, 'Celana zirah emas dengan lutut berlapis madu yang lengket.'],
+  ['Perisai Honeypot', 'shield', 'hon', 0, 5, 'reflect', 'Perisai umpan. Memblok penuh satu serangan lalu memantulkan damage besar ke malware penyerang.'],
+  ['Helm Quantum', 'helm', 'qt', .11, 0, null, 'Helm dari superposisi qubit. Ada di semua tempat sekaligus, jadi serangan sering meleset.'],
+  ['Zirah Quantum', 'badan', 'qt', .22, 0, null, 'Zirah ungu berinti atom yang berpendar. Tidak bisa dipecahkan, bahkan oleh komputer kuantum.'],
+  ['Celana Quantum', 'celana', 'qt', .11, 0, null, 'Celana zirah ungu-emas yang terikat secara kuantum dengan helm dan zirahnya.'],
+  ['Perisai Air Gap', 'shield', 'qt', 0, 4, 'blast', 'Perisai yang memutus semua koneksi. Memblok penuh satu serangan lalu melepas ledakan yang mendorong dan melukai malware di sekitarmu.'],
+];
+const ARMOR = {};
+for (const [n, slot, set, def, cd, fx] of ARMOR_LIST) {
+  ARMOR[n] = { slot, set, def, cd, fx, tier: ARMOR_SETS[set].tier, icon: `arm_${set}_${slot}` };
+}
 const EQ_NAME = Object.fromEntries(EQ_SLOTS);
+const playerSpr = () => { const e = G.equip, st = n => n && ARMOR[n].set; return playerLook(st(e.helm), st(e.badan), st(e.celana)); };
+function refreshAvatar() { const c = $('avaCv'); if (!c) return; const g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height); g.drawImage(playerSpr().down[0], 0, 0); }
 const armorDef = () => Object.values(G.equip).reduce((s, n) => s + (n && ARMOR[n].def || 0), 0);
 function setBonus() { // set lengkap = helm, badan, celana dari set yang sama
   const s = G.equip.helm && ARMOR[G.equip.helm].set;
   return s && ['badan', 'celana'].every(k => G.equip[k] && ARMOR[G.equip[k]].set === s) ? ARMOR_SETS[s] : null;
 }
 // item Mythic dari Locked Box Lv 25+: satu peluang per box, item dipilih acak dari yang belum dimiliki
-const MYTHIC_BOX = { items: ['Pedang Zettabyte', 'Pedang /dev/null', 'Busur Terabit'], minLv: 25, chance: .05, dropChance: .015 };
+const MYTHIC_BOX = { items: ['Pedang Zettabyte', 'Pedang /dev/null', 'Busur Terabit', 'Helm Quantum', 'Zirah Quantum', 'Celana Quantum', 'Perisai Air Gap'], minLv: 25, chance: .05, dropChance: .015 };
 // Piramida pedang: Common 6 · Rare 5 · Epic 4 (satu per region tempur) · Mythic 2
 const SWORD_DROP = {
   common: ['Pedang Nibble', 'Belati Cache', 'Parang Pixel', 'Pisau Bit', 'Golok Cookie'], // drop malware & peti dungeon
@@ -713,13 +747,15 @@ const ITEMS = {
   'Busur Terabit': { icon: 'bowT', type: 'Serang · item hotbar', desc: 'Busur legendaris dari backbone internet. Konon hanya muncul di Locked Box Kernel Citadel, itu pun jarang sekali. Sekali tarik melepas 3 panah menyebar yang menembus, dan setiap panah yang kena mengisi CPU-mu.' },
   'Bom Logika': { icon: 'bomb', type: 'Serang · item hotbar', desc: 'Dilempar ke target lalu meledak, mengenai semua malware di sekitarnya. Rootkit Shade yang kena jadi terlihat dan lebih rentan.\n22 CPU · jeda 4 dtk.' },
   'Perisai Firewall': { icon: 'shield', type: 'Bertahan · item hotbar', desc: 'Pasang firewall sementara selama 3,5 detik. Damage yang masuk berkurang 75%.\n15 CPU · jeda 9 dtk.' },
-  'Helm Antivirus': { icon: 'helmAv', type: 'Armor · Helm', desc: 'Helm biru dengan visor pemindai. Menyaring serangan yang mengarah ke kepala.\nBagian dari Set Antivirus.\nDijual di shop.' },
-  'Rompi Antivirus': { icon: 'vestAv', type: 'Armor · Badan', desc: 'Rompi berlambang centang hijau, tanda sistem bersih. Bagian armor paling tebal.\nBagian dari Set Antivirus.\nDijual di shop.' },
-  'Celana Antivirus': { icon: 'pantsAv', type: 'Armor · Celana', desc: 'Celana bergaris data cyan. Ringan, tapi tetap meredam serangan.\nBagian dari Set Antivirus.\nDijual di shop.' },
-  'Perisai Sandbox': { icon: 'sandbox', type: 'Shield · otomatis', desc: 'Perisai yang mengurung serangan di dalam sandbox. Bekerja sendiri tanpa CPU: serangan pertama yang mengenaimu langsung diblok penuh, lalu perisai perlu jeda untuk siap lagi.\nDijual di shop.' },
   'Patch Kit': { icon: 'patch', type: 'Bertahan · item hotbar', act: 'Pakai', desc: 'Menambal celah keamanan. Memulihkan 50 Integrity.',
     use: () => { if (G.hp >= maxHP()) { toast('Integrity sudah penuh'); return false; } G.hp = Math.min(maxHP(), G.hp + 50); floatText(G.p.x, G.p.y - 22, '+50', C.lg); return true; } },
 };
+// item armor & shield dibuat dari ARMOR_LIST (lihat PERLENGKAPAN)
+for (const [n, slot, set, , , , desc] of ARMOR_LIST) {
+  const S = ARMOR_SETS[set], src = { common: 'Dijual di shop.', rare: 'Dijual di shop (Lv 10).', epic: 'Dijual di shop (Lv 18), atau dari Kotak Epic dungeon.', mythic: 'Hanya muncul di Locked Box Lv 25+ atau Kotak Epic Kernel Citadel, jarang sekali.' }[S.tier];
+  ITEMS[n] = { icon: ARMOR[n].icon, tier: S.tier, type: slot === 'shield' ? 'Shield · otomatis' : 'Armor · ' + { helm: 'Helm', badan: 'Badan', celana: 'Celana' }[slot],
+    desc: desc + (slot === 'shield' ? '' : `\nBagian dari ${S.name}.`) + '\n' + src };
+}
 function addItem(name, n = 1, front = false) {
   if (n > 0) markNew(name);
   if (!G.invOrder.includes(name)) { if (front) G.invOrder.unshift(name); else G.invOrder.push(name); }
@@ -778,7 +814,8 @@ function renderInv() {
   if (hasStats(name)) add('dstat', gearStats(GEAR[name]));
   if (ARMOR[name]) {
     const a = ARMOR[name], on = G.equip[a.slot] === name;
-    add('dstat', a.cd ? `Blok penuh 1 serangan · jeda ${a.cd} dtk` : `Damage masuk -${Math.round(a.def * 100)}%` + (a.set ? `\nBonus ${ARMOR_SETS[a.set].name} lengkap: +${ARMOR_SETS[a.set].hp} Integrity maks` : ''));
+    const S = ARMOR_SETS[a.set], shTxt = { reflect: '\nLalu memantulkan damage 1,5x ke penyerang', blast: '\nLalu ledakan Air Gap: melukai & mendorong malware di sekitar' };
+    add('dstat', a.cd ? `Blok penuh 1 serangan · jeda ${String(a.cd).replace('.', ',')} dtk` + (shTxt[a.fx] || '') : `Damage masuk -${Math.round(a.def * 100)}%\nBonus ${S.name} lengkap: +${S.hp} Integrity maks` + (S.pas ? `\nPASIF ${SET_PAS[S.pas]}` : ''));
     add('dt', on ? `Terpasang di slot ${EQ_NAME[a.slot]}` : `Belum dipasang (slot ${EQ_NAME[a.slot]})`);
     add('da', on ? '[E] / [X] lepas' : `[E] pasang ke slot ${EQ_NAME[a.slot]}`);
   }
@@ -822,32 +859,32 @@ function renderInvHot() {
     el.appendChild(d);
   }
 }
-const EQ_GHOST = { helm: 'helmAv', badan: 'vestAv', celana: 'pantsAv', shield: 'sandbox' };
 function renderInvEquip() {
   const el = $('invEquip'); el.innerHTML = '';
   for (const [k, label] of EQ_SLOTS) {
     const n = G.equip[k], d = document.createElement('div');
     d.className = 'hs eqs ' + (n ? 'has' : 'empty'); d.dataset.eq = k; d.title = n || `Slot ${label} kosong`;
-    const c = mkCanvas(16, 16); c.getContext('2d').drawImage(SPR.item[n ? ITEMS[n].icon : EQ_GHOST[k]], 0, 0); d.appendChild(c);
+    const c = mkCanvas(16, 16); c.getContext('2d').drawImage(SPR.item[n ? ITEMS[n].icon : 'arm_av_' + k], 0, 0); d.appendChild(c);
     d.insertAdjacentHTML('beforeend', `<span class="key">${label}</span>`);
+    if (n && ARMOR[n].tier !== 'common') d.insertAdjacentHTML('beforeend', `<b class="tbar t-${ARMOR[n].tier}"></b>`);
     if (n && k === 'shield' && G.shieldCd > 0) d.insertAdjacentHTML('beforeend', `<i class="scd" style="height:${G.shieldCd / ARMOR[n].cd * 100}%"></i>`);
     if (n) d.onpointerdown = e => dragStart(e, n, 'eq:' + k, d);
     d.onclick = () => { if (DRAG.justDropped || !n) return; const i = invList().indexOf(n); if (i >= 0) { G.invSel = i; renderInv.scroll = true; renderInv(); } };
     el.appendChild(d);
   }
   const sb = setBonus(), def = armorDef();
-  $('eqInfo').textContent = (def ? `armor: damage -${Math.round(def * 100)}%` : 'belum memakai armor') + (sb ? ` · ${sb.name} lengkap: +${sb.hp} Integrity maks` : '');
+  $('eqInfo').textContent = (def ? `armor: damage -${Math.round(def * 100)}%` : 'belum memakai armor') + (sb ? ` · ${sb.name}: +${sb.hp} Integrity` + (sb.pas ? ` · ${sb.pas === 'thorns' ? 'DURI' : 'REGEN'}` : '') : '');
 }
 function equipArmor(name) {
   const a = ARMOR[name]; if (!a || !(G.inv[name] > 0)) return;
   const prev = G.equip[a.slot]; G.equip[a.slot] = name;
   if (a.slot === 'shield' && prev !== name) G.shieldCd = 0;
-  const sb = setBonus(); beep(900, .04); updateBars();
+  const sb = setBonus(); beep(900, .04); updateBars(); refreshAvatar();
   toast(`${name} dipasang`, sb ? `${sb.name} lengkap! +${sb.hp} Integrity maks` : prev ? `${prev} dilepas.` : '', 1800);
 }
 function unequipArmor(slot) {
   const n = G.equip[slot]; if (!n) return;
-  G.equip[slot] = null; G.hp = Math.min(G.hp, maxHP()); beep(400, .04); updateBars();
+  G.equip[slot] = null; G.hp = Math.min(G.hp, maxHP()); beep(400, .04); updateBars(); refreshAvatar();
   toast(`${n} dilepas`, '', 1500);
 }
 function dragStart(e, name, from, el) {
@@ -1053,7 +1090,7 @@ function renderProfile() {
   const need = expNeed(G.lv), open = TOOLS.filter(t => hasTool(t.n)).length;
   const boxes = W.boxes.filter(b => b.opened).length;
   const st = $('profStat'); st.innerHTML = '';
-  const av = mkCanvas(16, 16); av.getContext('2d').drawImage(SPR.player.down[0], 0, 0); st.appendChild(av);
+  const av = mkCanvas(16, 16); av.getContext('2d').drawImage(playerSpr().down[0], 0, 0); st.appendChild(av);
   const info = document.createElement('div');
   info.innerHTML = `<div class="pn">${rankOf(G.lv)} · Lv ${G.lv}</div><div class="pv">
     <span>EXP <b>${G.exp}/${need}</b></span><span>Integrity <b>${maxHP()}</b></span><span>CPU <b>${maxCPU()}</b></span>
@@ -1933,9 +1970,17 @@ function damagePlayer(n, from) {
     floatText(p.x + 8, p.y - 30, 'BLOCK', C.c);
     G.fx.push({ k: 'wave', x: p.x, y: p.y - 7, max: 22, col: C.c, t: 0, dur: .35 });
     burst(p.x, p.y - 8, [C.c, C.w, C.y], 10, 50); beep(1200, .06, 'square', .04); setTimeout(() => beep(900, .08, 'square', .03), 50);
+    const fx = ARMOR[G.equip.shield].fx;
+    if (fx === 'reflect' && from && from.type && !from.dead) { hurt(from, 1.5, 'Perisai Honeypot', false, true); floatText(from.x, from.y - 30, 'PANTUL', C.y); }
+    if (fx === 'blast') {
+      G.fx.push({ k: 'wave', x: p.x, y: p.y - 7, max: 56, col: C.lvio, t: 0, dur: .45 }); burst(p.x, p.y - 8, [C.lvio, C.y, C.w], 24, 110); G.shake = .2;
+      for (const m of liveMons()) if (Math.hypot(m.x - p.x, m.y - p.y) < 56) hurt(m, 1, 'Perisai Air Gap');
+    }
     return;
   }
   const ad = armorDef(); if (ad > 0) n = Math.max(1, Math.round(n * (1 - ad)));
+  const sb = setBonus();
+  if (sb && sb.pas === 'thorns' && from && from.type && !from.dead) { const r = Math.max(1, Math.round(n * .3)); hurt(from, r / atk(), 'duri', false, true); } // pasif DURI Set Honeypot
   if (G.shield > 0) { n = Math.max(1, Math.round(n * .25)); floatText(p.x + 8, p.y - 30, 'BLOCK', C.lg); }
   G.hp -= n; p.inv = .7; G.sinceHit = 0; G.dangerT = 0; G.shake = .2; flash(true);
   floatText(p.x, p.y - 22, '-' + n, C.r); beep(110, .12, 'sawtooth', .05);
@@ -2178,6 +2223,7 @@ function openEpic(c) {
   const x = c.x * TS + 8, y = c.y * TS, got = [];
   const ep = epicBox(D.theme).filter(n => !owned(n));
   if (ep.length) got.push(ep[(Math.random() * ep.length) | 0]);
+  const hon = pickNew(ARMOR_LIST.filter(a => a[2] === 'hon').map(a => a[0])); if (hon && Math.random() < .5) got.push(hon); // armor Epic Honeypot
   const M = MYTHIC_BOX, my = M.items.filter(n => !owned(n));
   const myth = D.theme === 3 && my.length && Math.random() < .15 ? my[(Math.random() * my.length) | 0] : null; // dungeon Citadel: peluang kecil Mythic
   if (myth) got.push(myth);
@@ -2608,6 +2654,13 @@ function openDungeonMap() {
   $('legend').innerHTML = `<span><i style="background:${C.lg}"></i>Tangga naik</span><span><i style="background:${C.y}"></i>Peti</span><span><i style="background:${C.o}"></i>Locked Box</span>` +
     `<span><i style="background:${C.lvio}"></i>Kotak Epic: ${ep}</span><span><i style="background:${C.r}"></i>${MON[W.theme.boss].name}: ${bs}</span><span><i style="background:#fff"></i>Kamu</span>`;
 }
+// perisai kecil di lengan kiri karakter; redup & berkedip selama cooldown
+function drawShieldOn(b, cx, cy, bob) {
+  const p = G.p, ic = SPR.item[ARMOR[G.equip.shield].icon], off = { down: [-10, -11], up: [2, -11], right: [-8, -11], left: [0, -11] }[p.dir];
+  b.globalAlpha = G.shieldCd > 0 ? (Math.floor(G.t * 6) % 2 ? .35 : .55) : 1;
+  b.drawImage(ic, Math.round(p.x + off[0] - cx), Math.round(p.y + off[1] + bob - cy), 9, 9);
+  b.globalAlpha = 1;
+}
 function closeMap() { $('bigmap').hidden = true; G.mode = 'play'; }
 
 // ---------------- UPDATE ----------------
@@ -2653,6 +2706,7 @@ function combat(dt) {
   }
   G.bombs = G.bombs.filter(b => !b.done);
   if (G.shield > 0) G.shield -= dt;
+  { const sb = setBonus(); if (sb && sb.pas === 'regen' && G.hp > 0 && G.hp < maxHP()) G.hp = Math.min(maxHP(), G.hp + maxHP() * .01 * dt); } // pasif REGEN Set Quantum
   if (G.shieldCd > 0 && (G.shieldCd -= dt) <= 0 && G.equip.shield) { floatText(G.p.x, G.p.y - 30, 'SHIELD SIAP', C.c); beep(1000, .05, 'square', .02); }
   G.sinceHit += dt;
   if (G.stealth > 0) G.stealth -= dt;
@@ -2925,15 +2979,22 @@ function render() {
   const p = G.p;
   {
     const seq = [1, 0, 2, 0], st = p.moving ? seq[Math.floor(p.anim * 8) % 4] : 0;
-    const img = SPR.player[p.dir][st], bob = p.moving && st ? -1 : 0;
+    const img = playerSpr()[p.dir][st], bob = p.moving && st ? -1 : 0;
     L.push({ y: p.y + .5, f: () => {
       if (G.mode === 'crash') return;
       if (p.inv > 0 && Math.floor(G.t * 14) % 2) return;
       shadow(Math.round(p.x - cx), Math.round(p.y + 1 - cy), 10);
       const back = heldAim()[1] < -.5;
       if (back) drawHeld(b, cx, cy, bob);
+      const shBack = G.equip.shield && p.dir !== 'down'; // perisai di lengan kiri: di belakang badan kecuali menghadap bawah
+      if (shBack) drawShieldOn(b, cx, cy, bob);
       b.drawImage(img, Math.round(p.x - 8 - cx), Math.round(p.y - 14 + bob - cy));
+      if (G.equip.shield && !shBack) drawShieldOn(b, cx, cy, bob);
       if (!back) drawHeld(b, cx, cy, bob);
+      if (Object.values(G.equip).some(n => n && ARMOR[n].tier === 'mythic') && Math.floor(G.t * 3) % 3 === 0) { // kilau armor Mythic
+        const k = Math.floor(G.t * 3), sx = Math.round(p.x - 6 + (k * 5) % 12 - cx), sy = Math.round(p.y - 13 + (k * 7) % 12 + bob - cy);
+        b.fillStyle = C.y; b.fillRect(sx, sy, 1, 1); b.fillStyle = C.w; b.fillRect(sx - 1, sy, 1, 1); b.fillRect(sx + 1, sy, 1, 1); b.fillRect(sx, sy - 1, 1, 1); b.fillRect(sx, sy + 1, 1, 1);
+      }
       if (G.shield > 0) { b.strokeStyle = C.lg; b.globalAlpha = .35 + Math.sin(G.t * 12) * .15; b.lineWidth = 1; b.beginPath(); b.arc(Math.round(p.x - cx), Math.round(p.y - 7 - cy), 12, 0, Math.PI * 2); b.stroke(); b.globalAlpha = 1; }
     } });
   }
@@ -3119,7 +3180,7 @@ function startGame(cont) {
   G.hp = maxHP(); G.cpu = maxCPU();
   G.mode = 'play'; G.cam.x = G.p.x - VW / 2; G.cam.y = G.p.y - VH / 2;
   updateHUD();
-  const av = $('avaCv').getContext('2d'); av.drawImage(SPR.player.down[0], 0, 0);
+  refreshAvatar();
   beep(440, .1); setTimeout(() => beep(660, .1), 90);
   if (!cont || !G.flags.metSensei) {
     setTimeout(() => { if (G.mode === 'play') dialog([

@@ -323,6 +323,6 @@ body.dragging,body.dragging *{cursor:grabbing!important}
 .ifoot .ihot{margin-top:0;border-top:0;flex:1;min-width:0}
 .ifoot .ieq{flex:0 0 auto;max-width:260px}
 .ieq .ihbar{justify-content:flex-start}
-.eqinfo{font-size:15px;color:#a7f070;margin-top:5px;line-height:1.1}
+.eqinfo{font-size:15px;color:#a7f070;margin-top:5px;line-height:1.1;max-width:250px;overflow-wrap:anywhere}
 #inv .ibody{overflow-y:auto}
-@media (max-width:900px){.ifoot{flex-wrap:wrap;gap:4px}.ifoot .ieq{max-width:none}.hs{width:50px;height:50px}.hs canvas{width:34px;height:34px}}
+@media (max-width:900px){.ifoot{flex-wrap:wrap;gap:4px}.ifoot .ieq,.ifoot .ihot{max-width:none;flex:1 1 100%}.eqinfo{max-width:none}.hs{width:50px;height:50px}.hs canvas{width:34px;height:34px}}
