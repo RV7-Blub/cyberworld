@@ -7,8 +7,9 @@
 
 buildSprites();
 buildTiles();
-const W = genWorld();
+let W = genWorld(); // dunia aktif: overworld atau dungeon yang sedang dimasuki
 bakeWorld(W);
+const OW = W;
 
 const $ = id => document.getElementById(id);
 const cvs = $('screen'), sctx = cvs.getContext('2d');
@@ -28,6 +29,7 @@ const SAVE_KEY = 'cyberworld_save_v1';
 const G = {
   mode: 'title', t: 0, lv: 1, exp: 0, alk: 0, btc: 0, hp: 100, cpu: 50, flags: {}, inv: { ping: 1 }, invOrder: ['ping'], seen: ['ping'], johnWeapon: null, dangerT: 99, borrowed: null,
   hot: ['ping', null, null, null, null, null, null, null, null, null], sel: 0, bombs: [], press: false, skill: null, anims: [], scanned: [],
+  playT: 0, dst: {}, dun: null, eshots: [], bossM: null,
   region: -1, regPend: -1, regT: 0, dark: 0, cam: { x: 0, y: 0 }, shake: 0,
   parts: [], shots: [], fx: [], texts: [], cds: {}, sinceHit: 99, stealth: 0, crit: false, lowClueAt: 0, invSel: 0,
   p: { x: VIL.x * TS + 8, y: (VIL.y + 3) * TS + 10, dir: 'down', moving: false, anim: 0, inv: 0, atkT: 0 },
@@ -98,7 +100,8 @@ const buyOnce = n => !!GEAR[n] && GEAR[n].kind !== 'heal';
 const MYTHIC_BOX = { items: ['Pedang Zettabyte', 'Busur Terabit'], minLv: 25, chance: .05, dropChance: .015 };
 const DIRV = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 
-for (const m of W.mons) { const d = MON[m.type]; m.maxhp = Math.round((20 + m.lv * 12) * (d.hpm || 1)); m.hp = m.maxhp; m.cd = 0; m.hit = 0; m.scan = 0; m.dead = false; }
+function initMon(m) { const d = MON[m.type]; m.maxhp = Math.round((20 + m.lv * 12) * (d.hpm || 1)); m.hp = m.maxhp; m.cd = 0; m.hit = 0; m.scan = 0; m.dead = false; }
+for (const m of W.mons) initMon(m);
 
 // ---------------- AUDIO ----------------
 let AC = null;
@@ -166,8 +169,8 @@ function hasSave() { try { return !!localStorage.getItem(SAVE_KEY); } catch (e) 
 function save() {
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify({
-      x: G.p.x, y: G.p.y, lv: G.lv, exp: G.exp, alk: G.alk, btc: G.btc, flags: G.flags, inv: G.inv, invOrder: G.invOrder, seen: G.seen, johnWeapon: G.johnWeapon, hot: G.hot, sel: G.sel, skill: G.skill,
-      opened: W.boxes.filter(b => b.opened && !b.drop).map(b => b.id),
+      x: G.dun ? G.dun.x * TS + 8 : G.p.x, y: G.dun ? (G.dun.y + 1) * TS + 10 : G.p.y, lv: G.lv, playT: G.playT, dst: G.dst, exp: G.exp, alk: G.alk, btc: G.btc, flags: G.flags, inv: G.inv, invOrder: G.invOrder, seen: G.seen, johnWeapon: G.johnWeapon, hot: G.hot, sel: G.sel, skill: G.skill,
+      opened: OW.boxes.filter(b => b.opened && !b.drop).map(b => b.id),
     }));
     return true;
   } catch (e) { return false; }
@@ -178,7 +181,8 @@ function load() {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (!s) return;
     G.p.x = s.x; G.p.y = s.y; G.lv = s.lv; G.exp = s.exp; G.alk = s.alk || 0; G.btc = s.btc || 0; G.flags = s.flags || {}; G.inv = s.inv || {};
     G.invOrder = s.invOrder || Object.keys(G.inv);
-    for (const id of s.opened || []) { const b = W.boxes.find(b => b.id === id); if (b) b.opened = true; }
+    G.playT = s.playT || 0; G.dst = s.dst || {};
+    for (const id of s.opened || []) { const b = OW.boxes.find(b => b.id === id); if (b) b.opened = true; }
     if (!G.inv.ping) { G.inv.ping = 1; G.invOrder.unshift('ping'); }
     G.skill = s.skill || null;
     G.johnWeapon = s.johnWeapon || null;
@@ -189,6 +193,7 @@ function load() {
     }
     if (G.flags.tutBox && !G.inv['Pedang Byte']) addItem('Pedang Byte');
     if (G.flags.john) removeJohnNPC();
+    if (G.flags.gateOpen) openGate(true);
     // save lama belum punya daftar item yang pernah didapat: anggap semua milik pemain sudah pernah dilihat
     G.seen = s.seen || [...Object.keys(G.inv), ...['alk', 'btc'].filter(k => G[k] > 0)];
     for (const n of Object.keys(G.inv)) if (!G.seen.includes(n)) G.seen.push(n);
@@ -397,8 +402,8 @@ function advanceClue() {
   } else renderClue();
 }
 function removeJohnNPC() {
-  const n = W.npcs.find(n => n.id === 'john'); if (!n || n.gone) return;
-  n.gone = true; const i = idx(n.x, n.y); W.solid[i] = 0; W.occ[i] = 0;
+  const n = OW.npcs.find(n => n.id === 'john'); if (!n || n.gone) return;
+  n.gone = true; const i = n.y * OW.w + n.x; OW.solid[i] = 0; OW.occ[i] = 0;
   const k = INTER.findIndex(it => it.ref === n); if (k >= 0) INTER.splice(k, 1);
 }
 function johnJoin() {
@@ -429,11 +434,16 @@ const CLUES = {
     bug: 'Botnet Bug selalu berkerumun. Bom Logika mengenai mereka sekaligus, dan dua kali lebih sakit.',
     frog: 'Phish Frog. Jangan sentuh umpan kuningnya! Serang dari jauh pakai Panah Paket.',
     golem: 'Ransomware Golem lambat tapi keras. Dekati dan tebas pakai Pedang Byte, pasang Perisai Firewall kalau dia membalas.',
+    wormking: 'Worm King, penjaga Kotak Epic! Kalau muncul garis merah, dia akan menerjang lurus. Menghindar ke samping, lalu tebas pakai pedang.',
+    crystalroot: 'Crystal Rootkit bisa menghilang lalu muncul tepat di dekatmu, sambil menyebar pecahan kristal. Bom Logika paling ampuh melawannya.',
+    phishqueen: 'Phish Queen menembakkan umpan beracun dan memanggil anak-anaknya. Jaga jarak dan pakai busur.',
+    ransomlord: 'Ransom Overlord menghantam tanah. Keluar dari lingkaran merah sebelum tinjunya jatuh! Tebasan pedang memukulnya dua kali lebih keras.',
     warden: 'Itu Firewall Warden. Senjata biasa tidak mempan. Hanya skill metasploit (Lv 30) di slot skill yang bisa menembusnya.',
   },
   low: 'Integrity-mu kritis! Buka inventory [I] dan pakai Patch Kit, atau mundur dulu ke Checkpoint Terminal.',
 };
 function johnTip() {
+  if (G.dun) return johnClue(['Kita di bawah tanah. Peti emas bisa dibuka langsung, tanpa tool. Item yang berkilau di lantai tinggal dipungut.', `Kotak Epic ada di ruang paling ujung, dijaga ${MON[W.theme.boss].name}. Kalau HP menipis, naik dulu lewat tangga.`][(G.t * 10 | 0) % 2]);
   const r = Math.max(0, G.region);
   const tips = [
     ['Di desa ini aman. Latihan dulu melawan Spam Slime di luar desa, lalu kumpulkan box.', 'Checkpoint Terminal (layar hijau) menyimpan progres dan jadi titik respawn kalau kamu crash.'],
@@ -940,19 +950,31 @@ const NPC_TALK = {
 };
 
 // ---------------- INTERAKSI ----------------
+// dibangun ulang setiap kali pindah dunia (overworld <-> dungeon)
 const INTER = [];
-for (const n of W.npcs) INTER.push({ kind: 'npc', ref: n, x: n.x * TS + 8, y: n.y * TS + 12, label: 'Bicara' });
-for (const b of W.boxes) INTER.push({ kind: 'box', ref: b, x: b.x * TS + 8, y: b.y * TS + 12, label: 'Buka' });
-for (const s of W.signs) INTER.push({ kind: 'sign', ref: s, x: s.x * TS + 8, y: s.y * TS + 12, label: 'Baca' });
-for (const k of W.kiosks) INTER.push({ kind: 'kiosk', ref: k, x: k.x * TS + 8, y: k.y * TS + 12, label: 'Simpan' });
-for (const d of W.doors) INTER.push({ kind: 'door', ref: d, x: d.x * TS + 8, y: d.y * TS + 14, label: 'Ketuk' });
-INTER.push({ kind: 'gate', x: CIT.gx * TS + 8, y: CIT.y1 * TS + 14, label: 'Periksa', r: 30 });
-for (const m of W.mons) if (m.type === 'trojan') INTER.push({ kind: 'trojan', ref: m, x: m.x, y: m.y, label: 'Buka' });
+function buildInter() {
+  INTER.length = 0;
+  for (const n of W.npcs) if (!n.gone) INTER.push({ kind: 'npc', ref: n, x: n.x * TS + 8, y: n.y * TS + 12, label: 'Bicara' });
+  for (const b of W.boxes) INTER.push({ kind: 'box', ref: b, x: b.x * TS + 8, y: b.y * TS + 12, label: 'Buka' });
+  for (const s of W.signs) INTER.push({ kind: 'sign', ref: s, x: s.x * TS + 8, y: s.y * TS + 12, label: 'Baca' });
+  for (const k of W.kiosks) INTER.push({ kind: 'kiosk', ref: k, x: k.x * TS + 8, y: k.y * TS + 12, label: 'Simpan' });
+  for (const d of W.doors) INTER.push({ kind: 'door', ref: d, x: d.x * TS + 8, y: d.y * TS + 14, label: 'Ketuk' });
+  if (W === OW) {
+    if (!G.flags.gateOpen) INTER.push({ kind: 'gate', x: CIT.gx * TS + 8, y: CIT.y1 * TS + 14, label: 'Periksa', r: 30 });
+    for (const D of W.dungeons) INTER.push({ kind: 'dentr', ref: D, x: D.x * TS + 8, y: D.y * TS + 12, label: 'Turun' });
+  } else {
+    INTER.push({ kind: 'dexit', x: W.stair[0] * TS + 8, y: W.stair[1] * TS + 12, label: 'Naik' });
+    for (const c of W.chests) INTER.push({ kind: 'chest', ref: c, x: c.x * TS + 8, y: c.y * TS + 12, get label() { return c.epic ? (c.opened ? 'Periksa' : c.locked ? 'Terkunci' : 'Buka Epic') : 'Buka'; } });
+  }
+  for (const m of W.mons) if (m.type === 'trojan') INTER.push({ kind: 'trojan', ref: m, x: m.x, y: m.y, label: 'Buka' });
+}
+buildInter();
 
 function nearestInter() {
   const px = G.p.x, py = G.p.y - 4; let best = null, bd = 1e9;
   for (const it of INTER) {
     if (it.kind === 'trojan' && !it.ref.disguised) continue;
+    if (it.kind === 'chest' && !it.ref.epic && it.ref.opened) continue;
     const d = Math.hypot(it.x - px, it.y - py);
     if (d < (it.r || 22) && d < bd) { bd = d; best = it; }
   }
@@ -982,11 +1004,33 @@ function interact() {
         { who: 'Gerbang Firewall', text: `ACCESS DENIED.\nKredensial: ${rankOf(G.lv)} (Lv ${G.lv}). Dibutuhkan: Root (Lv 25).` },
         { who: 'Firewall Warden', text: 'Kembalilah saat kau sudah layak, bocah. Paketmu akan kubuang sebelum menyentuh kernel.' },
       ]);
-      else say('Gerbang Firewall', 'Gerbang bergetar... (pertarungan melawan Firewall Warden akan hadir di tahap berikutnya)');
+      else dialog([
+        { who: 'Gerbang Firewall', text: `> auth --rank ${rankOf(G.lv)} --level ${G.lv}
+ACCESS GRANTED. Selamat datang di Kernel Citadel.` },
+        { who: 'Firewall Warden', text: 'Hmph. Kau boleh lewat, tapi kau belum bisa melukaiku. Kembalilah membawa metasploit... kalau berani.' },
+      ], () => openGate());
     });
   } else if (it.kind === 'trojan') revealTrojan(it.ref);
+  else if (it.kind === 'dentr') dungeonPrompt(it.ref);
+  else if (it.kind === 'dexit') leaveDungeon();
+  else if (it.kind === 'chest') openChest(it.ref);
 }
 
+// Gerbang Firewall terbuka untuk Lv 25+: tile gerbang jadi jalan logam. Status ikut tersimpan (G.flags.gateOpen).
+function openGate(silent) {
+  for (let x = CIT.gx - 1; x <= CIT.gx + 1; x++) for (let y = CIT.y1 - 1; y <= CIT.y1; y++) {
+    const i = y * OW.w + x; if (OW.tile[i] !== T.GATE) continue;
+    OW.tile[i] = T.MPATH; OW.solid[i] = 0;
+    OW.ground.getContext('2d').drawImage(TIMG[T.MPATH][(hash2(x, y, 1) * 4) | 0], x * TS, y * TS);
+    const mc = OW.mini.getContext('2d'); mc.fillStyle = MINI_COL[T.MPATH]; mc.fillRect(x, y, 1, 1);
+  }
+  G.flags.gateOpen = true;
+  const k = INTER.findIndex(it => it.kind === 'gate'); if (k >= 0) INTER.splice(k, 1);
+  if (silent) return;
+  G.shake = .4; burst(CIT.gx * TS + 8, CIT.y1 * TS, [C.r, C.o, C.y, C.w], 30, 90);
+  beep(160, .3, 'sawtooth', .05); setTimeout(chime, 250);
+  banner('GERBANG TERBUKA', 'Kernel Citadel · 2 dungeon menunggu di dalam', '#ef7d57');
+}
 function boxInteract(b) {
   if (b.opened) return say('Locked Box', 'Box ini sudah terbuka. Isinya sudah kamu ambil.');
   if (b.tut && !G.flags.metSensei) return say('Locked Box', 'Sebuah Locked Box dengan gembok PASSWORD.\nMungkin Sudo Sensei tahu cara membukanya.');
@@ -1017,6 +1061,7 @@ function boxFailed(b) {
 const LOOT = ['wordlist.txt', 'Panah Paket', 'exploit.py', 'Perisai Firewall', 'fragmen 0-day', 'proxy chain', 'Bom Logika', 'SSH key', 'ransum CPU', 'Patch Kit', 'Patch Kit'];
 function openBoxReward(b) {
   b.opened = true;
+  if (b.dkey) takeLoot(b.dkey); // Locked Box dungeon ikut terisi lagi setelah 15 menit
   const exp = b.tut ? 60 : 12 + b.lv * 4;
   let item = b.tut ? 'rockyou.txt' : LOOT[(b.id * 7 + (b.drop ? 3 : 0)) % LOOT.length];
   if (GEAR[item] && GEAR[item].kind !== 'heal' && owned(item)) item = 'Patch Kit'; // senjata yang sudah dimiliki diganti
@@ -1428,7 +1473,7 @@ function hurt(m, mult, tool, crit2, noKb, from) {
   if (!from) G.dangerT = 0; // pemain sedang bertarung
   else m.jAggro = 3; // malware yang dipukul John balas mengejarnya
   d = Math.max(1, Math.round(d)); m.hp -= d; m.hit = .1; m.stun = Math.max(m.stun, .15);
-  if (!noKb) { // knockback (ping hotbar tidak mendorong malware)
+  if (!noKb && !def.mini) { // knockback (ping hotbar tidak mendorong malware; mini boss terlalu berat untuk didorong)
     const o = from || G.p, a = Math.atan2(m.y - o.y, m.x - o.x);
     for (let k = 0; k < 4; k++) { tryMove(m, Math.cos(a) * 1.5, 0, hitM); tryMove(m, 0, Math.sin(a) * 1.5, hitM); }
   }
@@ -1438,16 +1483,18 @@ function hurt(m, mult, tool, crit2, noKb, from) {
   return true;
 }
 function killMon(m) {
-  m.dead = true; m.respawn = 45;
+  const def = MON[m.type];
+  m.dead = true; m.respawn = def.mini ? Infinity : 45; // mini boss kembali lewat timer 15 menit, bukan respawn biasa
   burst(m.x, m.y - 8, [C.w, C.c, C.lg, C.y], 22, 80);
   beep(180, .15, 'square', .04); setTimeout(() => beep(90, .2, 'square', .04), 80);
-  const exp = Math.max(1, Math.round((5 + m.lv * 3) * Math.max(.3, Math.min(1.6, 1 + (m.lv - G.lv) * .1))));
+  const exp = Math.max(1, Math.round((5 + m.lv * 3) * Math.max(.3, Math.min(1.6, 1 + (m.lv - G.lv) * .1)) * (def.mini ? 8 : m.minion ? .5 : 1)));
   floatText(m.x, m.y - 26, `+${exp} EXP`, C.y);
   gainExp(exp);
-  const def = MON[m.type];
-  addCoin('alk', Math.round((3 + m.lv * 2) * (.8 + Math.random() * .4) * (def.boss ? 10 : 1)), m.x, m.y - 34);
-  const btc = def.boss ? 3 : m.lv >= 15 && Math.random() < .04 + (m.lv - 15) * .004 ? 1 : 0;
-  if (btc) { addCoin('btc', btc, m.x, m.y - 42); toast(`+${btc} Botcoin!`, `${def.name} menyimpan dompet kripto.`, 2200); chime(); }
+  addCoin('alk', Math.round((3 + m.lv * 2) * (.8 + Math.random() * .4) * (def.boss ? 10 : def.mini ? 8 : m.minion ? .5 : 1)), m.x, m.y - 34);
+  const btc = def.boss ? 3 : def.mini ? 1 : m.lv >= 15 && Math.random() < .04 + (m.lv - 15) * .004 ? 1 : 0;
+  if (btc) { addCoin('btc', btc, m.x, m.y - 42); if (!def.mini) { toast(`+${btc} Botcoin!`, `${def.name} menyimpan dompet kripto.`, 2200); chime(); } }
+  if (def.mini) return bossKilled(m);
+  if (m.minion) return; // minion mini boss tidak menjatuhkan box
   const r = Math.random();
   if (r < .22) dropBox(m);
   else if (r < .4) { const it = Math.random() < .55 ? 'Patch Kit' : 'ransum CPU'; addItem(it); toast('Item didapat', it, 1800); }
@@ -1480,12 +1527,13 @@ function damagePlayer(n, from) {
 }
 function crash() {
   if (JF) johnLeave(true);
-  G.hp = 0; G.mode = 'crash'; G.crashT = 2.2; G.shots = []; G.anims = []; G.bombs = [];
+  G.hp = 0; G.mode = 'crash'; G.crashT = 2.2; G.shots = []; G.anims = []; G.bombs = []; G.eshots = [];
   banner('SYSTEM CRASH', 'Integrity habis. Memulihkan dari checkpoint terakhir...', '#b13e53');
   beep(220, .3, 'sawtooth', .05); setTimeout(() => beep(110, .5, 'sawtooth', .05), 250);
   updateBars();
 }
 function respawnPlayer() {
+  if (G.dun) leaveDungeon(true); // crash di dungeon: bangun di checkpoint permukaan
   const cp = G.flags.cp || [VIL.x, VIL.y + 3];
   G.p.x = cp[0] * TS + 8; G.p.y = cp[1] * TS + 10; G.p.dir = 'down'; G.p.inv = 2;
   G.hp = maxHP(); G.cpu = maxCPU(); G.mode = 'play';
@@ -1608,9 +1656,240 @@ async function runHack(tool, b, ok, done) {
 }
 function closeHack() { $('hack').hidden = true; G.mode = 'play'; const cb = G.hackCb; G.hackCb = null; if (cb) cb(); }
 
+// ---------------- DUNGEON BAWAH TANAH ----------------
+// Masuk lewat lubang tangga di overworld (2 per region tempur). Peta dungeon dibuat ulang dari seed tetap setiap kali masuk,
+// lalu loot yang sudah diambil ditandai dari G.dst. Semua timer memakai waktu main (G.playT), ikut tersimpan.
+const RESTOCK = 900; // 15 menit: Kotak Epic terisi lagi, mini boss kembali, peti & item dungeon muncul lagi
+const EPIC_BOX = ['Pedang Gigabyte', 'Busur Gigabit']; // isi wajib Kotak Epic (yang belum dimiliki)
+const dState = id => G.dst[id] || (G.dst[id] = { t: {}, boss: null });
+const lootTaken = (id, key) => { const t = dState(id).t[key]; return t != null && G.playT - t < RESTOCK; };
+const takeLoot = key => { if (G.dun) dState(G.dun.id).t[key] = G.playT; };
+const bossDown = id => { const b = dState(id).boss; return b != null && G.playT - b < RESTOCK; };
+const mmss = v => { v = Math.max(0, Math.ceil(v)); return `${Math.floor(v / 60)}:${String(v % 60).padStart(2, '0')}`; };
+const epicLeft = id => RESTOCK - (G.playT - dState(id).t.epic);
+const bossLeft = id => RESTOCK - (G.playT - dState(id).boss);
+function dungeonPrompt(D) {
+  const th = DTHEME[D.theme], bn = MON[th.boss].name;
+  const boss = bossDown(D.id) ? `dikalahkan (kembali ${mmss(bossLeft(D.id))})` : 'berjaga';
+  const epic = lootTaken(D.id, 'epic') ? `kosong (terisi ${mmss(epicLeft(D.id))})` : 'tersedia';
+  const warn = G.lv < D.lv[0] - 2 ? `\nLevelmu (${G.lv}) jauh di bawah. Malware di bawah sana kuat.` : '';
+  dialog([{ who: 'Dungeon · ' + D.name, text: `Tangga batu menurun ke kegelapan. Lv ${D.lv[0]}–${D.lv[1]}.\n${bn}: ${boss} · Kotak Epic: ${epic}${warn}`,
+    choices: ['Turun', 'Batal'], choose: i => { if (i === 0) setTimeout(() => enterDungeon(D), 60); } }]);
+}
+function switchWorld(nw) {
+  if (JF) johnLeave(true);
+  G.shots = []; G.bombs = []; G.anims = []; G.eshots = []; G.fx = []; G.parts = []; G.lock = null; G.scanned = []; G.bossM = null;
+  W = nw; MW = nw.w; MH = nw.h; buildInter();
+}
+function enterDungeon(D) {
+  MW = DW; MH = DH;
+  const N = genDungeon(D); bakeWorld(N);
+  for (const m of N.mons) initMon(m);
+  for (const c of N.chests) if (lootTaken(D.id, c.key)) c.opened = true;
+  for (const b of N.boxes) if (lootTaken(D.id, b.dkey)) b.opened = true;
+  for (const q of N.pickups) if (lootTaken(D.id, q.key)) q.taken = true;
+  if (bossDown(D.id)) { N.boss.dead = true; N.boss.respawn = Infinity; N.epic.locked = false; }
+  G.dun = D; switchWorld(N);
+  G.p.x = N.start[0] * TS + 8; G.p.y = N.start[1] * TS + 10; G.p.dir = 'down'; G.p.inv = 1;
+  G.cam.x = G.p.x - VW / 2; G.cam.y = G.p.y - VH / 2; G.dark = N.theme.dark;
+  banner(D.name.toUpperCase(), `Dungeon · Lv ${D.lv[0]}–${D.lv[1]} · ${N.theme.sub}`, N.theme.col);
+  $('regName').textContent = D.name; $('regName').style.color = N.theme.col; $('regLv').textContent = `Dungeon · Lv ${D.lv[0]}–${D.lv[1]}`;
+  beep(220, .2, 'triangle', .05); setTimeout(() => beep(150, .35, 'triangle', .05), 180);
+  if (bossDown(D.id)) setTimeout(() => toast(`${MON[N.theme.boss].name} sudah dikalahkan`, `Dia kembali menjaga Kotak Epic dalam ${mmss(bossLeft(D.id))}.`, 3200), 1500);
+  if (!G.flags.dunTip) {
+    G.flags.dunTip = true;
+    setTimeout(() => { if (G.mode === 'play') dialog([
+      { who: 'SYSTEM', text: '> mount /dev/underground... OK\nKamu masuk ke DUNGEON bawah tanah. Malware di sini jauh lebih banyak.' },
+      { who: 'SYSTEM', text: 'Peti emas bisa dibuka langsung dengan [E]. Item berkilau di lantai tinggal dilewati.\nDi ruang paling ujung, mini boss menjaga KOTAK EPIC. Tangga naik membawamu kembali ke permukaan.' },
+    ]); }, 1800);
+  }
+}
+function leaveDungeon(silent) {
+  const D = G.dun; if (!D) return;
+  G.dun = null; switchWorld(OW);
+  G.p.x = D.x * TS + 8; G.p.y = (D.y + 1) * TS + 10; G.p.dir = 'down'; G.p.inv = 1;
+  G.cam.x = G.p.x - VW / 2; G.cam.y = G.p.y - VH / 2;
+  G.region = -1; G.regPend = -1; // banner region muncul lagi
+  if (!silent) { toast('Kembali ke permukaan', D.name, 1600); beep(330, .1, 'triangle', .04); setTimeout(() => beep(495, .15, 'triangle', .04), 100); }
+}
+function updDungeon(dt) {
+  const p = G.p;
+  for (const q of W.pickups) if (!q.taken && Math.abs(q.x - p.x) < 10 && Math.abs(q.y - p.y) < 10) grabPickup(q);
+  // timer 15 menit habis saat masih di dalam: Kotak Epic terisi & mini boss kembali (kalau pemain tidak sedang di ruang boss)
+  const id = G.dun.id, E = W.epic, B = W.boss;
+  if (E.opened && !lootTaken(id, 'epic')) { E.opened = false; E.locked = !B.dead; toast('Kotak Epic terisi lagi!', E.locked ? '' : 'Rantainya masih terlepas. Ambil sebelum penjaganya kembali.', 2600); }
+  if (B.dead && !bossDown(id) && !inRoom(B, p.x, p.y)) {
+    B.dead = false; initMon(B); B.x = B.hx; B.y = B.hy; B.fight = false; B.met = false; B.raged = false; B.act = null; B.next = 1.5;
+    if (!E.opened) E.locked = true;
+    toast(`${MON[B.type].name} kembali!`, 'Dia kembali menjaga Kotak Epic.', 2600);
+  }
+}
+function grabPickup(q) {
+  q.taken = true; takeLoot(q.key);
+  if (q.kind === 'alk') addCoin('alk', q.n, q.x, q.y - 14);
+  else { addItem(q.kind, q.n); floatText(q.x, q.y - 14, '+' + q.kind, C.lg); }
+  burst(q.x, q.y - 4, [C.y, C.w], 8, 30); beep(1250, .04, 'square', .025);
+}
+const countList = a => Object.entries(a.reduce((o, n) => (o[n] = (o[n] || 0) + 1, o), {})).map(([n, k]) => k > 1 ? `${n} x${k}` : n).join(', ');
+function openChest(c) {
+  if (c.epic) return openEpic(c);
+  if (c.opened) return;
+  c.opened = true; takeLoot(c.key);
+  const D = G.dun, lv = D.lv[0] + ((Math.random() * (D.lv[1] - D.lv[0] + 1)) | 0), x = c.x * TS + 8, y = c.y * TS;
+  const items = []; for (let k = Math.random() < .45 ? 2 : 1; k > 0; k--) items.push(DLOOT[(Math.random() * DLOOT.length) | 0]);
+  for (const n of items) addItem(n);
+  const alk = Math.round((15 + lv * 4) * (.8 + Math.random() * .5)), btc = Math.random() < (lv >= 12 ? .12 : .05) ? 1 : 0;
+  addCoin('alk', alk, x, y - 6); if (btc) addCoin('btc', 1, x, y - 14);
+  burst(x, y + 4, [C.y, C.w, C.o], 16, 50); chime();
+  toast('Peti dibuka!', `${countList(items)} · +${alk} ALK` + (btc ? ' · +1 BTC' : ''), 2600);
+  gainExp(4 + lv);
+}
+function openEpic(c) {
+  const D = G.dun, bn = MON[W.theme.boss].name;
+  if (c.opened) return say('Kotak Epic', `Kotak Epic sudah kosong.\nIsinya terisi lagi dalam ${mmss(epicLeft(D.id))}, dan ${bn} akan kembali menjaganya.`);
+  if (c.locked) return say('Kotak Epic', `Kotak Epic dirantai oleh ${bn}.\nKalahkan mini boss itu untuk melepas rantainya.`);
+  c.opened = true; takeLoot('epic');
+  const x = c.x * TS + 8, y = c.y * TS, got = [];
+  const ep = EPIC_BOX.filter(n => !owned(n));
+  if (ep.length) got.push(ep[(Math.random() * ep.length) | 0]);
+  const M = MYTHIC_BOX, my = M.items.filter(n => !owned(n));
+  const myth = D.theme === 3 && my.length && Math.random() < .15 ? my[(Math.random() * my.length) | 0] : null; // dungeon Citadel: peluang kecil Mythic
+  if (myth) got.push(myth);
+  const extra = ['fragmen 0-day', 'Patch Kit', 'Patch Kit', DLOOT[(Math.random() * DLOOT.length) | 0], DLOOT[(Math.random() * DLOOT.length) | 0]];
+  for (const n of [...got, ...extra]) addItem(n);
+  const btc = 2 + (D.theme >= 2 ? 1 : 0) + (ep.length ? 0 : 3), alk = 300 + D.lv[1] * 25;
+  addCoin('alk', alk, x, y - 6); addCoin('btc', btc, x, y - 14);
+  gainExp(60 + D.lv[1] * 8);
+  G.shake = .3; burst(x, y + 2, [C.lvio, C.vio, C.y, C.w], 40, 110); chime(); setTimeout(chime, 350);
+  const main = myth ? `${myth} (MYTHIC!)` : got[0] ? `${got[0]} didapat!` : `+${btc} BTC · semua item Epic sudah kamu punya`;
+  setTimeout(() => banner('KOTAK EPIC!', main, myth ? TIERS.mythic.col : TIERS.epic.col), 250);
+  toast(`+${alk} ALK · +${btc} BTC`, `Isi: ${countList([...got, ...extra])}. Terisi lagi dalam 15 menit.`, 5000);
+}
+
+// ---- mini boss: menjaga ruang boss, menyerang dengan pola khusus (garis/lingkaran merah = peringatan) ----
+const inRoom = (m, x, y) => { const r = m.room; return x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1; };
+const BOSS_SHOT = { wormking: [C.o, 'red'], crystalroot: [C.lvio, 'vio'], phishqueen: [C.y, 'yel'], ransomlord: [C.r, 'red'] };
+const bdmg = (m, k = 1) => Math.round((4 + m.lv * 2) * MON[m.type].dm * .5 * k);
+function eshot(m, a, sp, k = 1) { const [col, light] = BOSS_SHOT[m.type]; G.eshots.push({ x: m.x, y: m.y - 14, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 3.5, dmg: bdmg(m, k), col, light }); }
+function spawnMinion(B) {
+  for (let k = 0; k < 12; k++) {
+    const a = Math.random() * Math.PI * 2, x = B.x + Math.cos(a) * 28, y = B.y + Math.sin(a) * 22;
+    if (hitM(x, y) || !inRoom(B, x, y)) continue;
+    const m = { type: MON[B.type].minion, x, y, hx: B.hx, hy: B.hy, lv: Math.max(1, B.lv - 3), t: 0, wx: 0, wy: 0, stun: .5, anim: 0, face: 1, minion: true };
+    initMon(m); W.mons.push(m); burst(x, y - 8, [C.pu, C.lvio, C.w], 12, 40); return;
+  }
+}
+const BOSS_ACT = {
+  dash: { dur: 1.05, run(m, A, dt) { // garis merah, lalu menerjang lurus
+    if (!A.dir) { const dx = G.p.x - m.x, dy = G.p.y - m.y, l = Math.hypot(dx, dy) || 1; A.dir = [dx / l, dy / l]; beep(260, .35, 'sawtooth', .03); }
+    if (A.t < .55) return;
+    const sp = 240 * dt; let moved = false;
+    for (let k = 0; k < 3; k++) { moved = tryMove(m, A.dir[0] * sp / 3, 0, hitM) | moved; moved = tryMove(m, 0, A.dir[1] * sp / 3, hitM) | moved; }
+    if (!moved) A.t = A.dur;
+    if (Math.random() < .6) G.parts.push({ x: m.x + (Math.random() - .5) * 16, y: m.y - 2, vx: 0, vy: -8, life: .4, max: .4, col: C.lgr });
+  } },
+  summon: { dur: .9, run(m, A, dt, rage) {
+    if (!once(A, .5, 's')) return;
+    const alive = W.mons.filter(x => x.minion && !x.dead).length;
+    for (let k = Math.min(rage ? 3 : 2, 5 - alive); k > 0; k--) spawnMinion(m);
+    floatText(m.x, m.y - 40, 'SUMMON!', C.lvio); beep(180, .3, 'triangle', .05);
+  } },
+  ring: { dur: 1, run(m, A, dt, rage) {
+    if (!once(A, .6, 'r')) return;
+    const n = rage ? 16 : 12, o = Math.random(); for (let i = 0; i < n; i++) eshot(m, o + i / n * Math.PI * 2, 85);
+    beep(520, .12, 'square', .04); G.shake = Math.max(G.shake, .12);
+  } },
+  spread: { dur: 1, run(m, A, dt, rage) {
+    for (const [tt, key] of rage ? [[.45, 'a'], [.75, 'b']] : [[.5, 'a']]) if (once(A, tt, key)) {
+      const a0 = Math.atan2(G.p.y - 7 - (m.y - 14), G.p.x - m.x);
+      for (let i = -2; i <= 2; i++) eshot(m, a0 + i * .24, 130);
+      beep(700, .06, 'square', .03);
+    }
+  } },
+  blink: { dur: 1.15, run(m, A, dt, rage) { // menghilang lalu muncul di dekat pemain
+    if (once(A, .35, 't')) {
+      burst(m.x, m.y - 14, [C.pu, C.lvio], 16, 60);
+      for (let k = 0; k < 16; k++) {
+        const a = Math.random() * Math.PI * 2, r = 46 + Math.random() * 18, x = G.p.x + Math.cos(a) * r, y = G.p.y + Math.sin(a) * r;
+        if (!hitM(x, y) && inRoom(m, x, y)) { m.x = x; m.y = y; break; }
+      }
+      burst(m.x, m.y - 14, [C.pu, C.lvio, C.w], 16, 60); beep(900, .1, 'triangle', .04);
+    }
+    if (once(A, .75, 'r')) { const n = rage ? 12 : 8; for (let i = 0; i < n; i++) eshot(m, i / n * Math.PI * 2, 95); }
+  } },
+  slam: { dur: 1.25, run(m, A, dt, rage) { // lingkaran merah mengembang, lalu tinju menghantam tanah
+    if (!once(A, .85, 'h')) return;
+    G.fx.push({ k: 'wave', x: m.x, y: m.y - 4, max: 64, col: C.o, t: 0, dur: .4 });
+    burst(m.x, m.y - 4, [C.o, C.y, C.lgr], 30, 110); G.shake = .4; beep(90, .35, 'sawtooth', .06);
+    if (Math.hypot(G.p.x - m.x, G.p.y - m.y) < 64) damagePlayer(bdmg(m, 2.2), m);
+    if (JF && !JF.out && Math.hypot(JF.x - m.x, JF.y - m.y) < 64) damageJohn(bdmg(m, 1.6), m);
+    if (rage) for (let i = 0; i < 8; i++) eshot(m, i / 8 * Math.PI * 2 + .2, 90);
+  } },
+};
+function updBoss(m, dt) {
+  const p = G.p, def = MON[m.type], dx = p.x - m.x, dy = p.y - m.y, d = Math.hypot(dx, dy) || 1;
+  if (m.stun > .4) m.stun = .4; // mini boss tahan stun
+  if (!inRoom(m, p.x, p.y)) { // pemain keluar ruangan: boss pulang dan pulih pelan-pelan
+    if (m.fight) { m.fight = false; m.act = null; m.away = 0; if (G.bossM === m) G.bossM = null; }
+    m.away = (m.away || 0) + dt;
+    if (m.away > 4) m.hp = Math.min(m.maxhp, m.hp + m.maxhp * .15 * dt);
+    const hx = m.hx - m.x, hy = m.hy - m.y, hd = Math.hypot(hx, hy);
+    if (hd > 4) { tryMove(m, hx / hd * def.spd * dt, 0, hitM); tryMove(m, 0, hy / hd * def.spd * dt, hitM); m.face = hx < 0 ? -1 : 1; }
+    return;
+  }
+  if (!m.fight) {
+    m.fight = true; m.next = 1.2; G.bossM = m;
+    if (!m.met) { m.met = true; banner('MINI BOSS!', `${def.name} Lv ${m.lv} · penjaga Kotak Epic`, '#b13e53'); G.shake = .35; beep(110, .4, 'sawtooth', .05); setTimeout(() => beep(82, .5, 'sawtooth', .05), 250); }
+  }
+  G.dangerT = 0;
+  const rage = m.hp < m.maxhp * .5;
+  if (rage && !m.raged) { m.raged = true; floatText(m.x, m.y - 44, 'ENRAGE!', C.r); G.shake = .3; beep(140, .3, 'sawtooth', .05); }
+  const stunned = m.stun > 0; if (stunned) m.stun -= dt; // stun hanya menahan langkah, pola serangan tetap jalan
+  if (m.act) { const A = m.act; A.t += dt; BOSS_ACT[A.k].run(m, A, dt, rage); if (A.t >= A.dur) m.act = null; }
+  else {
+    if (d > 18 && !stunned) { const sp = def.spd * (rage ? 1.3 : 1) * dt; tryMove(m, dx / d * sp, 0, hitM); tryMove(m, 0, dy / d * sp, hitM); }
+    m.face = dx < 0 ? -1 : 1;
+    if ((m.next -= dt) <= 0) {
+      const k = def.atks[(Math.random() * def.atks.length) | 0];
+      m.act = { k, t: 0, dur: BOSS_ACT[k].dur, fired: {} };
+      m.next = (rage ? 1.5 : 2.4) + Math.random() * .8;
+    }
+  }
+  if (d < 20 && m.cd <= 0) { m.cd = 1; damagePlayer(Math.round((4 + m.lv * 2) * def.dm), m); }
+  else if (JF && !JF.out && Math.hypot(JF.x - m.x, JF.y - m.y) < 20 && m.cd <= 0) { m.cd = 1; damageJohn(Math.round((4 + m.lv * 2) * def.dm), m); }
+}
+function bossKilled(m) {
+  dState(G.dun.id).boss = G.playT; W.epic.locked = false; G.bossM = null; G.eshots = [];
+  for (const x of W.mons) if (x.minion && !x.dead) { x.dead = true; burst(x.x, x.y - 8, [C.w, C.pu], 10, 50); }
+  G.shake = .5; burst(m.x, m.y - 16, [C.y, C.lvio, C.w, C.r], 44, 130);
+  const e = W.epic; burst(e.x * TS + 8, e.y * TS + 6, [C.lgr, C.w], 20, 60);
+  setTimeout(() => { banner('MINI BOSS DIKALAHKAN!', `${MON[m.type].name} tumbang · rantai Kotak Epic terlepas`, TIERS.epic.col); chime(); }, 300);
+}
+// peringatan serangan mini boss (digambar di lantai, di bawah karakter)
+function drawBossWarn(b, cx, cy) {
+  for (const m of W.mons) {
+    const A = m.act; if (!A || m.dead) continue;
+    const x = Math.round(m.x - cx), y = Math.round(m.y - cy);
+    b.save();
+    if (A.k === 'dash' && A.t < .55 && A.dir) {
+      b.globalAlpha = .35 + .3 * Math.abs(Math.sin(G.t * 20)); b.strokeStyle = C.r; b.lineWidth = 10; b.lineCap = 'round';
+      b.beginPath(); b.moveTo(x, y - 4); b.lineTo(x + A.dir[0] * 120, y - 4 + A.dir[1] * 120); b.stroke();
+    } else if (A.k === 'slam' && A.t < .85) {
+      const k = A.t / .85; b.globalAlpha = .18; b.fillStyle = C.r; b.beginPath(); b.ellipse(x, y - 2, 64, 40, 0, 0, Math.PI * 2); b.fill();
+      b.globalAlpha = .7; b.strokeStyle = C.o; b.lineWidth = 2; b.beginPath(); b.ellipse(x, y - 2, 64 * k, 40 * k, 0, 0, Math.PI * 2); b.stroke();
+      b.strokeStyle = C.r; b.beginPath(); b.ellipse(x, y - 2, 64, 40, 0, 0, Math.PI * 2); b.stroke();
+    } else if ((A.k === 'ring' || A.k === 'spread' || A.k === 'summon') && A.t < .6) {
+      b.globalAlpha = .6; ring(b, x, y - 14, 22 - A.t * 30, BOSS_SHOT[m.type][0], 2);
+    }
+    b.restore();
+  }
+}
+
 // ---------------- PETA BESAR ----------------
 function openMap() {
   G.mode = 'map'; $('bigmap').hidden = false;
+  if (G.dun) return openDungeonMap();
+  $('bigmap').querySelector('.maphead').firstChild.textContent = 'PETA CYBERWORLD ';
   const c = $('bigCv'), k = 4; c.width = MW * k; c.height = MH * k;
   const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
   g.drawImage(W.mini, 0, 0, MW * k, MH * k);
@@ -1623,10 +1902,32 @@ function openMap() {
     g.fillStyle = '#ffcd75'; g.font = '8px "Press Start 2P", monospace'; g.fillText(r.lv, x * k, y * k + 12);
   });
   for (const kq of W.kiosks) { g.fillStyle = C.lg; g.fillRect(kq.x * k - 3, kq.y * k - 3, 7, 7); }
+  g.font = '7px "Press Start 2P", monospace';
+  for (const D of W.dungeons) {
+    g.fillStyle = C.k; g.fillRect(D.x * k - 5, D.y * k - 5, 11, 11); g.fillStyle = C.o; g.fillRect(D.x * k - 3, D.y * k - 3, 7, 7);
+    g.fillStyle = '#000a'; const w = g.measureText(D.name).width + 6; g.fillRect(D.x * k - w / 2, D.y * k + 7, w, 11);
+    g.fillStyle = C.o; g.fillText(D.name, D.x * k, D.y * k + 15);
+  }
   const px = G.p.x / TS * k, py = G.p.y / TS * k;
   g.fillStyle = C.k; g.fillRect(px - 5, py - 5, 10, 10); g.fillStyle = C.w; g.fillRect(px - 3, py - 3, 6, 6);
   $('legend').innerHTML = REGIONS.map(r => `<span><i style="background:${r.col}"></i>${r.name} <span style="color:#94b0c2">${r.lv}</span></span>`).join('') +
-    `<span><i style="background:${C.lg}"></i>Checkpoint</span><span><i style="background:#fff"></i>Kamu</span>`;
+    `<span><i style="background:${C.lg}"></i>Checkpoint</span><span><i style="background:${C.o}"></i>Dungeon</span><span><i style="background:#fff"></i>Kamu</span>`;
+}
+function openDungeonMap() {
+  $('bigmap').querySelector('.maphead').firstChild.textContent = 'PETA ' + G.dun.name.toUpperCase() + ' ';
+  const c = $('bigCv'), k = 8; c.width = MW * k; c.height = MH * k;
+  const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+  g.drawImage(W.mini, 0, 0, MW * k, MH * k);
+  const dot = (x, y, col, r = 3) => { g.fillStyle = C.k; g.fillRect(x * k - r - 2, y * k - r - 2, r * 2 + 5, r * 2 + 5); g.fillStyle = col; g.fillRect(x * k - r, y * k - r, r * 2 + 1, r * 2 + 1); };
+  dot(W.stair[0] + .5, W.stair[1] + .5, C.lg, 4);
+  for (const ch of W.chests) if (!ch.epic && !ch.opened) dot(ch.x + .5, ch.y + .5, C.y);
+  for (const bx of W.boxes) if (!bx.opened) dot(bx.x + .5, bx.y + .5, C.o, 2);
+  const e = W.epic; dot(e.x + .5, e.y + .5, e.opened ? C.gr : C.lvio, 5);
+  if (!W.boss.dead) dot(W.boss.x / TS, W.boss.y / TS, C.r, 5);
+  const px = G.p.x / TS, py = G.p.y / TS; dot(px, py, C.w, 3);
+  const st = G.dun, ep = lootTaken(st.id, 'epic') ? `kosong · ${mmss(epicLeft(st.id))}` : 'tersedia', bs = W.boss.dead ? (bossDown(st.id) ? `kembali ${mmss(bossLeft(st.id))}` : 'segera kembali') : 'berjaga';
+  $('legend').innerHTML = `<span><i style="background:${C.lg}"></i>Tangga naik</span><span><i style="background:${C.y}"></i>Peti</span><span><i style="background:${C.o}"></i>Locked Box</span>` +
+    `<span><i style="background:${C.lvio}"></i>Kotak Epic: ${ep}</span><span><i style="background:${C.r}"></i>${MON[W.theme.boss].name}: ${bs}</span><span><i style="background:#fff"></i>Kamu</span>`;
 }
 function closeMap() { $('bigmap').hidden = true; G.mode = 'play'; }
 
@@ -1696,12 +1997,21 @@ function combat(dt) {
     }
   }
   G.shots = G.shots.filter(s => s.left > 0);
+  // peluru musuh (serangan mini boss)
+  for (const s of G.eshots) {
+    s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
+    if (blocked(s.x, s.y + 6)) { s.life = 0; burst(s.x, s.y, [s.col], 4, 30); continue; }
+    if (Math.abs(s.x - G.p.x) < 6 && Math.abs(s.y - (G.p.y - 7)) < 8) { s.life = 0; burst(s.x, s.y, [s.col, C.w], 6, 40); damagePlayer(s.dmg); }
+    else if (JF && !JF.out && Math.abs(s.x - JF.x) < 6 && Math.abs(s.y - (JF.y - 7)) < 8) { s.life = 0; damageJohn(s.dmg); }
+  }
+  G.eshots = G.eshots.filter(s => s.life > 0);
 }
 
 function updMonsters(dt) {
   const p = G.p;
   for (const m of W.mons) {
     if (m.dead) {
+      if (m.minion) continue;
       m.respawn -= dt;
       if (m.respawn <= 0 && Math.hypot(p.x - m.hx, p.y - m.hy) > 260) { m.dead = false; m.hp = m.maxhp; m.x = m.hx; m.y = m.hy; m.stun = 0; m.scan = 0; }
       continue;
@@ -1711,6 +2021,7 @@ function updMonsters(dt) {
     if (d > 420) continue;
     if (G.flags.john && !m.disguised && d < 85 && !G.flags['seen_' + m.type]) { G.flags['seen_' + m.type] = true; johnClue(CLUES.mon[m.type]); return; }
     if (m.type === 'warden') continue;
+    if (MON[m.type].mini) { updBoss(m, dt); continue; }
     if (m.disguised) { if (d < 26) revealTrojan(m); continue; }
     if (m.stun > 0) { m.stun -= dt; continue; }
     const def = MON[m.type];
@@ -1741,9 +2052,11 @@ function updMonsters(dt) {
     if (d < reach && m.cd <= 0 && G.stealth <= 0) { m.cd = 1.1; damagePlayer(Math.round((4 + m.lv * 2) * (def.dm || 1)), m); }
     else if (jd > 0 && jd < reach && m.cd <= 0) { m.cd = 1.1; damageJohn(Math.round((4 + m.lv * 2) * (def.dm || 1)), m); }
   }
+  if (G.dun && W.mons.some(m => m.minion && m.dead)) W.mons = W.mons.filter(m => !(m.minion && m.dead)); // minion boss tidak respawn
 }
 
 function updRegion(dt) {
+  if (G.dun) { G.dark += (W.theme.dark - G.dark) * Math.min(1, dt * 2); return; }
   const tx = Math.floor(G.p.x / TS), ty = Math.floor(G.p.y / TS);
   const r = W.reg[idx(tx, ty)];
   if (r !== G.region) {
@@ -1767,7 +2080,7 @@ const PART_DEF = [
   { col: [C.o, C.y, C.r], n: 14, vy: -16, life: 2 },
 ];
 function updParticles(dt) {
-  const def = PART_DEF[Math.max(0, G.region)];
+  const def = PART_DEF[G.dun ? W.theme.region : Math.max(0, G.region)];
   if (G.parts.length < 120 && Math.random() < def.n * dt) {
     G.parts.push({
       x: G.cam.x + Math.random() * VW, y: G.cam.y + Math.random() * VH, vx: (Math.random() - .5) * 6, vy: def.vy * (.5 + Math.random()),
@@ -1784,7 +2097,8 @@ function updParticles(dt) {
 
 function update(dt) {
   G.t += dt;
-  if (G.mode === 'play') { movePlayer(dt); combat(dt); updAnims(dt); updMonsters(dt); updJohn(dt); updRegion(dt); }
+  if (G.mode !== 'title') G.playT += dt; // waktu main: dipakai timer 15 menit dungeon
+  if (G.mode === 'play') { movePlayer(dt); combat(dt); updAnims(dt); updMonsters(dt); updJohn(dt); updRegion(dt); if (G.dun) updDungeon(dt); }
   else if (G.mode === 'dialog') updDialog(dt);
   else if (G.mode === 'clue') updClue(dt);
   else if (G.mode === 'crash') { G.crashT -= dt; if (G.crashT <= 0) respawnPlayer(); }
@@ -1863,6 +2177,7 @@ function render() {
     b.restore();
     lights.push([m.x, m.y, 'red']);
   }
+  drawBossWarn(b, cx, cy);
   const inView = (x, y, m = 48) => x > cx - m && x < cx + VW + m && y > cy - m && y < cy + VH + m + 16;
   for (const o of W.objects) {
     const bx = o.x * TS + o.fw * 8, by = (o.y + o.fh) * TS;
@@ -1873,6 +2188,23 @@ function render() {
     else if (o.type === 'pillar') lights.push([bx, by - 18, 'red']);
     else if (o.type === 'kiosk') lights.push([bx, by - 16, 'green']);
     else if (o.type === 'fountain') lights.push([bx, by - 26, 'cyan']);
+    else if (o.type === 'torch') lights.push([bx, by - 12, W.theme ? W.theme.light : 'yel'], [bx, by - 12, 'yel']);
+    else if (o.type === 'stairup') lights.push([bx, by - 10, 'green']);
+    else if (o.type === 'dhole') lights.push([bx, by - 8, DTHEME[o.v].light]);
+  }
+  if (W.chests) for (const ch of W.chests) {
+    const x = ch.x * TS + 8, y = (ch.y + 1) * TS; if (!inView(x, y)) continue;
+    const img = ch.epic ? SPR.epic[ch.opened ? 2 : ch.locked ? 0 : 1] : SPR.chest[ch.opened ? 1 : 0];
+    const hop = ch.epic && !ch.opened && !ch.locked ? Math.round(Math.abs(Math.sin(G.t * 4)) * -2) : 0;
+    L.push({ y, f: () => { shadow(x - cx, y - 2 - cy, 12); b.drawImage(img, x - 8 - cx, y - 16 + hop - cy); } });
+    if (!ch.opened) lights.push([x, y - 8, ch.epic ? (ch.locked ? 'red' : 'big') : 'yel']);
+  }
+  if (W.pickups) for (const q of W.pickups) {
+    if (q.taken || !inView(q.x, q.y)) continue;
+    const bob = Math.round(Math.sin(G.t * 3 + q.bob) * 1.5), icon = q.kind === 'alk' ? SPR.item.alk : SPR.item[ITEMS[q.kind].icon];
+    L.push({ y: q.y - 4, f: () => { shadow(q.x - cx, q.y - cy, 6); b.drawImage(icon, Math.round(q.x - 5 - cx), Math.round(q.y - 13 + bob - cy), 10, 10);
+      if (Math.floor(G.t * 3 + q.bob) % 3 === 0) { b.fillStyle = C.w; b.fillRect(Math.round(q.x + 3 - cx), Math.round(q.y - 13 + bob - cy), 1, 1); } } });
+    lights.push([q.x, q.y - 7, 'yel']);
   }
   for (const bx of W.boxes) {
     const x = bx.x * TS + 8, y = (bx.y + 1) * TS; if (!inView(x, y)) continue;
@@ -1896,6 +2228,7 @@ function render() {
       const set = m.hit > 0 ? SPR.monW[m.type] : SPR.mon[m.type];
       img = (m.face < 0 ? set.l : set.r)[Math.floor(m.anim * (m.stun > 0 ? 10 : 4)) % 2];
     }
+    if (m.act && m.act.k === 'blink') a = m.act.t < .35 ? 1 - m.act.t / .35 : Math.min(1, (m.act.t - .35) / .25);
     if (m.type === 'shade' && m.scan <= 0) { const d = Math.hypot(G.p.x - m.x, G.p.y - m.y); a = Math.max(.12, Math.min(.75, 1.1 - d / 90)) * (.85 + Math.sin(G.t * 6 + m.hx) * .15); }
     const sz = img.width;
     L.push({ y: m.y, f: () => {
@@ -1904,6 +2237,7 @@ function render() {
       if (m.scan > 0) { b.fillStyle = C.lg; b.fillRect(Math.round(m.x - cx) - 1, Math.round(m.y - img.height - 2 - cy), 3, 1); }
     } });
     if (m.type === 'warden') lights.push([m.x, m.y - 20, 'red']);
+    else if (MON[m.type].mini) lights.push([m.x, m.y - 16, BOSS_SHOT[m.type][1]]);
   }
   const p = G.p;
   {
@@ -1957,6 +2291,11 @@ function render() {
     b.fillStyle = C.w; b.fillRect(Math.round(s.x - cx), Math.round(s.y - cy), 1, 1);
     lights.push([s.x, s.y, 'cyan']);
   }
+  for (const s of G.eshots) { // peluru mini boss
+    const x = Math.round(s.x - cx), y = Math.round(s.y - cy);
+    b.fillStyle = C.k; b.fillRect(x - 3, y - 3, 6, 6); b.fillStyle = s.col; b.fillRect(x - 2, y - 2, 4, 4); b.fillStyle = C.w; b.fillRect(x - 1, y - 1, 2, 2);
+    lights.push([s.x, s.y, s.light]);
+  }
   for (const bm of G.bombs) { // bom terbang melengkung
     const k = Math.min(1, bm.t / bm.dur), x = bm.x0 + (bm.x1 - bm.x0) * k, y = bm.y0 + (bm.y1 - bm.y0) * k, h = Math.sin(k * Math.PI) * 22;
     b.fillStyle = 'rgba(0,0,0,.3)'; b.fillRect(Math.round(x - 3 - cx), Math.round(y + 5 - cy), 6, 2);
@@ -1990,8 +2329,9 @@ function render() {
     gr.addColorStop(0, 'rgba(8,4,18,0)'); gr.addColorStop(1, `rgba(8,4,18,${G.dark})`);
     b.fillStyle = gr; b.fillRect(0, 0, VW, VH);
   }
-  if (G.region === 4) { b.fillStyle = 'rgba(177,62,83,.07)'; b.fillRect(0, 0, VW, VH); }
-  if (G.region === 3) { b.fillStyle = 'rgba(60,90,60,.08)'; b.fillRect(0, 0, VW, VH); }
+  if (G.dun) { b.fillStyle = 'rgba(10,6,24,.12)'; b.fillRect(0, 0, VW, VH); }
+  else if (G.region === 4) { b.fillStyle = 'rgba(177,62,83,.07)'; b.fillRect(0, 0, VW, VH); }
+  if (!G.dun && G.region === 3) { b.fillStyle = 'rgba(60,90,60,.08)'; b.fillRect(0, 0, VW, VH); }
   if (G.mode === 'crash') { b.fillStyle = 'rgba(80,10,20,.45)'; b.fillRect(0, 0, VW, VH); }
   b.globalCompositeOperation = 'lighter';
   for (const [x, y, k] of lights) {
@@ -2017,7 +2357,7 @@ function drawLabels(cx, cy) {
   for (const m of W.mons) {
     if (m.disguised || m.dead) continue;
     const d = Math.hypot(p.x - m.x, p.y - m.y);
-    if (d > (m.scan > 0 ? 200 : m.type === 'shade' ? 40 : m.type === 'warden' ? 140 : 90)) continue;
+    if (d > (m.scan > 0 ? 200 : m.type === 'shade' ? 40 : m.type === 'warden' || MON[m.type].mini ? 140 : 90)) continue;
     const diff = m.lv - G.lv, col = diff >= 8 ? C.r : diff >= 3 ? C.o : diff >= -2 ? C.y : C.lg;
     const sz = SPR.mon[m.type].r[0].height, sx = (m.x - cx) * S, sy = (m.y - sz - 2 - cy) * S;
     txt(`${MON[m.type].name} Lv${m.lv}`, sx, sy - 6, col, 8);
@@ -2032,6 +2372,15 @@ function drawLabels(cx, cy) {
     txt(tr ? 'TROJAN!' : `${LOCK_NAME[r.lock]} · Lv${r.lv}`, x, y, tr ? C.r : C.lg, 8);
   }
   for (const t of G.texts) txt(t.s, (t.x - cx) * S, (t.y - cy) * S, t.col, 10);
+  const bm = G.bossM; // HP bar besar mini boss di atas layar
+  if (bm && !bm.dead && bm.fight) {
+    const w = Math.min(460, innerWidth * .5), x = innerWidth / 2 - w / 2, f = Math.max(0, bm.hp / bm.maxhp);
+    let y = 40; // taruh di bawah panel HUD yang menutupi area bar
+    for (const id of ['stat', 'wallet', 'party', 'region', 'mini']) { const r = $(id).getBoundingClientRect(); if (r.width && r.right > x && r.left < x + w && r.top < innerHeight / 2) y = Math.max(y, r.bottom + 26); }
+    txt(`${MON[bm.type].name}  ·  Lv ${bm.lv}` + (bm.raged ? '  ·  ENRAGE' : ''), innerWidth / 2, y - 8, bm.raged ? C.o : C.r, 10);
+    sctx.fillStyle = C.k; sctx.fillRect(x - 3, y - 3, w + 6, 14); sctx.fillStyle = '#3a1020'; sctx.fillRect(x, y, w, 8);
+    sctx.fillStyle = bm.raged ? C.o : C.r; sctx.fillRect(x, y, w * f, 8); sctx.fillStyle = 'rgba(255,255,255,.3)'; sctx.fillRect(x, y, w * f, 2);
+  }
   if (G.mode !== 'play') return;
   const it = nearestInter();
   if (it) {
@@ -2052,6 +2401,10 @@ function drawMini() {
   const sx = Math.max(0, Math.min(MW - w, ptx - w / 2)), sy = Math.max(0, Math.min(MH - h, pty - h / 2));
   g.fillStyle = '#000'; g.fillRect(0, 0, 132, 100);
   g.drawImage(W.mini, sx, sy, w, h, 0, 0, 132, 100);
+  const inM = (x, y) => x >= sx && x < sx + w && y >= sy && y < sy + h;
+  if (W.dungeons) for (const D of W.dungeons) if (inM(D.x, D.y)) { g.fillStyle = C.k; g.fillRect((D.x - sx) * 2 - 2, (D.y - sy) * 2 - 2, 6, 6); g.fillStyle = C.o; g.fillRect((D.x - sx) * 2 - 1, (D.y - sy) * 2 - 1, 4, 4); }
+  if (W.chests) for (const c of W.chests) if (!c.opened && inM(c.x, c.y)) { g.fillStyle = c.epic ? C.lvio : C.y; g.fillRect((c.x - sx) * 2 - (c.epic ? 1 : 0), (c.y - sy) * 2 - (c.epic ? 1 : 0), c.epic ? 4 : 2, c.epic ? 4 : 2); }
+  if (W.stair) { g.fillStyle = C.lg; g.fillRect((W.stair[0] - sx) * 2 - 1, (W.stair[1] - sy) * 2 - 1, 4, 4); }
   for (const b of W.boxes) if (!b.opened && b.x >= sx && b.x < sx + w && b.y >= sy && b.y < sy + h) { g.fillStyle = C.y; g.fillRect((b.x - sx) * 2, (b.y - sy) * 2, 2, 2); }
   for (const m of W.mons) if (!m.dead && !m.disguised && m.type !== 'shade') { const mx = m.x / TS, my = m.y / TS; if (mx >= sx && mx < sx + w && my >= sy && my < sy + h) { g.fillStyle = C.r; g.fillRect((mx - sx) * 2 - 1, (my - sy) * 2 - 1, 2, 2); } }
   const bl = Math.floor(G.t * 3) % 2;

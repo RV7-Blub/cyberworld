@@ -5,15 +5,22 @@
 //  objek (pohon, rumah, kristal), NPC, monster, dan Locked Box.
 // ============================================================
 
-const MW = 180, MH = 140, TS = 16;
+// MW / MH = ukuran peta yang sedang aktif (overworld 180x140, dungeon lebih kecil). Ditukar saat masuk/keluar dungeon.
+const OW_W = 180, OW_H = 140, TS = 16;
+let MW = OW_W, MH = OW_H;
 const T = {
   GRASS_V: 0, PATH_V: 1, PLAZA: 2, GRASS_P: 3, TALL: 4, FLOWER: 5, DIRT: 6, STREAM: 7, BRIDGE: 8,
   CFLOOR: 9, CPATH: 10, CWALL: 11, MUD: 12, SWATER: 13, BOARD: 14, METAL: 15, MPATH: 16, CWALL2: 17, FIRE: 18, GATE: 19,
+  // dungeon bawah tanah: lantai & dinding per tema, plus jurang (tambang hash)
+  DFLOOR0: 20, DFLOOR1: 21, DFLOOR2: 22, DFLOOR3: 23, DWALL0: 24, DWALL1: 25, DWALL2: 26, DWALL3: 27, DPIT: 28,
 };
-const SOLID_T = new Set([T.STREAM, T.CWALL, T.SWATER, T.CWALL2, T.FIRE, T.GATE]);
+const SOLID_T = new Set([T.STREAM, T.CWALL, T.SWATER, T.CWALL2, T.FIRE, T.GATE, T.DWALL0, T.DWALL1, T.DWALL2, T.DWALL3, T.DPIT]);
 const ANIM_T = { [T.STREAM]: 6, [T.SWATER]: 3, [T.FIRE]: 8, [T.GATE]: 6 };
+// dinding yang punya sisi depan (tampak 2.5D kalau tile di bawahnya bukan dinding)
+const WALL_F = { [T.CWALL]: 'CWALL_F', [T.CWALL2]: 'CWALL2_F', [T.DWALL0]: 'DWALL0_F', [T.DWALL1]: 'DWALL1_F', [T.DWALL2]: 'DWALL2_F', [T.DWALL3]: 'DWALL3_F' };
 const MINI_COL = ['#3e8948', '#7f8a99', '#aab5c4', '#4fa84a', '#3c8f43', '#5cbb55', '#a8714e', '#2a6fb5', '#8a5a3a',
-  '#2e2440', '#43365c', '#150f1f', '#3f4a2e', '#22403a', '#8a5a3a', '#2e3244', '#464b62', '#1f2233', '#b13e53', '#ef7d57'];
+  '#2e2440', '#43365c', '#150f1f', '#3f4a2e', '#22403a', '#8a5a3a', '#2e3244', '#464b62', '#1f2233', '#b13e53', '#ef7d57',
+  '#6b5644', '#3a2d52', '#3c4d44', '#3a3f55', '#1e1710', '#110b1a', '#141d18', '#14161f', '#05030a'];
 
 const REGIONS = [
   { name: 'Localhost Village', lv: 'Lv 1–5', dark: 0, col: '#a7f070', sub: 'Kota awal. Rumah para Script Kiddie.' },
@@ -59,7 +66,27 @@ const MON = {
   frog: { name: 'Phish Frog', spd: 28, sz: 16, weak: 'Panah Paket', hpm: 1, dm: 1 },
   golem: { name: 'Ransomware Golem', spd: 16, sz: 24, weak: 'Pedang Byte', hpm: 2, dm: 1.4 },
   warden: { name: 'Firewall Warden', spd: 0, sz: 32, boss: true, weak: null, hpm: 10, dm: 3 },
+  // mini boss penjaga Kotak Epic di ruang terakhir dungeon. atks = daftar serangan khusus, minion = malware yang dipanggil
+  wormking: { name: 'Worm King', spd: 34, sz: 32, mini: true, weak: 'Pedang Byte', hpm: 7, dm: 1.2, atks: ['dash', 'summon', 'spread'], minion: 'worm' },
+  crystalroot: { name: 'Crystal Rootkit', spd: 28, sz: 32, mini: true, weak: 'Bom Logika', hpm: 7, dm: 1.2, atks: ['blink', 'ring', 'summon'], minion: 'shade' },
+  phishqueen: { name: 'Phish Queen', spd: 30, sz: 32, mini: true, weak: 'Panah Paket', hpm: 7.5, dm: 1.25, atks: ['spread', 'summon', 'ring', 'dash'], minion: 'frog' },
+  ransomlord: { name: 'Ransom Overlord', spd: 22, sz: 32, mini: true, weak: 'Pedang Byte', hpm: 8, dm: 1.35, atks: ['slam', 'ring', 'summon', 'dash'], minion: 'bug' },
 };
+
+// ---------- DUNGEON ----------
+// Tema dungeon mengikuti region tempat pintu masuknya. hazard = tile berbahaya (tidak bisa dilewati) di dalam ruangan.
+const DTHEME = [
+  { region: 1, col: '#73eff7', sub: 'Jaringan kabel bawah tanah yang dikuasai Worm.', mons: ['worm', 'worm', 'slime'], boss: 'wormking', locks: ['password', 'port'],
+    hazard: T.STREAM, deco: ['spool', 'rock', 'spool'], light: 'cyan', dark: .62, names: ['Terowongan Kabel', 'Gudang Router Tua'], lv: [[7, 12], [9, 14]] },
+  { region: 2, col: '#d4a8ff', sub: 'Tambang kristal hash di perut gua. Gelap dan dalam.', mons: ['shade', 'shade', 'bug'], boss: 'crystalroot', locks: ['hash'],
+    hazard: T.DPIT, deco: ['crystal', 'crystal', 'rock'], light: 'vio', dark: .7, names: ['Tambang Hash', 'Gua Salt Kristal'], lv: [[14, 19], [16, 21]] },
+  { region: 3, col: '#9fd8c8', sub: 'Saluran pembuangan database yang kebanjiran.', mons: ['frog', 'frog', 'bug'], boss: 'phishqueen', locks: ['db', 'db', 'password'],
+    hazard: T.SWATER, deco: ['barrel', 'deadtree', 'barrel'], light: 'green', dark: .64, names: ['Saluran Database', 'Arsip Tabel Busuk'], lv: [[20, 25], [22, 27]] },
+  { region: 4, col: '#ef7d57', sub: 'Inti kernel yang dikelilingi lava firewall.', mons: ['golem', 'shade', 'bug', 'golem'], boss: 'ransomlord', locks: ['hash', 'db'],
+    hazard: T.FIRE, deco: ['pillar', 'barrel', 'pillar'], light: 'red', dark: .6, names: ['Inti Kernel', 'Ruang Swap Terlarang'], lv: [[26, 30], [28, 32]] },
+];
+const DW = 64, DH = 48;
+const DLOOT = ['Patch Kit', 'Patch Kit', 'ransum CPU', 'ransum CPU', 'wordlist.txt', 'SSH key', 'exploit.py', 'proxy chain', 'fragmen 0-day'];
 
 // ---------- noise ----------
 function hash2(x, y, s) {
@@ -278,6 +305,31 @@ function genWorld() {
     }
   }
 
+  // 8b) Pintu masuk dungeon: 2 per region tempur, jauh dari jalan dan dari satu sama lain
+  const dungeons = [], drnd = rng(9191); // rng terpisah: posisi box & monster overworld tetap sama seperti sebelum ada dungeon
+  DTHEME.forEach((th, ti) => {
+    const list = [];
+    for (let y = 8; y < MH - 8; y++) for (let x = 8; x < MW - 8; x++) {
+      const i = idx(x, y); if (reg[i] !== th.region || (!reach[i] && th.region !== 4) || pathM[i]) continue;
+      if (Math.hypot(x - VIL.x, y - VIL.y) < 26) continue;
+      if (th.region === 4 && (y > CIT.y1 - 6 || Math.hypot((x - 90) / 1.4, y - 12) < 6)) continue; // jauh dari gerbang & inti firewall
+      let ok = true;
+      for (let dy = -1; dy <= 1 && ok; dy++) for (let dx = -1; dx <= 2 && ok; dx++) { const j = idx(x + dx, y + dy); if (solid[j] || occ[j] || pathM[j]) ok = false; }
+      if (ok && dungeons.every(d => Math.hypot(d.x - x, d.y - y) > 12)) list.push([x, y]);
+    }
+    if (!list.length) return;
+    const a = list[(drnd() * list.length) | 0];
+    // pintu kedua: acak, tapi minimal 30 tile dari pintu pertama (kalau tidak ada, ambil yang terjauh)
+    let b = null, bd = 0;
+    for (let k = 0; k < 400; k++) { const c = list[(drnd() * list.length) | 0], d = Math.hypot(c[0] - a[0], c[1] - a[1]); if (d >= 30) { b = c; break; } if (d > bd) { bd = d; b = c; } }
+    [a, b].forEach((p, k) => {
+      if (!p) return;
+      const id = ti * 2 + k;
+      place('dhole', p[0], p[1], 1, 1, ti);
+      dungeons.push({ id, theme: ti, x: p[0], y: p[1], name: th.names[k], lv: th.lv[k], seed: 4242 + id * 977 });
+    });
+  });
+
   // 9) Monster & box
   const cand = { near: [], 1: [], 2: [], 3: [], 4: [] };
   for (let i = 0; i < N; i++) {
@@ -332,7 +384,7 @@ function genWorld() {
   const centers = cen.map(c => [c[0] / c[2], c[1] / c[2]]);
   centers[0] = [VIL.x, VIL.y]; centers[4] = [CIT.gx, 16];
 
-  return { tile, reg, solid, pathM, occ, reach, objects, npcs, boxes, signs, kiosks, doors, mons, centers };
+  return { w: MW, h: MH, tile, reg, solid, pathM, occ, reach, objects, npcs, boxes, signs, kiosks, doors, mons, centers, dungeons };
 }
 
 // Gambar tanah dunia ke satu kanvas besar (sekali saja)
@@ -341,10 +393,15 @@ function bakeWorld(W) {
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
     const t = W.tile[idx(x, y)], v = (hash2(x, y, 1) * 4) | 0;
     let img;
-    if (t === T.CWALL || t === T.CWALL2) {
+    if (WALL_F[t]) {
       const below = y + 1 < MH ? W.tile[idx(x, y + 1)] : t;
       const front = below !== t && below !== T.GATE;
-      img = front ? TIMG[t === T.CWALL ? 'CWALL_F' : 'CWALL2_F'][v] : TIMG[t][v];
+      img = front ? TIMG[WALL_F[t]][v] : TIMG[t][v];
+      if (!front && t >= T.DWALL0) { // dinding dungeon yang jauh dari lantai: kegelapan pekat
+        let deep = true;
+        for (let dy = -1; dy <= 1 && deep; dy++) for (let dx = -1; dx <= 1 && deep; dx++) { const xx = x + dx, yy = y + dy; if (inb(xx, yy) && !WALL_F[W.tile[idx(xx, yy)]]) deep = false; }
+        if (deep) img = TIMG.DVOID[v];
+      }
     } else if (ANIM_T[t]) img = TIMG[t][0];
     else img = TIMG[t][v];
     c.drawImage(img, x * TS, y * TS);
@@ -354,8 +411,141 @@ function bakeWorld(W) {
   const m = mkCanvas(MW, MH), mc = m.getContext('2d');
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) { mc.fillStyle = MINI_COL[W.tile[idx(x, y)]]; mc.fillRect(x, y, 1, 1); }
   for (const o of W.objects) {
-    mc.fillStyle = o.type === 'house' ? '#c2c9d6' : o.type === 'crystal' ? C.vio : o.type === 'kiosk' ? C.lg : o.type === 'tree' ? '#1f6b3e' : o.type === 'fountain' ? C.c : '#2a2a2a';
+    mc.fillStyle = o.type === 'house' ? '#c2c9d6' : o.type === 'crystal' ? C.vio : o.type === 'kiosk' ? C.lg : o.type === 'tree' ? '#1f6b3e' : o.type === 'fountain' ? C.c
+      : o.type === 'dhole' ? C.o : o.type === 'stairup' ? C.lg : o.type === 'torch' ? '#4a3b28' : '#2a2a2a';
     mc.fillRect(o.x, o.y, o.fw, o.fh);
   }
   W.mini = m;
+}
+
+// ============================================================
+//  DUNGEON BAWAH TANAH
+//  Peta 64x48: ruang awal (tangga naik), 8-11 ruangan berisi malware, peti, item,
+//  dan ruang boss di ujung yang berlawanan (mini boss + Kotak Epic).
+//  Seed tetap per dungeon, jadi tata letak dan kunci loot selalu sama.
+//  Panggil setelah MW/MH diubah ke DW/DH.
+// ============================================================
+function genDungeon(D) {
+  const th = DTHEME[D.theme], N = MW * MH, rnd = rng(D.seed);
+  const FLOOR = T.DFLOOR0 + D.theme, WALL = T.DWALL0 + D.theme;
+  const tile = new Uint8Array(N).fill(WALL), reg = new Uint8Array(N).fill(th.region), solid = new Uint8Array(N), pathM = new Uint8Array(N), occ = new Uint8Array(N);
+  const ri = (a, b) => a + ((rnd() * (b - a + 1)) | 0);
+
+  // 1) ruangan
+  const corner = ri(0, 3), rooms = [];
+  const st = { w: 9, h: 8, start: true }; st.x = corner & 1 ? MW - 3 - st.w : 3; st.y = corner & 2 ? MH - 3 - st.h : 3;
+  const bs = { w: 15, h: 12, boss: true }; bs.x = corner & 1 ? 3 : MW - 3 - bs.w; bs.y = corner & 2 ? 3 : MH - 3 - bs.h;
+  rooms.push(st, bs);
+  const hit = (a, b) => a.x - 2 < b.x + b.w && b.x - 2 < a.x + a.w && a.y - 2 < b.y + b.h && b.y - 2 < a.y + a.h;
+  for (let k = 0; k < 400 && rooms.length < 12; k++) {
+    const r = { w: ri(7, 12), h: ri(6, 10) }; r.x = ri(2, MW - 3 - r.w); r.y = ri(2, MH - 3 - r.h);
+    if (rooms.every(o => !hit(o, r))) rooms.push(r);
+  }
+  for (const r of rooms) { r.cx = r.x + (r.w >> 1); r.cy = r.y + (r.h >> 1); for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) tile[idx(x, y)] = FLOOR; }
+
+  // 2) lorong (lebar 2): pohon rentang minimum antar ruangan biasa, ruang boss hanya punya satu pintu
+  const corridor = (a, b) => {
+    const hz = rnd() < .5, mark = (x, y) => { for (let d = 0; d < 2; d++) for (let e = 0; e < 2; e++) { const i = idx(x + d, y + e); if (tile[i] === WALL) pathM[i] = 1; tile[i] = FLOOR; } };
+    let x = a.cx, y = a.cy;
+    if (hz) { while (x !== b.cx) { mark(x, y); x += Math.sign(b.cx - x); } while (y !== b.cy) { mark(x, y); y += Math.sign(b.cy - y); } }
+    else { while (y !== b.cy) { mark(x, y); y += Math.sign(b.cy - y); } while (x !== b.cx) { mark(x, y); x += Math.sign(b.cx - x); } }
+    mark(x, y);
+  };
+  const dist = (a, b) => Math.hypot(a.cx - b.cx, a.cy - b.cy);
+  const norm = rooms.filter(r => !r.boss), inTree = [norm[0]], rest = norm.slice(1);
+  while (rest.length) {
+    let best = null, bd = 1e9;
+    for (const a of inTree) for (const b of rest) { const d = dist(a, b); if (d < bd) { bd = d; best = [a, b]; } }
+    corridor(best[0], best[1]); inTree.push(best[1]); rest.splice(rest.indexOf(best[1]), 1);
+  }
+  for (let k = 0; k < 2 && norm.length > 3; k++) { const a = norm[ri(1, norm.length - 1)], b = norm[ri(1, norm.length - 1)]; if (a !== b) corridor(a, b); }
+  { let near = null, nd = 1e9; for (const r of norm) if (!r.start) { const d = dist(r, bs); if (d < nd) { nd = d; near = r; } } corridor(near || st, bs); }
+  // lorong tidak menembus ruangan lain: tile lorong di dalam ruangan bukan "jalan"
+  for (const r of rooms) for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) pathM[idx(x, y)] = 0;
+  // tile di sekitar mulut lorong tetap kosong
+  const pathNear = (x, y, rr = 1) => { for (let dy = -rr; dy <= rr; dy++) for (let dx = -rr; dx <= rr; dx++) if (inb(x + dx, y + dy) && pathM[idx(x + dx, y + dy)]) return true; return false; };
+
+  // 3) hazard di ruangan biasa, dibatalkan kalau memutus jalan
+  const flood = () => {
+    const seen = new Uint8Array(N), q = [idx(st.cx, st.cy)]; seen[q[0]] = 1; let n = 1;
+    for (let h = 0; h < q.length; h++) {
+      const i = q[h], x = i % MW, y = (i / MW) | 0;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const j = idx(x + dx, y + dy); if (!seen[j] && tile[j] === FLOOR) { seen[j] = 1; q.push(j); n++; } }
+    }
+    return [seen, n];
+  };
+  const countFloor = () => { let n = 0; for (let i = 0; i < N; i++) if (tile[i] === FLOOR) n++; return n; };
+  for (const r of norm) {
+    if (r.start || r.w < 8 || r.h < 7 || rnd() < .35) continue;
+    const hw = ri(2, Math.min(4, r.w - 5)), hh = ri(2, Math.min(3, r.h - 5)), hx = ri(r.x + 2, r.x + r.w - 2 - hw), hy = ri(r.y + 2, r.y + r.h - 2 - hh);
+    const set = [];
+    for (let y = hy; y < hy + hh; y++) for (let x = hx; x < hx + hw; x++) { const i = idx(x, y); if (tile[i] === FLOOR && !(x === r.cx && y === r.cy)) { set.push(i); tile[i] = th.hazard; } }
+    if (flood()[1] !== countFloor()) for (const i of set) tile[i] = FLOOR;
+  }
+  for (let i = 0; i < N; i++) solid[i] = SOLID_T.has(tile[i]) ? 1 : 0;
+
+  // 4) objek
+  const objects = [], boxes = [], chests = [], pickups = [], mons = [];
+  const freeT = (x, y) => inb(x, y) && tile[idx(x, y)] === FLOOR && !solid[idx(x, y)] && !occ[idx(x, y)];
+  const occupy = (x, y) => { const i = idx(x, y); occ[i] = 1; solid[i] = 1; };
+  const place = (type, x, y, v = 0) => { const o = { type, x, y, fw: 1, fh: 1, v }; objects.push(o); occupy(x, y); return o; };
+  // titik acak bebas di dalam ruangan (tidak menempel lorong / tepi kalau edge = 1)
+  const spot = (r, edge = 1, away) => {
+    for (let k = 0; k < 60; k++) {
+      const x = ri(r.x + edge, r.x + r.w - 1 - edge), y = ri(r.y + edge, r.y + r.h - 1 - edge);
+      if (!freeT(x, y) || pathNear(x, y) || (away && Math.hypot(x - away[0], y - away[1]) < 2)) continue;
+      // jangan menutup tile tetangga sampai jalan terputus: minimal 3 tetangga lurus kosong
+      let open = 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (freeT(x + dx, y + dy)) open++;
+      if (open >= 3) return [x, y];
+    }
+    return null;
+  };
+  // tangga naik di ruang awal (menempel dinding atas), pemain muncul di bawahnya
+  const sx = st.cx, sy = st.y; place('stairup', sx, sy);
+  const start = [sx, sy + 2];
+  // obor di dinding atas tiap ruangan
+  for (const r of rooms) for (const x of [r.x + 1, r.x + r.w - 2]) {
+    const y = r.y; if (freeT(x, y) && tile[idx(x, y - 1)] === WALL && !pathNear(x, y)) place('torch', x, y, D.theme);
+  }
+  // dekorasi
+  for (const r of norm) if (!r.start) for (let k = ri(1, 3); k > 0; k--) { const p = spot(r, 1); if (p) place(th.deco[ri(0, th.deco.length - 1)], p[0], p[1], ri(0, 1)); }
+  // Kotak Epic di tengah atas ruang boss
+  const ex = bs.cx, ey = bs.y + 2; occupy(ex, ey);
+  const epic = { x: ex, y: ey, key: 'epic', epic: true, opened: false, locked: true };
+  chests.push(epic);
+  // peti kecil, Locked Box, dan item di lantai
+  let ck = 0, bk = 0, pk = 0;
+  const lootRooms = norm.filter(r => !r.start);
+  for (const r of lootRooms) if (rnd() < .85) { const p = spot(r, 1); if (p) { occupy(p[0], p[1]); chests.push({ x: p[0], y: p[1], key: 'c' + ck++, opened: false }); } }
+  for (let k = 0; k < 3 && lootRooms.length; k++) { const p = spot(lootRooms[ri(0, lootRooms.length - 1)], 1); if (p) { occupy(p[0], p[1]); chests.push({ x: p[0], y: p[1], key: 'c' + ck++, opened: false }); } }
+  for (let k = 0; k < 3 && lootRooms.length; k++) {
+    const p = spot(lootRooms[ri(0, lootRooms.length - 1)], 1); if (!p) continue;
+    occupy(p[0], p[1]);
+    boxes.push({ id: 20000 + D.id * 100 + bk, dkey: 'b' + bk++, x: p[0], y: p[1], lock: th.locks[ri(0, th.locks.length - 1)], lv: ri(D.lv[0], D.lv[1]), opened: false, code: (0x1000 + ((rnd() * 0xEFFF) | 0)).toString(16) });
+  }
+  for (const r of lootRooms) for (let k = 0; k < 2; k++) {
+    const x = ri(r.x + 1, r.x + r.w - 2), y = ri(r.y + 1, r.y + r.h - 2); if (!freeT(x, y)) continue;
+    const roll = rnd(), kind = roll < .55 ? 'alk' : roll < .8 ? 'Patch Kit' : 'ransum CPU';
+    pickups.push({ x: x * TS + 8, y: y * TS + 10, kind, n: kind === 'alk' ? ri(5, 9) + D.lv[0] : 1, key: 'p' + pk++, taken: false, bob: rnd() * 6 });
+  }
+  // pastikan dekorasi tidak memutus jalan: buang dekorasi terakhir sampai semua lantai terjangkau lagi
+  const DECO = new Set(th.deco);
+  for (let guard = 0; guard < 40; guard++) {
+    const seen = new Uint8Array(N), q = [idx(start[0], start[1])]; seen[q[0]] = 1;
+    for (let h = 0; h < q.length; h++) { const i = q[h], x = i % MW, y = (i / MW) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const j = idx(x + dx, y + dy); if (!seen[j] && !solid[j]) { seen[j] = 1; q.push(j); } } }
+    let bad = false; for (let i = 0; i < N && !bad; i++) if (tile[i] === FLOOR && !solid[i] && !seen[i]) bad = true;
+    if (!bad) break;
+    const k = objects.map(o => DECO.has(o.type)).lastIndexOf(true); if (k < 0) break;
+    const o = objects.splice(k, 1)[0], i = idx(o.x, o.y); occ[i] = 0; solid[i] = 0;
+  }
+  // 5) malware: 3-5 per ruangan, penjaga + mini boss di ruang boss
+  const monAt = (type, x, y, lv, extra) => { const px = x * TS + 8, py = y * TS + 12; const m = Object.assign({ type, x: px, y: py, hx: px, hy: py, lv, t: rnd() * 2, wx: 0, wy: 0, stun: 0, anim: rnd() * 4, face: 1 }, extra || {}); mons.push(m); return m; };
+  const freeMon = r => { for (let k = 0; k < 40; k++) { const x = ri(r.x + 1, r.x + r.w - 2), y = ri(r.y + 1, r.y + r.h - 2); if (freeT(x, y)) return [x, y]; } return null; };
+  for (const r of lootRooms) for (let k = ri(3, 5); k > 0; k--) { const p = freeMon(r); if (p) monAt(th.mons[ri(0, th.mons.length - 1)], p[0], p[1], ri(D.lv[0], D.lv[1])); }
+  for (let k = 0; k < 3; k++) { const p = freeMon(bs); if (p) monAt(th.mons[k % th.mons.length], p[0], p[1], D.lv[1]); }
+  const boss = monAt(th.boss, bs.cx, bs.cy + 2, D.lv[1] + 1, { room: { x0: bs.x * TS, y0: bs.y * TS, x1: (bs.x + bs.w) * TS, y1: (bs.y + bs.h) * TS }, next: 1.5 });
+
+  const reach = new Uint8Array(N); reach.set(flood()[0]);
+  return { w: MW, h: MH, dun: D, theme: th, tile, reg, solid, pathM, occ, reach, objects, npcs: [], boxes, signs: [], kiosks: [], doors: [], mons, centers: [],
+    chests, pickups, epic, boss, start, stair: [sx, sy], bossRoom: bs, rooms };
 }

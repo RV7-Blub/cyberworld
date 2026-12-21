@@ -194,6 +194,120 @@ function warden(f) {
   });
 }
 
+
+// ---------------- MINI BOSS DUNGEON (32x32) ----------------
+function wormking(f) { // cacing raksasa bermahkota
+  return spr(32, 32, R => {
+    for (let i = 0; i < 4; i++) {
+      const x = 1 + i * 5, y = 16 + Math.round(Math.sin(i * 1.2 + f * Math.PI) * 2);
+      R(x, y, 8, 9, i % 2 ? C.o : C.r); R(x + 1, y, 6, 2, '#ff9f7a'); R(x + 2, y + 8, 4, 1, '#7a2234');
+      R(x + 3, y + 3, 2, 2, C.y);
+    }
+    const hy = 10 + Math.round(Math.sin(4.8 + f * Math.PI) * 2);
+    R(19, hy, 12, 12, C.o); R(20, hy, 10, 2, '#ff9f7a'); R(19, hy + 10, 12, 2, C.r);
+    R(24, hy + 3, 4, 4, C.w); R(26, hy + 4, 2, 2, C.k); R(21, hy + 3, 2, 2, C.w); R(22, hy + 4, 1, 1, C.k);
+    R(21, hy + 8, 9, 2, C.k); for (let i = 0; i < 4; i++) R(22 + i * 2, hy + 8, 1, 1, C.w);
+    R(20, hy - 4, 10, 3, C.y); R(20, hy - 6, 2, 2, C.y); R(24, hy - 7, 2, 3, C.y); R(28, hy - 6, 2, 2, C.y); R(25, hy - 3, 1, 1, C.r);
+  });
+}
+function crystalroot(f) { // bayangan rootkit berbalut kristal hash
+  return spr(32, 32, R => {
+    const p = C.pu, pd = '#2a1030';
+    R(9, 4, 14, 2, p); R(7, 6, 18, 2, p); R(5, 8, 22, 16, p); R(4, 12, 24, 10, p);
+    for (let i = 0; i < 6; i++) R(5 + i * 4, 24, 3, ((i + f) % 2) ? 5 : 3, p);
+    R(8, 9, 16, 11, pd); R(10, 12, 4, 2, C.c); R(18, 12, 4, 2, C.c); R(11, 12, 1, 1, C.w); R(19, 12, 1, 1, C.w);
+    R(12, 17, 8, 1, '#120814');
+    const cr = (x, y, h, c, l) => { R(x, y, 3, h, c); R(x, y, 1, h, l); R(x + 1, y - 1, 1, 1, l); };
+    cr(3, 4 - f, 9, C.vio, C.lvio); cr(26, 3 + f, 10, C.lb, C.c); cr(14, -0 + f, 6, C.lvio, C.w); cr(1, 15, 6, C.lb, C.c); cr(28, 15, 6, C.vio, C.lvio);
+  }, '#120814');
+}
+function phishqueen(f) { // katak ratu dengan mahkota & umpan kail
+  return spr(32, 32, R => {
+    const y0 = f ? -1 : 0, b = C.dg, bl = '#9fd8c8', bd = '#164a4f';
+    R(5, 15 + y0, 22, 12, b); R(7, 13 + y0, 18, 2, b); R(3, 19 + y0, 26, 8, b); R(9, 19 + y0, 14, 8, bl); R(3, 26, 26, 2, bd);
+    R(6, 9 + y0, 7, 7, b); R(19, 9 + y0, 7, 7, b); R(8, 11 + y0, 3, 3, C.w); R(21, 11 + y0, 3, 3, C.w); R(9, 12 + y0, 2, 2, C.k); R(22, 12 + y0, 2, 2, C.k);
+    R(10, 17 + y0, 12, 1, C.k); R(4, 28, 6, 2, b); R(22, 28, 6, 2, b);
+    R(10, 5 + y0, 12, 3, C.y); R(10, 3 + y0, 2, 2, C.y); R(15, 2 + y0, 2, 3, C.y); R(20, 3 + y0, 2, 2, C.y); R(15, 6 + y0, 2, 1, C.r);
+    R(26, 4 + y0, 1, 12, C.lgr); R(26, 3 + y0, 5, 1, C.lgr); R(30, 4 + y0, 1, 3, C.lgr); R(29, 7 + y0, 3, 3, f ? C.o : C.y); R(30, 8 + y0, 1, 1, C.w);
+  });
+}
+function ransomlord(f) { // golem emas dengan gembok raksasa di dada
+  return spr(32, 32, R => {
+    const a = f ? 1 : 0, s = '#8a7a52', sd = '#5c5034', sl = C.y;
+    R(8, 24, 6, 6, sd); R(18, 24, 6, 6, sd); R(7, 29, 8, 2, C.k); R(17, 29, 8, 2, C.k);
+    R(5, 11, 22, 14, s); R(5, 23, 22, 2, sd); R(6, 11, 20, 1, sl);
+    R(0, 12 + a, 5, 11, s); R(27, 12 + a, 5, 11, s); R(0, 21 + a, 5, 3, sd); R(27, 21 + a, 5, 3, sd); R(0, 12 + a, 5, 1, sl); R(27, 12 + a, 5, 1, sl);
+    R(9, 2, 14, 9, s); R(10, 2, 12, 1, sl); R(11, 5, 3, 3, C.r); R(18, 5, 3, 3, C.r); R(12, 6, 1, 1, f ? C.y : C.o); R(19, 6, 1, 1, f ? C.y : C.o); R(12, 9, 8, 1, C.k);
+    R(12, 13, 8, 3, C.lgr); R(13, 14, 6, 2, C.k); R(11, 16, 10, 8, C.y); R(11, 16, 10, 1, C.w); R(15, 18, 2, 3, C.k); R(14, 18, 4, 1, C.k);
+    R(7, 13, 2, 2, C.r); R(23, 13, 2, 2, C.r);
+  });
+}
+
+// ---------------- OBJEK DUNGEON ----------------
+const DCOL = [C.c, C.vio, C.lg, C.r]; // warna aksen per tema dungeon
+function dhole(v) { // lubang tangga turun di overworld
+  return spr(16, 16, R => {
+    const a = DCOL[v];
+    R(1, 4, 14, 11, C.gr); R(1, 4, 14, 1, C.lgr); R(1, 14, 14, 1, C.dgr);
+    R(3, 6, 10, 8, C.k); R(3, 6, 10, 1, '#0d0b16');
+    R(4, 8, 8, 1, C.dgr); R(5, 10, 6, 1, '#262b44'); R(6, 12, 4, 1, '#1f2233');
+    R(2, 5, 1, 1, a); R(13, 5, 1, 1, a); R(7, 2, 2, 2, a); R(7, 1, 2, 1, C.w);
+  });
+}
+function stairup() {
+  return spr(16, 16, R => {
+    for (let i = 0; i < 4; i++) { const y = 2 + i * 3; R(2 + i, y, 12 - i * 2, 3, i % 2 ? C.gr : C.lgr); R(2 + i, y + 2, 12 - i * 2, 1, C.dgr); }
+    R(7, 0, 2, 2, C.lg); R(6, 0, 4, 1, C.w);
+  });
+}
+function torch(v) {
+  return spr(16, 16, R => {
+    const a = DCOL[v];
+    R(7, 7, 2, 8, C.dgr); R(7, 7, 1, 8, C.gr); R(5, 6, 6, 2, C.gr); R(5, 14, 6, 1, C.dgr);
+    R(6, 3, 4, 3, a); R(7, 1, 2, 3, C.w); R(6, 2, 1, 1, a); R(9, 1, 1, 2, a);
+  });
+}
+function spool() { // gulungan kabel jaringan
+  return spr(16, 16, R => {
+    R(2, 4, 12, 10, C.br); R(2, 4, 12, 1, C.lbr); R(4, 6, 8, 6, C.b); R(4, 7, 8, 1, C.lb); R(4, 9, 8, 1, C.lb); R(4, 11, 8, 1, C.db);
+    R(7, 8, 2, 2, C.dbr); R(12, 10, 3, 1, C.lb); R(14, 11, 1, 3, C.lb);
+  });
+}
+function barrel() { // tabung database bocor
+  return spr(16, 16, R => {
+    R(3, 3, 10, 11, '#3c5a4a'); R(3, 3, 10, 2, '#6b8f74'); R(4, 4, 8, 1, '#9fd8c8');
+    R(3, 7, 10, 1, '#26392f'); R(3, 10, 10, 1, '#26392f'); R(5, 8, 1, 1, C.lg); R(5, 11, 1, 1, C.lg); R(3, 13, 10, 1, '#1f2e27');
+    R(10, 14, 4, 1, C.lg); R(12, 13, 1, 1, '#6b8250');
+  });
+}
+// peti biasa (tanpa gembok): 0 tutup, 1 terbuka
+function chestSpr(open) {
+  return spr(16, 16, R => {
+    if (!open) {
+      R(2, 5, 12, 4, C.br); R(2, 5, 12, 1, C.lbr); R(2, 9, 12, 5, C.dbr); R(2, 9, 12, 1, C.y);
+      R(2, 5, 1, 9, C.y); R(13, 5, 1, 9, C.y); R(7, 8, 2, 3, C.y); R(7, 9, 2, 1, C.w);
+    } else {
+      R(2, 2, 12, 4, C.br); R(2, 2, 12, 1, C.lbr); R(2, 2, 1, 4, C.y); R(13, 2, 1, 4, C.y);
+      R(2, 6, 12, 3, '#2a1a10'); R(2, 9, 12, 5, C.dbr); R(2, 9, 12, 1, C.y); R(2, 9, 1, 5, C.y); R(13, 9, 1, 5, C.y);
+    }
+  });
+}
+// Kotak Epic: 0 dirantai (boss masih hidup), 1 siap dibuka, 2 terbuka
+function epicSpr(st) {
+  return spr(16, 16, R => {
+    const v = C.vio, vl = C.lvio, vd = C.pu;
+    if (st < 2) {
+      R(1, 4, 14, 5, v); R(1, 4, 14, 1, vl); R(1, 9, 14, 6, vd); R(1, 9, 14, 1, C.y);
+      R(1, 4, 1, 11, C.y); R(14, 4, 1, 11, C.y); R(4, 4, 1, 11, C.y); R(11, 4, 1, 11, C.y);
+      R(6, 7, 4, 5, C.y); R(7, 8, 2, 2, st ? C.c : C.r); R(7, 6, 2, 1, C.w);
+      if (st === 0) { for (let i = 0; i < 7; i++) { R(1 + i * 2, 3 + i, 2, 2, C.lgr); R(13 - i * 2, 3 + i, 2, 2, C.gr); } R(6, 9, 4, 4, C.r); R(7, 10, 2, 1, C.k); }
+    } else {
+      R(1, 1, 14, 4, v); R(1, 1, 14, 1, vl); R(1, 1, 1, 4, C.y); R(14, 1, 1, 4, C.y);
+      R(1, 5, 14, 4, '#1a0d20'); R(3, 6, 10, 1, C.lvio); R(1, 9, 14, 6, vd); R(1, 9, 14, 1, C.y); R(1, 9, 1, 6, C.y); R(14, 9, 1, 6, C.y);
+    }
+  });
+}
+
 // ---------------- BOX ----------------
 const LOCK_COL = { password: C.y, hash: '#b55dd6', port: C.c, db: C.lg };
 function boxSpr(col, open) {
@@ -487,6 +601,28 @@ const TILE_DRAW = {
     if (r() < .35) { R(4, 8, 8, 1, '#7a2a3a'); R(11, 8, 1, 4, '#7a2a3a'); R(11, 11, 1, 1, C.o); } },
   MPATH: (R, r) => { R(0, 0, 16, 16, '#464b62'); R(0, 0, 16, 1, '#565c75'); R(0, 0, 1, 16, '#565c75'); R(3, 3, 10, 10, '#4c5269'); speck(R, r, 4, ['#5a6080']); },
   BRIDGE: (R, r) => { for (let i = 0; i < 4; i++) { const y = i * 4; R(0, y, 16, 4, i % 2 ? '#9b6a44' : '#8a5a3a'); R(0, y, 16, 1, '#5c3a24'); R(1, y + 2, 1, 1, '#3a2416'); R(14, y + 2, 1, 1, '#3a2416'); } R(0, 0, 1, 16, C.c); R(15, 0, 1, 16, C.c); },
+
+  // ---- dungeon: 0 Terowongan Kabel, 1 Tambang Hash, 2 Saluran Database, 3 Inti Kernel ----
+  DFLOOR0: (R, r) => { R(0, 0, 16, 16, '#5a4636'); speck(R, r, 24, ['#4f3d2f', '#665040']); if (r() < .3) { const y = r() * 14 | 0; R(0, y, 16, 1, '#3d4a5c'); R(r() * 15 | 0, y, 1, 1, C.c); } if (r() < .25) R(r() * 14 | 0, r() * 14 | 0, 2, 2, '#4a3a2c'); },
+  DFLOOR1: (R, r) => { R(0, 0, 16, 16, '#241c34'); speck(R, r, 26, ['#2e2442', '#1c1529']); if (r() < .45) { const x = r() * 14 | 0, y = r() * 14 | 0; R(x, y, 2, 1, C.vio); R(x, y, 1, 1, C.lvio); } },
+  DFLOOR2: (R, r) => { R(0, 0, 16, 16, '#33433a'); for (let y = 0; y < 16; y += 4) { R(0, y, 16, 1, '#26322b'); for (let x = (y / 4) % 2 ? 4 : 0; x < 16; x += 8) R(x, y, 1, 4, '#26322b'); }
+    speck(R, r, 8, ['#3e5146', '#2c3a32']); if (r() < .35) { const x = r() * 12 | 0, y = r() * 13 | 0; R(x, y, 4, 2, '#3f5a3a'); R(x + 1, y, 2, 1, '#5a8a4a'); } },
+  DFLOOR3: (R, r) => { R(0, 0, 16, 16, '#262a3a'); R(0, 0, 16, 1, '#333850'); R(0, 0, 1, 16, '#333850'); R(15, 0, 1, 16, '#1b1e2a'); R(0, 15, 16, 1, '#1b1e2a');
+    if (r() < .5) { const y = 3 + (r() * 9 | 0); R(2, y, 12, 1, '#5a1e2c'); R(r() < .5 ? 2 : 13, y, 1, 1, C.o); } speck(R, r, 4, ['#30354a']); },
+  DWALL0: (R, r) => { R(0, 0, 16, 16, '#2a2018'); speck(R, r, 18, ['#33281e', '#211912']); },
+  DWALL1: (R, r) => { R(0, 0, 16, 16, '#160f22'); speck(R, r, 18, ['#1f1630', '#100a19']); },
+  DWALL2: (R, r) => { R(0, 0, 16, 16, '#1a2620'); speck(R, r, 18, ['#22302a', '#141d18']); },
+  DWALL3: (R, r) => { R(0, 0, 16, 16, '#1b1e2a'); R(0, 8, 16, 1, '#242838'); R(8, 0, 1, 16, '#242838'); },
+  DWALL0_F: (R, r) => { R(0, 0, 16, 16, '#6b5440'); R(0, 0, 16, 2, '#7d6450'); speck(R, r, 14, ['#5e4a38', '#7a604a']); R(0, 8, 16, 2, '#2d3a4c'); R(0, 8, 16, 1, '#3d4a5c');
+    if (r() < .7) R(2 + (r() * 12 | 0), 8, 2, 1, r() < .5 ? C.c : C.lg); R(0, 15, 16, 1, '#3a2c20'); },
+  DWALL1_F: (R, r) => { R(0, 0, 16, 16, '#3d2c58'); R(0, 0, 16, 2, '#4d3a6e'); R(0, 7, 16, 1, '#2e2044'); R(0, 12, 16, 1, '#2e2044'); speck(R, r, 10, ['#46345f', '#33254a']);
+    for (let i = 0; i < 2; i++) if (r() < .7) { const x = r() * 14 | 0, y = 2 + (r() * 9 | 0), c = r() < .5; R(x, y, 2, 3, c ? C.vio : C.lb); R(x, y, 1, 1, c ? C.lvio : C.c); } R(0, 15, 16, 1, '#1c1428'); },
+  DWALL2_F: (R, r) => { R(0, 0, 16, 16, '#3b4a40'); R(0, 0, 16, 2, '#4a5c50'); for (let y = 2; y < 16; y += 4) { R(0, y, 16, 1, '#2a362f'); for (let x = (y >> 2) % 2 ? 4 : 0; x < 16; x += 8) R(x, y, 1, 4, '#2a362f'); }
+    if (r() < .6) { const x = r() * 15 | 0; R(x, 2, 1, 6 + (r() * 6 | 0), '#5a8a4a'); } R(0, 15, 16, 1, '#1f2a24'); },
+  DWALL3_F: (R, r) => { R(0, 0, 16, 16, '#3a3f55'); R(0, 0, 16, 2, '#4f556e'); R(7, 2, 1, 14, '#2e3244'); R(3, 6, 2, 1, C.r); R(11, 6, 2, 1, r() < .5 ? C.o : C.y);
+    R(2, 10, 4, 3, '#2e3244'); R(3, 11, 2, 1, C.lg); R(0, 15, 16, 1, '#22252f'); },
+  DVOID: (R, r) => { R(0, 0, 16, 16, '#07050c'); if (r() < .2) R(r() * 16 | 0, r() * 16 | 0, 1, 1, '#120e1c'); },
+  DPIT: (R, r) => { R(0, 0, 16, 16, '#05030a'); R(0, 0, 16, 2, '#1c1428'); speck(R, r, 5, ['#2e2440']); if (r() < .5) R(r() * 16 | 0, 4 + (r() * 11 | 0), 1, 1, C.vio); },
   CWALL2: (R, r) => { R(0, 0, 16, 16, '#1f2233'); R(0, 8, 16, 1, '#2b2f44'); R(8, 0, 1, 16, '#2b2f44'); },
   CWALL2_F: (R, r) => { R(0, 0, 16, 16, '#3a3f55'); R(0, 0, 16, 2, '#4f556e'); R(7, 2, 1, 14, '#2e3244'); R(3, 6, 2, 1, C.r); R(11, 6, 2, 1, C.o); R(0, 15, 16, 1, '#22252f'); },
 };
@@ -521,7 +657,8 @@ function buildSprites() {
   };
 
   const mk = fn => { const a = [fn(0), fn(1)]; return { r: a, l: a.map(flipH) }; };
-  SPR.mon = { slime: mk(slime), worm: mk(worm), bug: mk(bug), shade: mk(shade), frog: mk(frog), trojan: mk(trojan), golem: mk(golem), warden: mk(warden) };
+  SPR.mon = { slime: mk(slime), worm: mk(worm), bug: mk(bug), shade: mk(shade), frog: mk(frog), trojan: mk(trojan), golem: mk(golem), warden: mk(warden),
+    wormking: mk(wormking), crystalroot: mk(crystalroot), phishqueen: mk(phishqueen), ransomlord: mk(ransomlord) };
   SPR.monW = {};
   for (const k in SPR.mon) SPR.monW[k] = { r: SPR.mon[k].r.map(whiteOf), l: SPR.mon[k].l.map(whiteOf) };
   SPR.item = itemIcons();
@@ -534,8 +671,11 @@ function buildSprites() {
     tree: [tree(0), tree(1)], deadtree: [deadtree()], crystal: [crystal(0), crystal(1)], pillar: [pillar()], rock: [rock()],
     house: [house(C.b, C.db), house(C.r, '#7a2234'), house(C.g, C.dg), house(C.pu, '#3a1840'), house(C.o, C.r)],
     fountain: [fountain()], kiosk: [kiosk()], sign: [sign()],
+    dhole: [0, 1, 2, 3].map(dhole), stairup: [stairup()], torch: [0, 1, 2, 3].map(torch), spool: [spool()], barrel: [barrel()],
   };
-  SPR.glow = { vio: makeGlow(C.vio, 22), cyan: makeGlow(C.c, 28), red: makeGlow(C.r, 18), green: makeGlow(C.lg, 18), yel: makeGlow(C.y, 16), blue: makeGlow(C.lb, 22) };
+  SPR.chest = [chestSpr(false), chestSpr(true)];
+  SPR.epic = [0, 1, 2].map(epicSpr);
+  SPR.glow = { vio: makeGlow(C.vio, 22), cyan: makeGlow(C.c, 28), red: makeGlow(C.r, 18), green: makeGlow(C.lg, 18), yel: makeGlow(C.y, 16), blue: makeGlow(C.lb, 22), big: makeGlow(C.lvio, 40) };
 }
 
 function buildTiles() {
@@ -550,4 +690,5 @@ function buildTiles() {
   }
   TIMG.CWALL_F = [0, 1, 2, 3].map(v => tileC(900 + v, TILE_DRAW.CWALL_F));
   TIMG.CWALL2_F = [0, 1, 2, 3].map(v => tileC(950 + v, TILE_DRAW.CWALL2_F));
+  for (const k of ['DWALL0_F', 'DWALL1_F', 'DWALL2_F', 'DWALL3_F', 'DVOID']) TIMG[k] = [0, 1, 2, 3].map(v => tileC(1500 + k.length * 7 + k.charCodeAt(5) * 13 + v, TILE_DRAW[k]));
 }
