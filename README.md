@@ -7,7 +7,7 @@ Dibuat dengan **HTML5 Canvas + JavaScript murni**, tanpa library dan tanpa file 
 ## Fitur
 - **Dunia terbuka 180×140 tile** dengan 5 region: Localhost Village, Packet Plains, Hash Caverns, SQL Swamp, dan Kernel Citadel.
 - **Combat real-time** dengan auto-lock ke malware terdekat. Ada 8 jenis monster (Spam Slime, Worm, Trojan Horse, Rootkit Shade, Botnet Bug, Phish Frog, Ransomware Golem, Firewall Warden), masing-masing punya kelemahan.
-- **Hotbar ala Minecraft:** 10 slot item (ping, Pedang Byte, Panah Paket, Bom Logika, Perisai Firewall, Patch Kit). Ganti item dengan scroll atau angka, dan atur isinya dari inventory. Karakter memegang dan memakai itemnya, lengkap dengan animasi.
+- **Hotbar ala Minecraft:** 10 slot item (ping, Pedang Byte, Panah Paket, Bom Logika, Perisai Firewall, Patch Kit). Ganti item dengan scroll atau angka, dan atur isinya dari inventory. Inventory punya grid 8 kolom yang bisa di-scroll dan baris hotbar di bawahnya: **seret item ke slot** untuk memasang, seret antarslot untuk menukar, dan seret keluar untuk melepas. Karakter memegang dan memakai itemnya, lengkap dengan animasi.
 - **Slot skill:** pasang satu tool dari Profile untuk serangan unik, misalnya naga 7 kepala (hydra), radar (nmap), kucing GPU berantai (hashcat), DROP TABLE (sqlmap), dan sinar exploit (metasploit). Cooldown tiap skill sesuai bobotnya.
 - **Locked Box:** pilih sendiri tool yang cocok dengan gemboknya (PASSWORD, HASH, PORT, DATABASE). Tool yang salah gagal dan ada penjelasan kenapa, supaya pemain belajar.
 - **Keuangan:** dua mata uang dengan kurs tetap, **Alkoin (ALK)** untuk belanja harian dan **Botcoin (BTC)** yang langka (1 BTC = 1000 ALK). Didapat dari malware dan Locked Box, tampil di HUD, Inventory, dan Profile. Disiapkan untuk shop.

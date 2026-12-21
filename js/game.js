@@ -708,7 +708,7 @@ function invList() {
   return l;
 }
 function openInv() { G.mode = 'inv'; G.invSel = 0; $('inv').hidden = false; renderInv(); beep(600, .04); }
-function closeInv() { $('inv').hidden = true; G.mode = 'play'; }
+function closeInv() { DRAG.on = false; $('dragGhost').hidden = true; document.body.classList.remove('dragging'); $('inv').hidden = true; G.mode = 'play'; }
 function renderInv() {
   const list = invList(), grid = $('invGrid'); grid.innerHTML = '';
   const iw = $('invWallet'); iw.innerHTML = '';
@@ -718,21 +718,26 @@ function renderInv() {
     iw.append(c, v);
   }
   if (G.invSel >= list.length) G.invSel = Math.max(0, list.length - 1);
-  for (let i = 0; i < 16; i++) {
+  const total = Math.max(INV_MIN, Math.ceil((list.length + 1) / 8) * 8); // minimal 32 slot, baris bertambah sesuai jumlah item
+  let selEl = null;
+  for (let i = 0; i < total; i++) {
     const s = document.createElement('div'); s.className = 'slot';
     const name = list[i];
     if (name) {
+      s.classList.add('has'); s.onpointerdown = e => dragStart(e, name, -1, s);
       const def = ITEMS[name] || { icon: 'txt' };
       const c = mkCanvas(16, 16); c.getContext('2d').drawImage(SPR.item[def.icon], 0, 0); s.appendChild(c);
       if (G.inv[name] > 1) { const n = document.createElement('span'); n.className = 'cnt'; n.textContent = 'x' + G.inv[name]; s.appendChild(n); }
       if (def.party) s.classList.add('party');
       const tr = tierOf(name); if (tr) s.classList.add('t-' + tr);
       if (GEAR[name] && G.hot.includes(name)) { const q = document.createElement('span'); q.className = 'eq'; q.textContent = (G.hot.indexOf(name) + 1) % 10; s.appendChild(q); }
-      if (i === G.invSel) s.classList.add('sel');
-      s.onclick = () => { if (G.invSel === i) useItem(); else { G.invSel = i; renderInv(); } };
+      if (i === G.invSel) { s.classList.add('sel'); selEl = s; }
+      s.onclick = () => { if (DRAG.justDropped) return; if (G.invSel === i) useItem(); else { G.invSel = i; renderInv(); } };
     }
     grid.appendChild(s);
   }
+  if (selEl && renderInv.scroll) { selEl.scrollIntoView({ block: 'nearest' }); renderInv.scroll = false; }
+  renderInvHot();
   const d = $('invDetail'), name = list[G.invSel];
   d.innerHTML = '';
   const add = (cls, t) => { const e = document.createElement('div'); e.className = cls; e.textContent = t; d.appendChild(e); };
@@ -757,6 +762,80 @@ function renderInv() {
     add('da', '[1–0] pasang ke slot itu' + (def.use ? '' : ` · [E] pasang ke slot ${(G.sel + 1) % 10}`) + (at >= 0 ? ' · [X] lepas' : ''));
   }
 }
+// ---- hotbar di dalam inventory + drag & drop ----
+// Seret item dari grid ke slot hotbar = pasang. Seret antarslot = tukar. Seret slot hotbar keluar = lepas.
+const INV_MIN = 32;
+const invCols = () => Math.max(1, getComputedStyle($('invGrid')).gridTemplateColumns.split(' ').length);
+const DRAG = { on: false, justDropped: false };
+function renderInvHot() {
+  const el = $('invHot'); el.innerHTML = '';
+  for (let i = 0; i < 10; i++) {
+    const n = G.hot[i], g = n && GEAR[n], d = document.createElement('div');
+    d.className = 'hs ' + (g ? (g.type === 'serang' ? 'atk' : 'def') : 'empty') + (i === G.sel ? ' held' : '') + (g && !hasGear(n) ? ' none' : '');
+    d.dataset.slot = i;
+    if (g) {
+      d.title = n; const c = mkCanvas(16, 16); c.getContext('2d').drawImage(SPR.item[g.icon], 0, 0); d.appendChild(c);
+      if (g.tier && g.tier !== 'common') d.insertAdjacentHTML('beforeend', `<b class="tbar t-${g.tier}"></b>`);
+      d.onpointerdown = e => dragStart(e, n, i, d);
+    }
+    d.insertAdjacentHTML('beforeend', `<span class="key">${(i + 1) % 10}</span>`);
+    d.onclick = () => { // klik slot = pegang slot itu; kalau berisi, item-nya ikut dipilih di grid
+      if (DRAG.justDropped) return;
+      G.sel = i; buildHotbar();
+      const k = n ? invList().indexOf(n) : -1; if (k >= 0) { G.invSel = k; renderInv.scroll = true; }
+      beep(820, .02, 'square', .02); renderInv();
+    };
+    el.appendChild(d);
+  }
+}
+function dragStart(e, name, from, el) {
+  if (e.button !== 0 || G.mode !== 'inv') return;
+  Object.assign(DRAG, { on: true, started: false, name, from, el, x0: e.clientX, y0: e.clientY, tgt: null });
+}
+function dragTarget(x, y) {
+  const el = document.elementFromPoint(x, y);
+  const hs = el && el.closest('#invHot .hs');
+  if (hs) return { slot: +hs.dataset.slot, el: hs };
+  if (el && el.closest('#invGrid')) return { grid: true, el: $('invGrid') };
+  return null;
+}
+function dragMark(t) {
+  document.querySelectorAll('#invHot .hs.ok, #invHot .hs.bad').forEach(e => e.classList.remove('ok', 'bad'));
+  $('invGrid').classList.remove('drop-out');
+  if (!t) return;
+  if (t.slot !== undefined) t.el.classList.add(GEAR[DRAG.name] ? 'ok' : 'bad');
+  else if (t.grid && DRAG.from >= 0) t.el.classList.add('drop-out');
+}
+addEventListener('pointermove', e => {
+  if (!DRAG.on) return;
+  if (!DRAG.started) {
+    if (Math.hypot(e.clientX - DRAG.x0, e.clientY - DRAG.y0) < 6) return;
+    DRAG.started = true; DRAG.el.classList.add('drag'); document.body.classList.add('dragging');
+    const gh = $('dragGhost'); gh.innerHTML = ''; const c = mkCanvas(16, 16);
+    c.getContext('2d').drawImage(SPR.item[(ITEMS[DRAG.name] || GEAR[DRAG.name] || { icon: 'txt' }).icon], 0, 0); gh.appendChild(c); gh.hidden = false;
+    beep(600, .02);
+  }
+  $('dragGhost').style.transform = `translate(${e.clientX - 24}px, ${e.clientY - 24}px)`;
+  const t = dragTarget(e.clientX, e.clientY);
+  if (!t || !DRAG.tgt || t.el !== DRAG.tgt.el) dragMark(t);
+  DRAG.tgt = t;
+});
+addEventListener('pointerup', e => {
+  if (!DRAG.on) return;
+  DRAG.on = false;
+  if (!DRAG.started) return;
+  $('dragGhost').hidden = true; document.body.classList.remove('dragging'); dragMark(null);
+  DRAG.justDropped = true; setTimeout(() => DRAG.justDropped = false, 0);
+  const t = dragTarget(e.clientX, e.clientY), n = DRAG.name, from = DRAG.from;
+  if (t && t.slot !== undefined) {
+    if (!GEAR[n]) { beep(140, .08); toast(`${n} tidak bisa dipasang`, 'Hotbar hanya untuk item serang dan bertahan.', 1800); }
+    else if (from >= 0) { // tukar antarslot hotbar
+      if (from !== t.slot) { const o = G.hot[t.slot]; G.hot[t.slot] = n; G.hot[from] = o; buildHotbar(); beep(900, .04); toast(`${n} → slot ${(t.slot + 1) % 10}`, o ? `${o} pindah ke slot ${(from + 1) % 10}.` : '', 1500); }
+    } else equip(n, t.slot);
+  } else if (from >= 0 && !(t && t.slot !== undefined)) unequip(n); // diseret keluar dari hotbar
+  if (G.mode === 'inv') renderInv();
+});
+addEventListener('pointercancel', () => { if (DRAG.on) { DRAG.on = false; $('dragGhost').hidden = true; document.body.classList.remove('dragging'); dragMark(null); if (G.mode === 'inv') renderInv(); } });
 // ringkasan stat pedang & busur untuk detail inventory dan shop
 const hasStats = n => !!GEAR[n] && (GEAR[n].sword || GEAR[n].bow);
 function gearStats(g) {
@@ -791,8 +870,8 @@ function invKey(code) {
     if (GEAR[cur] && GEAR[cur].sword) { giveJohnWeapon(cur); return renderInv(); }
     beep(140, .08); return;
   }
-  const mv = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1, ArrowUp: -4, KeyW: -4, ArrowDown: 4, KeyS: 4 }[code];
-  if (mv && n) { G.invSel = Math.max(0, Math.min(n - 1, G.invSel + mv)); renderInv(); beep(700, .02); }
+  const c = invCols(), mv = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1, ArrowUp: -c, KeyW: -c, ArrowDown: c, KeyS: c }[code];
+  if (mv && n) { G.invSel = Math.max(0, Math.min(n - 1, G.invSel + mv)); renderInv.scroll = true; renderInv(); beep(700, .02); }
 }
 
 // ---------------- SHOP (Proxy si Pedagang) ----------------
