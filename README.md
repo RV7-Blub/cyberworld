@@ -2,7 +2,7 @@
 
 Game **pixel RPG 2D open world** (top-down) bertema cybersecurity. Kamu memulai sebagai *Script Kiddie* dan naik level sampai menjadi *ROOT*. Senjatamu adalah item serang dan bertahan, sedangkan tools hacking (ping, nmap, hydra, john, dan lainnya) menjadi skill yang membuka Locked Box dan memberi serangan khusus.
 
-Dibuat dengan **HTML5 Canvas + JavaScript murni**, tanpa library dan tanpa file gambar. Semua pixel art digambar lewat kode.
+Dibuat dengan **HTML5 Canvas + JavaScript murni**, tanpa library dan tanpa file gambar. Semua pixel art digambar lewat kode. Raja "Author?" dan naga Kali digambar sebagai pixel art bergaya stiker: outline hitam di tiap bagian dan shading bertingkat dari palet (`pxSpr` di `sprites.js`), supaya lebih terasa fantasi.
 
 ## Fitur
 - **Dunia terbuka 180×140 tile** dengan 5 region: Localhost Village, Packet Plains, Hash Caverns, SQL Swamp, dan Kernel Citadel.
@@ -18,7 +18,7 @@ Dibuat dengan **HTML5 Canvas + JavaScript murni**, tanpa library dan tanpa file 
 - **Dungeon bawah tanah:** 8 dungeon (2 per region tempur), temanya mengikuti region: Terowongan Kabel, Tambang Hash, Saluran Database, Inti Kernel. Isinya 40+ malware, sekitar 12 peti emas, Locked Box, dan item berkilau di lantai. Di ruang terakhir, mini boss (Worm King, Crystal Rootkit, Phish Queen, Ransom Overlord) dengan serangan khusus menjaga **Kotak Epic** berisi item Epic dan BTC. Kotak Epic, mini boss, dan loot dungeon muncul lagi setelah 15 menit waktu main.
 - **Lencana Kali:** di Lv 30 (semua 10 tools terbuka), naga Kali (naga Eropa biru: 4 kaki, sayap, tanduk, ekor) terbang menghampiri karakter utama dan bicara, lalu menyatu menjadi lencana yang **terpasang otomatis di slot LENCANA Profile**. Locked Box tetap dibuka dengan memilih tool sendiri. Saat melawan last boss, lencana ini bangkit menjadi naga yang memakai semua skill tools bergiliran.
 - **Gerbang Kernel Citadel** terbuka untuk Lv 30 yang memegang Lencana Kali (periksa gerbangnya dengan E). Di dalamnya ada dua dungeon dan portal ke **Ruang Root**.
-- **Last boss "Author?"** di Ruang Root: sosok raksasa berjubah ungu yang mengaku wakil Sang Author. Setelah kalah, nama aslinya terungkap (Bob), lalu cutscene *15 hari kemudian* dan Author asli datang ke desa.
+- **Last boss "Author?"** di Ruang Root: raja penyihir berjubah ungu seukuran naga Kali (mahkota emas, wajah gelap bermata ungu, tongkat ber-orb) yang mengaku wakil Sang Author. Setelah kalah, nama aslinya terungkap (Bob), lalu cutscene *15 hari kemudian* dan Author asli datang ke desa. Sejak itu **naga Kali tinggal di Localhost Village**: dia jalan-jalan di desa, bisa diajak bicara (E), dan menyerang malware yang masuk ke dalam desa.
 - **Profile:** stat, perkembangan rank, dan daftar skill beserta fungsi aslinya.
 - Progres disimpan di Checkpoint Terminal (localStorage).
 

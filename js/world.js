@@ -75,7 +75,7 @@ const MON = {
   ransomlord: { name: 'Ransom Overlord', spd: 22, sz: 32, mini: true, weak: 'Pedang Byte', hpm: 8, dm: 1.35, atks: ['slam', 'ring', 'summon', 'dash'], minion: 'bug' },
   // LAST BOSS di Ruang Root. Mengaku wakil Sang Author; nama aslinya (Bob) baru terungkap setelah kalah.
   // Pola serangannya sementara memakai pola mini boss yang sudah ada.
-  author: { name: 'Author?', spd: 26, sz: 48, mini: true, final: true, weak: null, hpm: 18, dm: 1.5, atks: ['ring', 'spread', 'blink', 'summon', 'slam'], minion: 'shade' },
+  author: { name: 'Author?', spd: 26, sz: 56, mini: true, final: true, weak: null, hpm: 18, dm: 1.5, atks: ['ring', 'spread', 'blink', 'summon', 'slam'], minion: 'shade' },
 };
 
 // ---------- DUNGEON ----------
