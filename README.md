@@ -16,9 +16,19 @@ Dibuat dengan **HTML5 Canvas + JavaScript murni**, tanpa library dan tanpa file 
 - **Pop-up ITEM BARU:** saat pertama kali mendapat sebuah item atau koin (Alkoin, Botcoin), kartu kecil muncul di bawah minimap dengan ikon, nama berwarna tier, dan deskripsi singkat. Beberapa item baru sekaligus muncul bergantian.
 - **Party John the Ripper:** memberi petunjuk setelah kamu gagal membuka box 3 kali. Saat kamu dalam bahaya, John otomatis muncul dan ikut bertarung jarak dekat. Dia punya HP sendiri yang pulih kalau 3 detik tidak diserang; kalau tumbang, dia baru bisa membantu lagi setelah 20 detik. Tanpa senjata dia meninju, dan kamu bisa memberinya pedang dari inventory dengan tombol [G].
 - **Dungeon bawah tanah:** 8 dungeon (2 per region tempur), temanya mengikuti region: Terowongan Kabel, Tambang Hash, Saluran Database, Inti Kernel. Isinya 40+ malware, sekitar 12 peti emas, Locked Box, dan item berkilau di lantai. Di ruang terakhir, mini boss (Worm King, Crystal Rootkit, Phish Queen, Ransom Overlord) dengan serangan khusus menjaga **Kotak Epic** berisi item Epic dan BTC. Kotak Epic, mini boss, dan loot dungeon muncul lagi setelah 15 menit waktu main.
-- **Gerbang Kernel Citadel** terbuka mulai Lv 25 (periksa gerbangnya dengan E), jadi dua dungeon di dalam benteng bisa dimasuki.
+- **Lencana Kali:** di Lv 30 (semua 10 tools terbuka), naga Kali (naga Eropa biru: 4 kaki, sayap, tanduk, ekor) terbang menghampiri karakter utama dan bicara, lalu menyatu menjadi lencana yang **terpasang otomatis di slot LENCANA Profile**. Locked Box tetap dibuka dengan memilih tool sendiri. Saat melawan last boss, lencana ini bangkit menjadi naga yang memakai semua skill tools bergiliran.
+- **Gerbang Kernel Citadel** terbuka untuk Lv 30 yang memegang Lencana Kali (periksa gerbangnya dengan E). Di dalamnya ada dua dungeon dan portal ke **Ruang Root**.
+- **Last boss "Author?"** di Ruang Root: sosok raksasa berjubah ungu yang mengaku wakil Sang Author. Setelah kalah, nama aslinya terungkap (Bob), lalu cutscene *15 hari kemudian* dan Author asli datang ke desa.
 - **Profile:** stat, perkembangan rank, dan daftar skill beserta fungsi aslinya.
 - Progres disimpan di Checkpoint Terminal (localStorage).
+
+## Lore
+1. **Versi 1.0:** Author membuat Cyberworld sebagai dunia yang damai.
+2. **Update kacau:** malware tiba-tiba bermunculan. Penduduk mulai sadar bahwa mereka hidup di dalam game, dan semua orang mengira Author-nya berubah jadi jahat.
+3. **Lencana Kali:** pemain mengumpulkan semua tools hacking sampai menjadi ROOT. Naga Kali, pemilik tools itu, datang: *"Kamu selama ini menggunakan tools-ku, dan kamu sudah menguasai semuanya. Tetapi itu belum cukup untuk mengalahkan 'dia'. Aku akan membantumu bertarung."* Lalu dia menyatu menjadi Lencana Kali.
+4. **Ruang Root:** di dalam Kernel Citadel, pemain melawan **Author?**, yang mengaku wakil Sang Author. Lencana Kali bangkit menjadi naga dan ikut bertarung.
+5. **Terungkap:** setelah kalah, identitas aslinya muncul: **Bob**.
+6. **15 hari kemudian:** dunia tenang. Author asli datang (*"Kok desaku jadi aneh? Kok gameku jadi aneh?"*) dan menjelaskan bahwa Bob adalah temannya, yang diberi akses ke repo lalu mengutak-atik kode game.
 
 ## Kontrol
 | Tombol | Aksi |
@@ -31,6 +41,8 @@ Dibuat dengan **HTML5 Canvas + JavaScript murni**, tanpa library dan tanpa file 
 | I | Inventory (atur hotbar: 1–0 pasang, X lepas, G beri pedang ke John) |
 | P | Profile (E pasang skill) |
 | M | Peta |
+| ` (backtick) | Cheat tes: naik 1 level |
+| F9 | Cheat tes: semua item, Lencana Kali, Lv 30, John di party (langsung tersimpan), lalu memutar adegan naga Kali |
 
 ## Cara menjalankan
 Jalankan server lokal di folder ini, lalu buka `http://localhost:5230`:

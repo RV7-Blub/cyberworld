@@ -27,10 +27,12 @@ const REGIONS = [
   { name: 'Packet Plains', lv: 'Lv 5–12', dark: 0, col: '#73eff7', sub: 'Padang rumput dialiri sungai data.' },
   { name: 'Hash Caverns', lv: 'Lv 12–18', dark: .5, col: '#d4a8ff', sub: 'Gua kristal hash yang gelap.' },
   { name: 'SQL Swamp', lv: 'Lv 18–25', dark: .32, col: '#9fd8c8', sub: 'Rawa tabel database yang bocor.' },
-  { name: 'Kernel Citadel', lv: 'Lv 25–30', dark: .45, col: '#ef7d57', sub: 'Benteng terakhir. Hanya Root yang boleh masuk.' },
+  { name: 'Kernel Citadel', lv: 'Lv 30+', dark: .45, col: '#ef7d57', sub: 'Benteng terakhir. Hanya Root berlencana Kali yang boleh masuk.' },
 ];
 const VIL = { x: 90, y: 108, r: 13 };
 const CIT = { x0: 62, x1: 118, y0: 4, y1: 30, gx: 90 };
+// portal ke Ruang Root (arena last boss), di ujung jalan logam di dalam Citadel
+const THRONE = { x: 90, y: 18 };
 const SEEDS = [[1, 90, 84], [1, 55, 108], [1, 126, 110], [1, 90, 56], [1, 62, 62], [1, 120, 74], [1, 90, 132], [1, 32, 124],
   [2, 24, 36], [2, 30, 70], [2, 46, 20], [3, 156, 38], [3, 160, 78], [3, 154, 118]];
 const HUBS = { plains: [90, 64], caverns: [30, 52], swamp: [156, 62] };
@@ -71,6 +73,9 @@ const MON = {
   crystalroot: { name: 'Crystal Rootkit', spd: 28, sz: 32, mini: true, weak: 'Bom Logika', hpm: 7, dm: 1.2, atks: ['blink', 'ring', 'summon'], minion: 'shade' },
   phishqueen: { name: 'Phish Queen', spd: 30, sz: 32, mini: true, weak: 'Panah Paket', hpm: 7.5, dm: 1.25, atks: ['spread', 'summon', 'ring', 'dash'], minion: 'frog' },
   ransomlord: { name: 'Ransom Overlord', spd: 22, sz: 32, mini: true, weak: 'Pedang Byte', hpm: 8, dm: 1.35, atks: ['slam', 'ring', 'summon', 'dash'], minion: 'bug' },
+  // LAST BOSS di Ruang Root. Mengaku wakil Sang Author; nama aslinya (Bob) baru terungkap setelah kalah.
+  // Pola serangannya sementara memakai pola mini boss yang sudah ada.
+  author: { name: 'Author?', spd: 26, sz: 48, mini: true, final: true, weak: null, hpm: 18, dm: 1.5, atks: ['ring', 'spread', 'blink', 'summon', 'slam'], minion: 'shade' },
 };
 
 // ---------- DUNGEON ----------
@@ -277,7 +282,7 @@ function genWorld() {
       if (inb(x, y) && free(x, y, 1, 1, true)) { place('sign', x, y, 1, 1); signs.push({ x, y, text: SIGN_TXT[r] }); break; }
     }
   }
-  { const x = CIT.gx + 3, y = CIT.y1 + 1; clearTo(x, y); place('sign', x, y, 1, 1); signs.push({ x, y, text: 'KERNEL CITADEL  (Lv 25–30)\nGerbang Firewall: akses hanya untuk Root.\nSyarat masuk: Lv 25.' }); }
+  { const x = CIT.gx + 3, y = CIT.y1 + 1; clearTo(x, y); place('sign', x, y, 1, 1); signs.push({ x, y, text: 'KERNEL CITADEL  (Lv 30+)\nGerbang Firewall: akses hanya untuk Root.\nSyarat masuk: Lv 30 dan Lencana Kali.' }); }
 
   // vegetasi & dekorasi
   for (let y = 2; y < MH - 2; y++) for (let x = 2; x < MW - 2; x++) {
@@ -548,4 +553,36 @@ function genDungeon(D) {
   const reach = new Uint8Array(N); reach.set(flood()[0]);
   return { w: MW, h: MH, dun: D, theme: th, tile, reg, solid, pathM, occ, reach, objects, npcs: [], boxes, signs: [], kiosks: [], doors: [], mons, centers: [],
     chests, pickups, epic, boss, start, stair: [sx, sy], bossRoom: bs, rooms };
+}
+
+// ============================================================
+//  RUANG ROOT (arena last boss)
+//  Peta 40x34: ruang depan kecil (tangga naik) di atas, lorong pendek,
+//  lalu aula ungu besar tempat "Author?" menunggu.
+//  Bentuk datanya sama dengan dungeon supaya bisa memakai mesin dungeon & mini boss.
+//  Panggil setelah MW/MH diubah ke AW/AH.
+// ============================================================
+const AW = 40, AH = 34;
+const ATHEME = { region: 4, col: '#c38cff', sub: 'Konsol sang Author. Di sinilah kode dunia ini ditulis ulang.', mons: ['shade'], boss: 'author', locks: [], dark: .5, light: 'vio', arena: true };
+function genArena() {
+  const N = MW * MH, FLOOR = T.DFLOOR1, WALL = T.DWALL1;
+  const tile = new Uint8Array(N).fill(WALL), reg = new Uint8Array(N).fill(4), solid = new Uint8Array(N), pathM = new Uint8Array(N), occ = new Uint8Array(N);
+  const st = { x: 16, y: 2, w: 9, h: 6, start: true }, bs = { x: 4, y: 11, w: 32, h: 20, boss: true };
+  for (const r of [st, bs]) { r.cx = r.x + (r.w >> 1); r.cy = r.y + (r.h >> 1); for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) tile[idx(x, y)] = FLOOR; }
+  for (let y = st.y + st.h; y < bs.y; y++) for (let x = 19; x <= 21; x++) { tile[idx(x, y)] = FLOOR; pathM[idx(x, y)] = 1; }
+  for (let i = 0; i < N; i++) solid[i] = SOLID_T.has(tile[i]) ? 1 : 0;
+  const objects = [], mons = [];
+  const place = (type, x, y, v = 0) => { objects.push({ type, x, y, fw: 1, fh: 1, v }); occ[idx(x, y)] = 1; solid[idx(x, y)] = 1; };
+  const sx = st.cx, sy = st.y; place('stairup', sx, sy);
+  const start = [sx, sy + 2];
+  place('torch', st.x + 1, st.y, 1); place('torch', st.x + st.w - 2, st.y, 1);
+  for (const x of [bs.x + 2, bs.x + 9, bs.x + bs.w - 10, bs.x + bs.w - 3]) place('torch', x, bs.y, 1);
+  for (const [x, y] of [[bs.x + 4, bs.y + 4], [bs.x + bs.w - 5, bs.y + 4], [bs.x + 4, bs.y + bs.h - 4], [bs.x + bs.w - 5, bs.y + bs.h - 4]]) place('pillar', x, y);
+  const px = bs.cx * TS + 8, py = (bs.cy + 1) * TS + 12;
+  const boss = { type: 'author', x: px, y: py, hx: px, hy: py, lv: 34, t: 0, wx: 0, wy: 0, stun: 0, anim: 0, face: -1, next: 1.5,
+    room: { x0: bs.x * TS, y0: bs.y * TS, x1: (bs.x + bs.w) * TS, y1: (bs.y + bs.h) * TS } };
+  mons.push(boss);
+  const reach = new Uint8Array(N); for (let i = 0; i < N; i++) reach[i] = tile[i] === FLOOR ? 1 : 0;
+  return { w: MW, h: MH, arena: true, theme: ATHEME, tile, reg, solid, pathM, occ, reach, objects, npcs: [], boxes: [], signs: [], kiosks: [], doors: [], mons, centers: [],
+    chests: [], pickups: [], epic: null, boss, start, stair: [sx, sy], bossRoom: bs, rooms: [st, bs] };
 }

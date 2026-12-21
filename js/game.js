@@ -132,6 +132,7 @@ addEventListener('keydown', e => {
     else if (e.code === 'KeyR') useSkill();
     else if (/^Digit\d$/.test(e.code)) { const n = +e.code.slice(5); selectSlot(n === 0 ? 9 : n - 1); }
     else if (e.code === 'Backquote') gainExp(expNeed(G.lv) - G.exp); // cheat tes: naik 1 level
+    else if (e.code === 'F9') { e.preventDefault(); cheatAll(); } // cheat tes: semua item + Lencana Kali + Lv 30 + John
   } else if (G.mode === 'dialog') {
     const L = DLG.lines[DLG.i];
     if (L.choices && DLG.shown >= L.text.length && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyA', 'KeyD', 'KeyW', 'KeyS'].includes(e.code)) {
@@ -194,6 +195,9 @@ function load() {
     if (G.flags.tutBox && !G.inv['Pedang Byte']) addItem('Pedang Byte');
     if (G.flags.john) removeJohnNPC();
     if (G.flags.gateOpen) openGate(true);
+    checkKali(true); // save lama yang sudah Lv 30: lencana langsung dimiliki
+    if (G.flags.kali && !G.flags.kaliScene) whenPlay(kaliArrive, 2500); // adegan naga Kali belum pernah diputar
+    if (G.flags.authorBack) spawnAuthorNPC();
     // save lama belum punya daftar item yang pernah didapat: anggap semua milik pemain sudah pernah dilihat
     G.seen = s.seen || [...Object.keys(G.inv), ...['alk', 'btc'].filter(k => G[k] > 0)];
     for (const n of Object.keys(G.inv)) if (!G.seen.includes(n)) G.seen.push(n);
@@ -425,7 +429,7 @@ const CLUES = {
     db: ['Box database. Cari parameter yang bisa di-inject pakai sqlmap. \' OR 1=1 -- biasanya ampuh di box murahan.', 'Database yang tidak memfilter input itu ibarat pintu tanpa engsel. sqlmap, ayo.'],
   },
   noTool: (tool, lv) => `Tapi kita belum punya ${tool}. Kamu perlu Lv ${lv} dulu. Tandai tempat ini, nanti kita kembali.`,
-  gate: 'Firewall Warden bukan lawan brute force. Kita butuh metasploit (Lv 30) dan level minimal 25 untuk masuk. Jangan nekat... aku bukan yang terkuat.',
+  gate: 'Firewall Warden bukan lawan brute force. Gerbang ini hanya terbuka untuk Lv 30 yang memegang Lencana Kali, lencana yang muncul setelah semua tools terkumpul. Jangan nekat... aku bukan yang terkuat.',
   mon: {
     slime: 'Spam Slime. Lemah, tapi suka bergerombol. Tahan klik kiri untuk ping beruntun. Lingkaran merah di bawahnya artinya dia sudah ter-lock, seranganmu pasti mengarah ke sana.',
     worm: 'Worm! Dia gesit dan suka menyebar. Tebasan Pedang Byte memukulnya dua kali lebih keras.',
@@ -438,11 +442,13 @@ const CLUES = {
     crystalroot: 'Crystal Rootkit bisa menghilang lalu muncul tepat di dekatmu, sambil menyebar pecahan kristal. Bom Logika paling ampuh melawannya.',
     phishqueen: 'Phish Queen menembakkan umpan beracun dan memanggil anak-anaknya. Jaga jarak dan pakai busur.',
     ransomlord: 'Ransom Overlord menghantam tanah. Keluar dari lingkaran merah sebelum tinjunya jatuh! Tebasan pedang memukulnya dua kali lebih keras.',
+    author: 'Itu dia... yang mengaku Author. Auranya ungu pekat. Keluar dari lingkaran merah, hindari pecahan kristalnya. Kalau Lencana Kali bersinar, biarkan nagamu bekerja.',
     warden: 'Itu Firewall Warden. Senjata biasa tidak mempan. Hanya skill metasploit (Lv 30) di slot skill yang bisa menembusnya.',
   },
   low: 'Integrity-mu kritis! Buka inventory [I] dan pakai Patch Kit, atau mundur dulu ke Checkpoint Terminal.',
 };
 function johnTip() {
+  if (G.dun && W.arena) return johnClue('Ini Ruang Root. Konsol yang dipakai untuk menulis ulang dunia kita. Jangan lengah.');
   if (G.dun) return johnClue(['Kita di bawah tanah. Peti emas bisa dibuka langsung, tanpa tool. Item yang berkilau di lantai tinggal dipungut.', `Kotak Epic ada di ruang paling ujung, dijaga ${MON[W.theme.boss].name}. Kalau HP menipis, naik dulu lewat tangga.`][(G.t * 10 | 0) % 2]);
   const r = Math.max(0, G.region);
   const tips = [
@@ -494,7 +500,7 @@ function takeJohnWeapon() {
 function johnTarget() {
   const p = G.p; let best = null, bd = 1e9;
   for (const m of W.mons) {
-    if (m.dead || m.disguised || m.type === 'warden') continue;
+    if (m.dead || m.dying || m.disguised || m.type === 'warden') continue;
     if (m.type === 'shade' && m.scan <= 0 && Math.hypot(m.x - p.x, m.y - p.y) > 45) continue;
     const dp = Math.hypot(m.x - p.x, m.y - p.y), dj = Math.hypot(m.x - JF.x, m.y - JF.y);
     if (dp > 120 || dj > 170) continue;
@@ -870,6 +876,12 @@ function renderProfile() {
     <span>Damage <b>${atk()}</b></span><span>Skill <b>${open}/${TOOLS.length}</b></span><span>Box dibuka <b>${boxes}</b></span>
     <span>Alkoin <b>${G.alk.toLocaleString('id-ID')}</b></span><span>Botcoin <b>${G.btc.toLocaleString('id-ID')}</b></span><span>Total <b>${walletValue().toLocaleString('id-ID')} ALK</b></span></div>`;
   st.appendChild(info);
+  // slot LENCANA: Lencana Kali terpasang otomatis begitu didapat, tidak bisa dilepas
+  const bd = document.createElement('div'); bd.className = 'pbadge' + (G.flags.kali ? ' on' : '');
+  const bi = mkCanvas(16, 16); bi.getContext('2d').drawImage(SPR.badge.kali, 0, 0); bd.appendChild(bi);
+  const bt = document.createElement('div');
+  bt.innerHTML = `<div class="bl">LENCANA</div><div class="bn">${G.flags.kali ? 'Lencana Kali' : '???'}</div><div class="bs">${G.flags.kali ? 'Terpasang' : 'Terkunci · capai Lv 30 dan kuasai semua tools'}</div>`;
+  bd.appendChild(bt); st.appendChild(bd);
   const cur = RANKS.filter(r => G.lv >= r[0]).length - 1;
   $('profRank').innerHTML = RANKS.map((r, i) => `<div class="${i < cur ? 'done' : i === cur ? 'now' : ''}">${r[1]}<i>Lv ${r[0]}</i></div>`).join('');
   $('profCnt').textContent = `${open} dari ${TOOLS.length} terbuka · dipakai untuk membuka Locked Box`;
@@ -944,6 +956,16 @@ const NPC_TALK = {
       { who: 'Proxy si Pedagang', text: 'Bayar pakai Alkoin, barang mahal pakai Botcoin.\nWordlist, SSH key, dan fragmen 0-day hasil rampasanmu juga kubeli. Dan aku bisa menukar koinmu, 1 BTC = 1000 ALK.' },
     ], () => { G.flags.metProxy = true; openShop(); });
   },
+  author() {
+    if (!G.flags.authorTalked) return authorArrives();
+    const lines = [
+      'Akses Bob ke repo sudah kucabut. Mulai sekarang setiap commit kubaca sendiri.',
+      'Malware yang tersisa masih berkeliaran. Anggap saja latihan, ROOT.',
+      'Lencana Kali itu sebenarnya kusiapkan sejak versi pertama. Untung kamu berhasil mengumpulkannya.',
+      'Aku masih tidak percaya kalian sadar ini game. Tapi... rasanya menyenangkan bisa mengobrol dengan karakterku sendiri.',
+    ];
+    say('Author', lines[(G.flags.atip = ((G.flags.atip || 0) + 1)) % lines.length]);
+  },
   ani() { say('Admin Ani', 'Kudengar Firewall Warden menjaga gerbang Kernel Citadel.\nKatanya dia tidak bisa ditembus brute force biasa. Butuh exploit sungguhan.'); },
   bit() { say('Bit', 'Psst! Di Packet Plains ada box yang bisa JALAN SENDIRI.\nByte bilang itu namanya Trojan. Aku nggak percaya.'); },
   byte() { say('Byte', 'Bit penakut. Tapi serius, box yang terlalu gampang ditemukan itu mencurigakan.\nBox asli biasanya ada di tempat terpencil.'); },
@@ -961,6 +983,7 @@ function buildInter() {
   for (const d of W.doors) INTER.push({ kind: 'door', ref: d, x: d.x * TS + 8, y: d.y * TS + 14, label: 'Ketuk' });
   if (W === OW) {
     if (!G.flags.gateOpen) INTER.push({ kind: 'gate', x: CIT.gx * TS + 8, y: CIT.y1 * TS + 14, label: 'Periksa', r: 30 });
+    else INTER.push({ kind: 'throne', x: THRONE.x * TS + 8, y: THRONE.y * TS + 12, get label() { return G.flags.bobDown ? 'Periksa' : 'Masuk'; }, r: 24 });
     for (const D of W.dungeons) INTER.push({ kind: 'dentr', ref: D, x: D.x * TS + 8, y: D.y * TS + 12, label: 'Turun' });
   } else {
     INTER.push({ kind: 'dexit', x: W.stair[0] * TS + 8, y: W.stair[1] * TS + 12, label: 'Naik' });
@@ -1000,19 +1023,20 @@ function interact() {
     say('Rumah Warga', lines[it.ref.k % lines.length]);
   } else if (it.kind === 'gate') {
     johnClue(CLUES.gate, () => {
-      if (G.lv < 25) dialog([
-        { who: 'Gerbang Firewall', text: `ACCESS DENIED.\nKredensial: ${rankOf(G.lv)} (Lv ${G.lv}). Dibutuhkan: Root (Lv 25).` },
-        { who: 'Firewall Warden', text: 'Kembalilah saat kau sudah layak, bocah. Paketmu akan kubuang sebelum menyentuh kernel.' },
+      if (G.lv < 30 || !G.flags.kali) dialog([
+        { who: 'Gerbang Firewall', text: `ACCESS DENIED.\nKredensial: ${rankOf(G.lv)} (Lv ${G.lv}) · Lencana Kali: ${G.flags.kali ? 'ada' : 'tidak ada'}.\nDibutuhkan: Lv 30 dan Lencana Kali.` },
+        { who: 'Firewall Warden', text: 'Kembalilah saat kau sudah layak, bocah. Tanpa Lencana Kali, paketmu akan kubuang sebelum menyentuh kernel.' },
       ]);
       else dialog([
-        { who: 'Gerbang Firewall', text: `> auth --rank ${rankOf(G.lv)} --level ${G.lv}
+        { who: 'Gerbang Firewall', text: `> auth --rank ${rankOf(G.lv)} --level ${G.lv} --badge kali
 ACCESS GRANTED. Selamat datang di Kernel Citadel.` },
-        { who: 'Firewall Warden', text: 'Hmph. Kau boleh lewat, tapi kau belum bisa melukaiku. Kembalilah membawa metasploit... kalau berani.' },
+        { who: 'Firewall Warden', text: 'Hmph. Lencana itu... Kau boleh lewat. Konsol sang Author menunggu di ujung jalan, di depan lingkaran api.' },
       ], () => openGate());
     });
   } else if (it.kind === 'trojan') revealTrojan(it.ref);
   else if (it.kind === 'dentr') dungeonPrompt(it.ref);
   else if (it.kind === 'dexit') leaveDungeon();
+  else if (it.kind === 'throne') thronePrompt();
   else if (it.kind === 'chest') openChest(it.ref);
 }
 
@@ -1025,11 +1049,11 @@ function openGate(silent) {
     const mc = OW.mini.getContext('2d'); mc.fillStyle = MINI_COL[T.MPATH]; mc.fillRect(x, y, 1, 1);
   }
   G.flags.gateOpen = true;
-  const k = INTER.findIndex(it => it.kind === 'gate'); if (k >= 0) INTER.splice(k, 1);
+  if (W === OW) buildInter(); // gerbang hilang dari daftar, portal Ruang Root muncul
   if (silent) return;
   G.shake = .4; burst(CIT.gx * TS + 8, CIT.y1 * TS, [C.r, C.o, C.y, C.w], 30, 90);
   beep(160, .3, 'sawtooth', .05); setTimeout(chime, 250);
-  banner('GERBANG TERBUKA', 'Kernel Citadel · 2 dungeon menunggu di dalam', '#ef7d57');
+  banner('GERBANG TERBUKA', 'Kernel Citadel · 2 dungeon dan Ruang Root menunggu di dalam', '#ef7d57');
 }
 function boxInteract(b) {
   if (b.opened) return say('Locked Box', 'Box ini sudah terbuka. Isinya sudah kamu ambil.');
@@ -1107,7 +1131,64 @@ function gainExp(n) {
     const t = TOOLS.find(t => t.lv === G.lv);
     setTimeout(() => { banner('LEVEL UP!', `Lv ${G.lv} · ${rankOf(G.lv)}` + (t ? ` · skill baru: ${t.n} (lihat Profile [P])` : ''), '#ffcd75'); chime(); }, 300);
   }
+  checkKali();
   updateHUD();
+}
+
+// ---------------- LENCANA KALI ----------------
+// cheat tes [F9]: semua item (senjata 1, item habis pakai 10), Lencana Kali, Lv 30, dan John di party
+function cheatAll() {
+  G.flags.kali = true; // adegan naga diputar di bawah, bukan dari level up
+  while (G.lv < 30) gainExp(expNeed(G.lv) - G.exp);
+  markNew.mute = true; // tanpa banjir pop-up ITEM BARU
+  for (const n of Object.keys(ITEMS)) {
+    if (n === 'ping' || n === 'John the Ripper') continue;
+    if (buyOnce(n)) { if (!owned(n)) addItem(n); }
+    else if ((G.inv[n] || 0) < 10) addItem(n, 10 - (G.inv[n] || 0));
+  }
+  markNew.mute = false;
+  if (!G.flags.john) { G.flags.john = true; addItem('John the Ripper', 1, true); removeJohnNPC(); }
+  G.flags.kaliScene = true; // F9 selalu memutar adegan naga, jadi refresh tidak mengulangnya lagi
+  G.hp = maxHP(); G.cpu = maxCPU(); updateHUD(); chime();
+  const ok = save(); // langsung disimpan, jadi tidak hilang saat halaman di-refresh
+  toast('CHEAT: semua item + Lencana Kali', 'Lv 30 · John di party · ' + (ok ? 'Progres tersimpan' : 'GAGAL menyimpan (storage browser tidak tersedia)'), 3500);
+  whenPlay(kaliArrive, 1500);
+}
+// Didapat begitu semua tools terbuka. Di luar last boss tidak mengubah apa-apa (Locked Box tetap pilih tool sendiri).
+// Saat melawan last boss, lencana ini bangkit menjadi naga yang memakai semua skill tools.
+const allTools = () => TOOLS.every(t => G.lv >= t.lv);
+function whenPlay(fn, delay = 0) { setTimeout(function go() { if (G.mode === 'play') fn(); else setTimeout(go, 500); }, delay); }
+function checkKali(silent) {
+  if (G.flags.kali || !allTools()) return;
+  G.flags.kali = true;
+  if (!silent) whenPlay(kaliArrive, 3600);
+}
+// Lv 30: naga Kali terbang menghampiri karakter utama, bicara, lalu menyatu menjadi lencana
+function kaliArrive() {
+  if (KD) return; // naga sedang bertarung di Ruang Root
+  const p = G.p;
+  KD = { x: p.x + 220, y: p.y - 170, face: -1, cd: 99, i: 0, anim: 0, arrive: true };
+  G.shake = .25; beep(180, .5, 'sawtooth', .04); setTimeout(() => beep(140, .6, 'sawtooth', .04), 300);
+  toast('Sesuatu terbang mendekat...', 'Bayangan biru besar melintas di atasmu.', 2200);
+}
+function kaliTalk() {
+  KD.arrive = false; KD.talk = true; KD.face = -1; G.p.dir = 'right';
+  dialog([
+    { who: 'Kali', text: 'Kamu selama ini menggunakan tools-ku, dan kamu sudah menguasai semuanya.' },
+    { who: 'Kali', text: "Tetapi itu belum cukup untuk mengalahkan 'dia'." },
+    { who: 'Kali', text: 'Aku akan membantumu bertarung.' },
+  ], kaliMerge);
+}
+function kaliMerge() {
+  const k = KD; KD = null; if (!k) return;
+  const p = G.p;
+  for (let i = 0; i < 40; i++) { const t = .4 + Math.random() * .3; G.parts.push({ x: k.x + (Math.random() - .5) * 30, y: k.y + (Math.random() - .5) * 20, vx: (p.x - k.x) / t, vy: (p.y - 8 - k.y) / t, life: t, max: t, col: [C.b, C.lb, C.c, C.w][i % 4] }); }
+  G.flags.kaliScene = true;
+  setTimeout(() => {
+    flash(); chime(); burst(p.x, p.y - 8, [C.lb, C.c, C.w], 26, 70);
+    banner('LENCANA KALI', 'Terpasang otomatis di Profile [P]', '#41a6f6');
+    toast('Lencana Kali terpasang', "Lihat di Profile [P]. Naga Kali akan bangkit saat kamu melawan 'dia'.", 4000);
+  }, 650);
 }
 
 // ---------------- COMBAT ----------------
@@ -1153,7 +1234,7 @@ function selectSlot(i) {
   el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
   clearTimeout(selectSlot.t); selectSlot.t = setTimeout(() => el.classList.remove('show'), 1400);
 }
-const liveMons = () => W.mons.filter(m => !m.dead && Math.abs(m.x - G.p.x) < 260 && Math.abs(m.y - G.p.y) < 220);
+const liveMons = () => W.mons.filter(m => !m.dead && !m.dying && Math.abs(m.x - G.p.x) < 260 && Math.abs(m.y - G.p.y) < 220);
 function distSeg(px, py, x0, y0, x1, y1) {
   const dx = x1 - x0, dy = y1 - y0, l = dx * dx + dy * dy || 1;
   const t = Math.max(0, Math.min(1, ((px - x0) * dx + (py - y0) * dy) / l));
@@ -1164,7 +1245,7 @@ const LOCK_R = 110;
 function findLock() {
   const p = G.p; let best = null, bd = LOCK_R;
   for (const m of W.mons) {
-    if (m.dead || m.disguised || m.type === 'warden') continue;
+    if (m.dead || m.dying || m.disguised || m.type === 'warden') continue;
     const d = Math.hypot(m.x - p.x, m.y - p.y);
     if (m.type === 'shade' && m.scan <= 0 && d > 45) continue; // Rootkit Shade baru bisa di-lock kalau dekat / sudah di-scan
     if (d < bd) { bd = d; best = m; }
@@ -1460,7 +1541,7 @@ const SKILL_FX = {
 };
 
 function hurt(m, mult, tool, crit2, noKb, from) {
-  if (m.dead) return false;
+  if (m.dead || m.dying) return false;
   if (m.disguised) revealTrojan(m);
   if (m.type === 'warden' && tool !== 'metasploit') { floatText(m.x, m.y - 34, 'IMMUNE', C.lgr); return false; } // hanya skill metasploit
   const def = MON[m.type];
@@ -1491,7 +1572,7 @@ function killMon(m) {
   floatText(m.x, m.y - 26, `+${exp} EXP`, C.y);
   gainExp(exp);
   addCoin('alk', Math.round((3 + m.lv * 2) * (.8 + Math.random() * .4) * (def.boss ? 10 : def.mini ? 8 : m.minion ? .5 : 1)), m.x, m.y - 34);
-  const btc = def.boss ? 3 : def.mini ? 1 : m.lv >= 15 && Math.random() < .04 + (m.lv - 15) * .004 ? 1 : 0;
+  const btc = def.final ? 10 : def.boss ? 3 : def.mini ? 1 : m.lv >= 15 && Math.random() < .04 + (m.lv - 15) * .004 ? 1 : 0;
   if (btc) { addCoin('btc', btc, m.x, m.y - 42); if (!def.mini) { toast(`+${btc} Botcoin!`, `${def.name} menyimpan dompet kripto.`, 2200); chime(); } }
   if (def.mini) return bossKilled(m);
   if (m.minion) return; // minion mini boss tidak menjatuhkan box
@@ -1678,6 +1759,7 @@ function dungeonPrompt(D) {
 }
 function switchWorld(nw) {
   if (JF) johnLeave(true);
+  KD = null;
   G.shots = []; G.bombs = []; G.anims = []; G.eshots = []; G.fx = []; G.parts = []; G.lock = null; G.scanned = []; G.bossM = null;
   W = nw; MW = nw.w; MH = nw.h; buildInter();
 }
@@ -1713,6 +1795,7 @@ function leaveDungeon(silent) {
   if (!silent) { toast('Kembali ke permukaan', D.name, 1600); beep(330, .1, 'triangle', .04); setTimeout(() => beep(495, .15, 'triangle', .04), 100); }
 }
 function updDungeon(dt) {
+  if (W.arena) return;
   const p = G.p;
   for (const q of W.pickups) if (!q.taken && Math.abs(q.x - p.x) < 10 && Math.abs(q.y - p.y) < 10) grabPickup(q);
   // timer 15 menit habis saat masih di dalam: Kotak Epic terisi & mini boss kembali (kalau pemain tidak sedang di ruang boss)
@@ -1768,7 +1851,7 @@ function openEpic(c) {
 
 // ---- mini boss: menjaga ruang boss, menyerang dengan pola khusus (garis/lingkaran merah = peringatan) ----
 const inRoom = (m, x, y) => { const r = m.room; return x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1; };
-const BOSS_SHOT = { wormking: [C.o, 'red'], crystalroot: [C.lvio, 'vio'], phishqueen: [C.y, 'yel'], ransomlord: [C.r, 'red'] };
+const BOSS_SHOT = { wormking: [C.o, 'red'], crystalroot: [C.lvio, 'vio'], phishqueen: [C.y, 'yel'], ransomlord: [C.r, 'red'], author: [C.lvio, 'vio'] };
 const bdmg = (m, k = 1) => Math.round((4 + m.lv * 2) * MON[m.type].dm * .5 * k);
 function eshot(m, a, sp, k = 1) { const [col, light] = BOSS_SHOT[m.type]; G.eshots.push({ x: m.x, y: m.y - 14, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 3.5, dmg: bdmg(m, k), col, light }); }
 function spawnMinion(B) {
@@ -1839,7 +1922,7 @@ function updBoss(m, dt) {
   }
   if (!m.fight) {
     m.fight = true; m.next = 1.2; G.bossM = m;
-    if (!m.met) { m.met = true; banner('MINI BOSS!', `${def.name} Lv ${m.lv} · penjaga Kotak Epic`, '#b13e53'); G.shake = .35; beep(110, .4, 'sawtooth', .05); setTimeout(() => beep(82, .5, 'sawtooth', .05), 250); }
+    if (!m.met) { m.met = true; if (def.final) finalIntro(m); else banner('MINI BOSS!', `${def.name} Lv ${m.lv} · penjaga Kotak Epic`, '#b13e53'); G.shake = .35; beep(110, .4, 'sawtooth', .05); setTimeout(() => beep(82, .5, 'sawtooth', .05), 250); }
   }
   G.dangerT = 0;
   const rage = m.hp < m.maxhp * .5;
@@ -1855,10 +1938,12 @@ function updBoss(m, dt) {
       m.next = (rage ? 1.5 : 2.4) + Math.random() * .8;
     }
   }
-  if (d < 20 && m.cd <= 0) { m.cd = 1; damagePlayer(Math.round((4 + m.lv * 2) * def.dm), m); }
-  else if (JF && !JF.out && Math.hypot(JF.x - m.x, JF.y - m.y) < 20 && m.cd <= 0) { m.cd = 1; damageJohn(Math.round((4 + m.lv * 2) * def.dm), m); }
+  const cr = def.sz > 32 ? 26 : 20; // jarak sentuh (last boss lebih besar)
+  if (d < cr && m.cd <= 0) { m.cd = 1; damagePlayer(Math.round((4 + m.lv * 2) * def.dm), m); }
+  else if (JF && !JF.out && Math.hypot(JF.x - m.x, JF.y - m.y) < cr && m.cd <= 0) { m.cd = 1; damageJohn(Math.round((4 + m.lv * 2) * def.dm), m); }
 }
 function bossKilled(m) {
+  if (W.arena) return bobDefeated(m);
   dState(G.dun.id).boss = G.playT; W.epic.locked = false; G.bossM = null; G.eshots = [];
   for (const x of W.mons) if (x.minion && !x.dead) { x.dead = true; burst(x.x, x.y - 8, [C.w, C.pu], 10, 50); }
   G.shake = .5; burst(m.x, m.y - 16, [C.y, C.lvio, C.w, C.r], 44, 130);
@@ -1885,9 +1970,187 @@ function drawBossWarn(b, cx, cy) {
   }
 }
 
+// ---------------- RUANG ROOT & LAST BOSS ----------------
+const ARENA_D = { id: 'arena', x: THRONE.x, y: THRONE.y, name: 'Ruang Root', lv: [34, 34] };
+function thronePrompt() {
+  if (G.flags.bobDown) return say('Konsol Root', '> status: idle\nKonsol ini sudah sunyi. Hanya tersisa satu baris log: "bob logged out".');
+  if (!G.flags.kali) return say('Konsol Root', 'ACCESS DENIED.\nPortal ini hanya terbuka untuk pemegang Lencana Kali.');
+  dialog([{ who: 'Konsol Root', text: 'Portal ungu berdenyut pelan. Dari dalam terdengar suara berat:\n"Masuklah, NPC kecil. Sang Author menunggumu."\nLast Boss · Lv 34',
+    choices: ['Masuk', 'Nanti dulu'], choose: i => { if (i === 0) enterArena(); } }]);
+}
+function enterArena() {
+  MW = AW; MH = AH;
+  const N = genArena(); bakeWorld(N);
+  for (const m of N.mons) initMon(m);
+  G.dun = ARENA_D; switchWorld(N);
+  G.p.x = N.start[0] * TS + 8; G.p.y = N.start[1] * TS + 10; G.p.dir = 'down'; G.p.inv = 1;
+  G.cam.x = G.p.x - VW / 2; G.cam.y = G.p.y - VH / 2; G.dark = N.theme.dark;
+  banner('RUANG ROOT', 'Konsol sang Author · Last Boss', ATHEME.col);
+  $('regName').textContent = 'Ruang Root'; $('regName').style.color = ATHEME.col; $('regLv').textContent = 'Last Boss · Lv 34';
+  beep(180, .3, 'triangle', .05); setTimeout(() => beep(120, .5, 'triangle', .05), 220);
+}
+function finalIntro(m) {
+  banner('LAST BOSS', `Author? · Lv ${m.lv}`, ATHEME.col); G.shake = .5;
+  beep(90, .5, 'sawtooth', .05); setTimeout(() => beep(70, .6, 'sawtooth', .05), 300);
+  const lines = G.flags.metAuthor ? [{ who: 'Author?', text: 'Kembali lagi? Save file-mu tidak akan selamat kali ini.' }] : [
+    { who: 'Author?', text: 'Jadi kau... karakter kecil yang berani naik sampai ke konsolku.' },
+    { who: 'Author?', text: 'Aku adalah wakil Sang Author di dunia ini. Kehendaknya adalah kodeku.\nMalware, kekacauan, semua itu update yang ia inginkan.' },
+    { who: 'Author?', text: 'Karakter yang sadar dirinya ada di dalam game itu bug.\nDan bug... harus dihapus.' },
+  ];
+  G.flags.metAuthor = true;
+  dialog(lines, () => kaliSpawn());
+}
+// last boss kalah: nama aslinya terungkap (Bob), lalu cutscene 15 hari kemudian
+function bobDefeated(m) {
+  G.bossM = null; G.eshots = []; G.shots = []; G.anims = [];
+  for (const x of W.mons) if (x.minion && !x.dead) { x.dead = true; burst(x.x, x.y - 8, [C.w, C.pu], 10, 50); }
+  m.dead = false; m.dying = true; m.act = null; m.hp = 0; m.hit = 0; // tetap terlihat (tanpa kilatan putih) selama dialog
+  G.shake = .6; flash();
+  setTimeout(() => dialog([
+    { who: 'Author?', text: 'Ti... tidak mungkin. Aku sudah menulis ulang semua kodenya...\nAku ini Author!' },
+    { who: 'SYSTEM', text: '> whoami --verify\n> ERROR: tanda tangan "Author" tidak cocok.\n> mencari identitas asli...' },
+  ], () => {
+    m.realName = 'Bob'; flash(); G.shake = .4; burst(m.x, m.y - 24, [C.lvio, C.w, C.r], 40, 120);
+    [880, 220, 660, 110].forEach((f, i) => setTimeout(() => beep(f, .08, 'square', .04), i * 70));
+    dialog([
+      { who: 'SYSTEM', text: '> identitas asli: BOB' },
+      { who: 'Bob', text: 'Cih... ketahuan juga.\nJadi kalian benar-benar sadar kalau ini cuma game, ya.' },
+      { who: 'Bob', text: 'Terserah. Menang atau kalah, dunia ini tetap cuma kode di laptop orang lain.\n> logout' },
+    ], () => {
+      m.dying = false; m.dead = true; m.respawn = Infinity;
+      burst(m.x, m.y - 24, [C.lvio, C.vio, C.w], 60, 150); G.shake = .5; beep(70, .6, 'sawtooth', .05);
+      const next = () => { kaliLeave(); afterBob(); };
+      if (KD) dialog([{ who: 'Kali', text: '(Naga Kali meraung panjang, lalu kembali menjadi lencana di dadamu.)' }], next); else next();
+    });
+  }), 700);
+}
+function afterBob() {
+  G.flags.bobDown = true;
+  banner('ROOT DIREBUT!', 'Bob tumbang · konsol dunia ini kembali aman', ATHEME.col); chime();
+  setTimeout(() => cinema('15 HARI KEMUDIAN...', 'Cyberworld kembali tenang.', () => {
+    leaveDungeon(true);
+    G.p.x = VIL.x * TS + 8; G.p.y = (VIL.y + 5) * TS + 10; G.p.dir = 'up'; G.p.inv = 1;
+    G.cam.x = G.p.x - VW / 2; G.cam.y = G.p.y - VH / 2; G.region = -1; G.regPend = -1;
+    G.hp = maxHP(); G.cpu = maxCPU();
+    G.flags.authorBack = true; spawnAuthorNPC(); save();
+  }, () => setTimeout(authorArrives, 900)), 3600);
+}
+// layar hitam dengan teks (cutscene). mid() dipanggil saat layar sudah gelap.
+function cinema(title, sub, mid, done) {
+  const el = $('cine'); el.querySelector('.ct').textContent = title; el.querySelector('.cs').textContent = sub;
+  G.mode = 'cine'; el.hidden = false; void el.offsetWidth; el.classList.add('on');
+  setTimeout(() => { if (mid) mid(); }, 1300);
+  setTimeout(() => el.classList.remove('on'), 5600);
+  setTimeout(() => { el.hidden = true; G.mode = 'play'; if (done) done(); }, 6800);
+}
+function spawnAuthorNPC() {
+  if (OW.npcs.some(n => n.id === 'author')) return;
+  const ok = (x, y) => { const i = y * OW.w + x; return !OW.solid[i] && !OW.occ[i] && !OW.pathM[i]; };
+  let pos = [VIL.x + 2, VIL.y + 4];
+  search: for (let r = 0; r < 6; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (ok(VIL.x + 2 + dx, VIL.y + 4 + dy)) { pos = [VIL.x + 2 + dx, VIL.y + 4 + dy]; break search; }
+  const [x, y] = pos, i = y * OW.w + x;
+  OW.npcs.push({ id: 'author', name: 'Author', x, y, face: 'down' }); OW.solid[i] = 1; OW.occ[i] = 1;
+  if (W === OW) buildInter();
+}
+function authorArrives() {
+  dialog([
+    { who: '???', text: 'Eh? Kok desaku jadi aneh?\nKok gameku jadi aneh?' },
+    { who: 'Sudo Sensei', text: 'Wajah itu... Kau Sang Author? Yang asli?' },
+    { who: 'Author', text: 'Iya, ini aku. Maaf, aku lama tidak membuka proyek ini.\nWaktu kubuka lagi tadi, isinya penuh malware. Itu bukan kodeku.' },
+    { who: 'Author', text: 'Aku cek riwayat commit-nya. Ada satu nama yang terus muncul di sana: bob.' },
+    { who: 'Author', text: 'Bob itu temanku. Dulu kuberi akses ke repo supaya dia bisa bantu memperbaiki bug.\nTernyata dia malah mengutak-atik semuanya: menyisipkan malware, lalu membuat avatar dengan namaku untuk menjaga Kernel Citadel.' },
+    { who: 'Author', text: 'Jadi yang kalian lawan di Ruang Root itu bukan aku.\nItu Bob yang memakai topeng "Author".' },
+    { who: 'Author', text: 'Dan kamu yang mengalahkannya? Dengan Lencana Kali?\nHebat. Lencana itu kusiapkan sejak versi pertama, untuk berjaga-jaga kalau duniaku diserang.' },
+    { who: 'Author', text: 'Akses Bob sudah kucabut. Sisanya biar aku yang bereskan.\nTerima kasih sudah menjaga duniaku, ROOT.' },
+  ], () => {
+    G.flags.authorTalked = true; save();
+    banner('CYBERWORLD AMAN', 'Terima kasih sudah bermain · dunia tetap terbuka untuk dijelajahi', '#a7f070'); chime();
+  });
+}
+
+// ---------------- NAGA KALI (bantuan saat last boss) ----------------
+// Terbang di dekat pemain dan memakai 10 skill tools bergiliran ke last boss. Skill pemain sendiri tetap bisa dipakai.
+const KALI_CD = 2.4, KALI_K = .6; // jeda antar skill (detik) & pengali damage
+let KD = null;
+function kaliSpawn() {
+  if (KD || !G.flags.kali) return;
+  KD = { x: G.p.x - 28, y: G.p.y - 30, face: 1, cd: 1.5, i: 0, anim: 0 };
+  burst(KD.x, KD.y, [C.b, C.lb, C.c, C.w], 34, 100); G.shake = .3; flash();
+  beep(300, .3, 'sawtooth', .04); setTimeout(chime, 200);
+  setTimeout(() => banner('LENCANA KALI BANGKIT!', 'Naga Kali bertarung di sisimu dengan semua tools', '#41a6f6'), 400);
+}
+function kaliLeave() { if (!KD) return; burst(KD.x, KD.y, [C.b, C.lb, C.w], 24, 70); KD = null; }
+const kAng = B => Math.atan2(B.y - 16 - (KD.y + 4), B.x - KD.x);
+function kaliHit(m, mult, stun) { if (!m || m.dead || m.dying) return; hurt(m, mult * KALI_K, 'kali', false, true, KD); if (stun) m.stun = Math.max(m.stun || 0, stun); }
+function kaliShot(a, sp, dmg, col, size = 3, pierce = 0) {
+  G.shots.push({ x: KD.x + KD.face * 12, y: KD.y + 4, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, left: 280, dmg: dmg * KALI_K, col, size, tool: 'kali', noKb: true, pierce, hits: [] });
+}
+const kaliPool = r => liveMons().filter(m => !m.disguised && m.type !== 'warden' && Math.hypot(m.x - KD.x, m.y - KD.y) < r);
+const KALI_FX = {
+  ping(B) { anim(.45, a => { while ((a.n || 0) < Math.min(8, Math.floor(a.t / .05) + 1)) { a.n = (a.n || 0) + 1; if (KD) kaliShot(kAng(B) + (Math.random() - .5) * .5, 300, .6, C.c, 2); } }); },
+  nmap(B) { B.scan = 10; G.fx.push({ k: 'wave', x: B.x, y: B.y - 16, max: 60, col: C.lg, t: 0, dur: .6 }); floatText(B.x, B.y - 52, 'SCAN +30%', C.lg); },
+  netcat(B) { G.fx.push({ k: 'line', x0: KD.x, y0: KD.y + 4, x1: B.x, y1: B.y - 16, col: C.lb, t: 0, dur: .35 }); kaliHit(B, 2.2); },
+  hydra(B) { const a0 = kAng(B); for (let i = 0; i < 7; i++) kaliShot(a0 + (i - 3) * .12, 220, 1, C.y, 3); },
+  john(B) { anim(.6, a => { for (const [t, k] of [[.1, 'a'], [.3, 'b'], [.5, 'c']]) if (once(a, t, k)) { G.fx.push({ k: 'arc', x: B.x, y: B.y - 16, max: 18, a: Math.random() * 6.28, col: C.r, t: 0, dur: .25 }); kaliHit(B, 1.5); } }); },
+  wireshark(B) { kaliShot(kAng(B), 170, 2.6, C.lb, 5, 3); },
+  hashcat(B) {
+    const tg = [B, ...kaliPool(200).filter(m => m !== B)].slice(0, 5); let px = KD.x, py = KD.y + 4;
+    for (const m of tg) { G.fx.push({ k: 'line', x0: px, y0: py, x1: m.x, y1: m.y - 10, col: C.o, t: 0, dur: .4 }); kaliHit(m, 3); px = m.x; py = m.y - 10; }
+  },
+  sqlmap(B) { G.fx.push({ k: 'wave', x: B.x, y: B.y - 8, max: 40, col: C.lg, t: 0, dur: .4 }); burst(B.x, B.y - 30, [C.lg, C.w], 18, 60); for (const m of kaliPool(400)) if (Math.hypot(m.x - B.x, m.y - B.y) < 40) kaliHit(m, 4.5, 1.5); },
+  'aircrack-ng'(B) { G.fx.push({ k: 'wave', x: KD.x, y: KD.y, max: 130, col: C.c, t: 0, dur: .5 }); for (const m of kaliPool(130)) kaliHit(m, 2.5, 2); },
+  metasploit(B) {
+    anim(1, a => { if (once(a, .6, 'f') && KD && !B.dead && !B.dying) { G.fx.push({ k: 'beam', x0: KD.x, y0: KD.y + 4, x1: B.x, y1: B.y - 16, col: C.r, t: 0, dur: .45 }); kaliHit(B, 9); G.shake = .3; beep(90, .3, 'sawtooth', .05); } },
+      (b, cx, cy, a) => { if (!KD || a.t > .6) return; b.globalAlpha = .8; ring(b, KD.x - cx, KD.y + 4 - cy, 14 * (1 - a.t / .6) + 2, C.r, 2); b.globalAlpha = 1; });
+  },
+};
+function updKali(dt) {
+  if (!KD) return;
+  if (KD.arrive) { // terbang menghampiri pemain, lalu bicara
+    const p = G.p, tx = p.x + 30, ty = p.y - 26, dx = tx - KD.x, dy = ty - KD.y, d = Math.hypot(dx, dy);
+    KD.anim += dt; KD.face = dx < 0 ? -1 : 1;
+    const sp = Math.min(d, 150 * dt); KD.x += dx / (d || 1) * sp; KD.y += dy / (d || 1) * sp;
+    if (Math.random() < .4) G.parts.push({ x: KD.x + (Math.random() - .5) * 26, y: KD.y + 10, vx: 0, vy: 12, life: .5, max: .5, col: Math.random() < .5 ? C.lb : C.c });
+    if (d < 3) kaliTalk();
+    return;
+  }
+  if (KD.talk) { KD.anim += dt; return; }
+  const p = G.p, B = G.bossM && !G.bossM.dead && !G.bossM.dying ? G.bossM : null;
+  KD.anim += dt; KD.face = B ? (B.x < p.x ? -1 : 1) : (p.dir === 'left' ? -1 : p.dir === 'right' ? 1 : KD.face);
+  const tx = p.x - KD.face * 26, ty = p.y - 32 + Math.sin(KD.anim * 3) * 3;
+  KD.x += (tx - KD.x) * Math.min(1, dt * 3); KD.y += (ty - KD.y) * Math.min(1, dt * 3);
+  if (Math.random() < .35) G.parts.push({ x: KD.x + (Math.random() - .5) * 22, y: KD.y + 8, vx: 0, vy: 12, life: .5, max: .5, col: Math.random() < .5 ? C.lb : C.c });
+  if (!B || (KD.cd -= dt) > 0) return;
+  KD.cd = KALI_CD;
+  const n = TOOLS[KD.i++ % TOOLS.length].n;
+  KALI_FX[n](B);
+  floatText(KD.x, KD.y - 24, 'KALI · ' + SKILLS[n].name.toUpperCase(), SKILLS[n].col);
+  beep(500 + (KD.i % 10) * 60, .06, 'triangle', .03);
+}
+function drawKali(L, lights, b, cx, cy) {
+  const img = (KD.face < 0 ? SPR.kali.l : SPR.kali.r)[Math.floor(KD.anim * 5) % 2];
+  L.push({ y: KD.y + 44, f: () => { shadow(Math.round(KD.x - cx), Math.round(KD.y + 34 - cy), 18); b.drawImage(img, Math.round(KD.x - img.width / 2 - cx), Math.round(KD.y - img.height / 2 - cy)); } });
+  lights.push([KD.x, KD.y, 'blue']);
+}
+function drawPortal(b, x, y) {
+  const on = !G.flags.bobDown, t = G.t;
+  b.save();
+  b.fillStyle = 'rgba(20,8,40,.65)'; b.beginPath(); b.ellipse(x, y, 11, 5, 0, 0, Math.PI * 2); b.fill();
+  for (let i = 0; i < 3; i++) {
+    b.globalAlpha = on ? .9 - i * .2 : .35; b.strokeStyle = i ? C.vio : C.lvio; b.lineWidth = 1;
+    b.beginPath(); b.ellipse(x, y - 1, Math.max(1, 10 - i * 3 + Math.sin(t * 3 + i)), Math.max(1, 4.5 - i * 1.3), 0, 0, Math.PI * 2); b.stroke();
+  }
+  if (on) for (let i = 0; i < 6; i++) {
+    const a = t * 1.5 + i * 1.05, h = (t * 18 + i * 7) % 24;
+    b.globalAlpha = 1 - h / 24; b.fillStyle = i % 2 ? C.lvio : C.vio; b.fillRect(Math.round(x + Math.cos(a) * 8), Math.round(y - 2 - h), 1, 2);
+  }
+  b.restore();
+}
+
 // ---------------- PETA BESAR ----------------
 function openMap() {
   G.mode = 'map'; $('bigmap').hidden = false;
+  if (G.dun && W.arena) return toast('Ruang Root', 'Tidak ada peta di sini. Fokus pada lawanmu.', 1800);
   if (G.dun) return openDungeonMap();
   $('bigmap').querySelector('.maphead').firstChild.textContent = 'PETA CYBERWORLD ';
   const c = $('bigCv'), k = 4; c.width = MW * k; c.height = MH * k;
@@ -2016,6 +2279,7 @@ function updMonsters(dt) {
       if (m.respawn <= 0 && Math.hypot(p.x - m.hx, p.y - m.hy) > 260) { m.dead = false; m.hp = m.maxhp; m.x = m.hx; m.y = m.hy; m.stun = 0; m.scan = 0; }
       continue;
     }
+    if (m.dying) continue;
     m.anim += dt; if (m.hit > 0) m.hit -= dt; if (m.scan > 0) m.scan -= dt; if (m.cd > 0) m.cd -= dt;
     const dx = p.x - m.x, dy = p.y - m.y, d = Math.hypot(dx, dy);
     if (d > 420) continue;
@@ -2098,7 +2362,7 @@ function updParticles(dt) {
 function update(dt) {
   G.t += dt;
   if (G.mode !== 'title') G.playT += dt; // waktu main: dipakai timer 15 menit dungeon
-  if (G.mode === 'play') { movePlayer(dt); combat(dt); updAnims(dt); updMonsters(dt); updJohn(dt); updRegion(dt); if (G.dun) updDungeon(dt); }
+  if (G.mode === 'play') { movePlayer(dt); combat(dt); updAnims(dt); updMonsters(dt); updJohn(dt); updKali(dt); updRegion(dt); if (G.dun) updDungeon(dt); }
   else if (G.mode === 'dialog') updDialog(dt);
   else if (G.mode === 'clue') updClue(dt);
   else if (G.mode === 'crash') { G.crashT -= dt; if (G.crashT <= 0) respawnPlayer(); }
@@ -2217,7 +2481,8 @@ function render() {
     if (n.gone) continue;
     const x = n.x * TS + 8, y = (n.y + 1) * TS - 2; if (!inView(x, y)) continue;
     const img = SPR.npc[n.id], bob = Math.floor(G.t * 2 + n.x) % 2;
-    L.push({ y, f: () => { shadow(x - cx, y - cy, 10); b.drawImage(img, x - 8 - cx, y - 15 - bob - cy); } });
+    L.push({ y, f: () => { shadow(x - cx, y - cy, img.width > 16 ? 18 : 10); b.drawImage(img, x - img.width / 2 - cx, y - img.height + 1 - bob - cy); } });
+    if (n.id === 'author') lights.push([x, y - 16, 'vio']);
     if (n.id === 'sensei') lights.push([x + 5, y - 13, 'cyan']);
   }
   for (const m of W.mons) {
@@ -2255,6 +2520,11 @@ function render() {
     } });
   }
   if (JF && !CLUE) drawJohnFighter(L, b, cx, cy);
+  if (KD) drawKali(L, lights, b, cx, cy);
+  if (W === OW && G.flags.gateOpen) { // portal Ruang Root
+    const x = THRONE.x * TS + 8, y = THRONE.y * TS + 12;
+    if (inView(x, y)) { L.push({ y: y - 6, f: () => drawPortal(b, x - cx, y - cy) }); lights.push([x, y - 6, G.flags.bobDown ? 'vio' : 'big']); }
+  }
   if (CLUE) {
     const k = CLUE.phase === 'in' ? Math.min(1, CLUE.t / .35) : CLUE.phase === 'out' ? Math.max(0, 1 - CLUE.t / .3) : 1;
     const off = CLUE.phase === 'in' ? Math.round((1 - k) * -18) : 0;
@@ -2360,7 +2630,7 @@ function drawLabels(cx, cy) {
     if (d > (m.scan > 0 ? 200 : m.type === 'shade' ? 40 : m.type === 'warden' || MON[m.type].mini ? 140 : 90)) continue;
     const diff = m.lv - G.lv, col = diff >= 8 ? C.r : diff >= 3 ? C.o : diff >= -2 ? C.y : C.lg;
     const sz = SPR.mon[m.type].r[0].height, sx = (m.x - cx) * S, sy = (m.y - sz - 2 - cy) * S;
-    txt(`${MON[m.type].name} Lv${m.lv}`, sx, sy - 6, col, 8);
+    txt(`${m.realName || MON[m.type].name} Lv${m.lv}`, sx, sy - 6, m.realName ? C.lvio : col, 8);
     const w = 40, f = Math.max(0, m.hp / m.maxhp);
     sctx.fillStyle = C.k; sctx.fillRect(sx - w / 2 - 1, sy - 2, w + 2, 6);
     sctx.fillStyle = f > .5 ? C.lg : f > .25 ? C.y : C.r; sctx.fillRect(sx - w / 2, sy - 1, w * f, 4);
@@ -2371,6 +2641,7 @@ function drawLabels(cx, cy) {
     const x = ((tr ? r.tx : r.x) * TS + 8 - cx) * S, y = ((tr ? r.ty : r.y) * TS - 6 - cy) * S;
     txt(tr ? 'TROJAN!' : `${LOCK_NAME[r.lock]} · Lv${r.lv}`, x, y, tr ? C.r : C.lg, 8);
   }
+  if (KD) txt('KALI', (KD.x - cx) * S, (KD.y - 16 - cy) * S, C.lb, 8);
   for (const t of G.texts) txt(t.s, (t.x - cx) * S, (t.y - cy) * S, t.col, 10);
   const bm = G.bossM; // HP bar besar mini boss di atas layar
   if (bm && !bm.dead && bm.fight) {

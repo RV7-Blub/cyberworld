@@ -243,6 +243,116 @@ function ransomlord(f) { // golem emas dengan gembok raksasa di dada
   });
 }
 
+// ---------------- LAST BOSS & CERITA ----------------
+function authorBoss(f) { // "Author?": sosok raksasa berjubah ungu, wajah gelap, mahkota kode
+  return spr(48, 48, R => {
+    const p = C.pu, pd = '#3a1840', v = C.vio, lv = C.lvio, dk = '#140a1f', y = f ? 1 : 0;
+    // jubah
+    R(12, 18 + y, 24, 26 - y, p); R(10, 26 + y, 28, 18 - y, p); R(8, 34, 32, 10, p);
+    R(8, 42, 32, 2, pd); for (let i = 0; i < 8; i++) R(8 + i * 4, 44, 3, (i + f) % 2 ? 3 : 2, pd);
+    R(14, 22 + y, 3, 20, pd); R(31, 22 + y, 3, 20, pd); R(23, 20 + y, 2, 24 - y, v);
+    // lambang </> di dada
+    R(17, 29, 1, 1, lv); R(16, 30, 1, 1, lv); R(17, 31, 1, 1, lv);
+    R(25, 28, 1, 1, lv); R(24, 30, 1, 1, lv); R(23, 32, 1, 1, lv); R(24, 29, 1, 1, lv); R(23, 31, 1, 1, lv);
+    R(30, 29, 1, 1, lv); R(31, 30, 1, 1, lv); R(30, 31, 1, 1, lv);
+    // bahu berduri
+    R(6, 18 + y, 10, 6, v); R(32, 18 + y, 10, 6, v); R(6, 18 + y, 10, 1, lv); R(32, 18 + y, 10, 1, lv);
+    R(6, 14 + y, 3, 4, v); R(39, 14 + y, 3, 4, v); R(7, 12 + y, 1, 2, lv); R(40, 12 + y, 1, 2, lv);
+    // lengan & tangan cakar
+    R(3, 24 + y, 6, 12, p); R(39, 24 + y, 6, 12, p); R(3, 24 + y, 1, 12, v); R(44, 24 + y, 1, 12, v);
+    R(3, 36 + y, 2, 3, dk); R(6, 36 + y, 2, 3, dk); R(40, 36 + y, 2, 3, dk); R(43, 36 + y, 2, 3, dk);
+    // kepala bertudung, wajah gelap, mata ungu terang
+    R(15, 5 + y, 18, 15, p); R(13, 8 + y, 22, 11, p); R(16, 5 + y, 16, 1, v);
+    R(17, 9 + y, 14, 10, dk);
+    R(19, 12 + y, 3, 2, lv); R(26, 12 + y, 3, 2, lv); R(20, 12 + y, 1, 1, C.w); R(27, 12 + y, 1, 1, C.w);
+    R(20, 16 + y, 8, 1, f ? v : pd);
+    // mahkota kode
+    R(16, 2 + y, 2, 3, lv); R(22, 1 + y, 4, 4, lv); R(30, 2 + y, 2, 3, lv); R(23, 2 + y, 2, 1, C.w); R(16, 4 + y, 16, 1, v);
+    // orb data melayang
+    R(0, 9 + (f ? 2 : 0), 4, 4, lv); R(1, 10 + (f ? 2 : 0), 1, 1, C.w);
+    R(44, 9 + (f ? 0 : 2), 4, 4, lv); R(45, 10 + (f ? 0 : 2), 1, 1, C.w);
+  }, '#120814');
+}
+function authorReal() { // Author asli: jas putih, kacamata, membawa laptop
+  return spr(32, 32, R => {
+    R(12, 26, 3, 4, C.dgr); R(17, 26, 3, 4, C.dgr); R(11, 30, 4, 2, C.k); R(17, 30, 4, 2, C.k);
+    R(9, 14, 14, 13, C.w); R(9, 24, 14, 3, C.lgr); R(15, 14, 2, 12, C.lvio); R(9, 14, 14, 1, C.lgr);
+    R(6, 15, 3, 9, C.w); R(23, 15, 3, 9, C.w); R(6, 22, 3, 2, C.lgr); R(23, 22, 3, 2, C.lgr);
+    R(10, 13, 12, 2, C.vio);
+    R(8, 19, 16, 7, C.gr); R(9, 20, 14, 5, C.dgr); R(10, 21, 12, 3, C.c); R(11, 21, 4, 1, C.w); R(8, 25, 16, 1, C.lgr);
+    R(6, 24, 3, 2, C.skin); R(23, 24, 3, 2, C.skin);
+    R(11, 3, 10, 10, C.skin); R(11, 12, 10, 1, C.skinD);
+    R(10, 1, 12, 3, C.dbr); R(10, 3, 2, 5, C.dbr); R(20, 3, 2, 4, C.dbr); R(13, 0, 6, 1, C.dbr);
+    R(12, 7, 3, 2, C.k); R(17, 7, 3, 2, C.k); R(15, 7, 2, 1, C.k); R(13, 7, 1, 1, C.c); R(18, 7, 1, 1, C.c);
+    R(14, 11, 4, 1, C.skinD);
+  });
+}
+// isi poligon per pixel (tanpa anti-alias) & garis pixel, untuk sayap naga
+function fillPoly(R, pts, col) {
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  for (let y = Math.min(...ys); y <= Math.max(...ys); y++) for (let x = Math.min(...xs); x <= Math.max(...xs); x++) {
+    const px = x + .5, py = y + .5; let inside = false;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const [xi, yi] = pts[i], [xj, yj] = pts[j];
+      if ((yi > py) !== (yj > py) && px < (xj - xi) * (py - yi) / (yj - yi) + xi) inside = !inside;
+    }
+    if (inside) R(x, y, 1, 1, col);
+  }
+}
+function pline(R, x0, y0, x1, y1, col) {
+  const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) || 1;
+  for (let i = 0; i <= n; i++) R(Math.round(x0 + (x1 - x0) * i / n), Math.round(y0 + (y1 - y0) * i / n), 1, 1, col);
+}
+// naga Kali: naga Eropa biru (4 kaki, sayap kelelawar, tanduk, ekor berujung sekop), menghadap kanan. f = kepakan sayap
+function kaliDragon(f) {
+  return spr(50, 38, R0 => {
+    const R = (x, y, w, h, c) => R0(x + 1, y + 1, w, h, c);
+    const b = C.b, d = C.db, l = C.lb, m = '#2b4a9e', bel = '#9fc8ff', hn = C.lgr;
+    const wing = (dx, dy, col, bone) => {
+      const P = f ? [[27, 18], [22, 6], [12, 0], [14, 8], [16, 14], [18, 12], [20, 16], [22, 14], [24, 18]]
+                  : [[27, 18], [18, 11], [5, 13], [8, 19], [12, 21], [15, 20], [18, 23], [21, 21], [24, 21]];
+      const pts = P.map(([x, y]) => [x + dx + 1, y + dy + 1]);
+      fillPoly(R0, pts, col);
+      const [s0, w0, t0] = pts;
+      pline(R0, s0[0], s0[1], w0[0], w0[1], bone); pline(R0, w0[0], w0[1], t0[0], t0[1], bone);
+      for (const k of [3, 5, 7]) pline(R0, w0[0], w0[1], pts[k][0], pts[k][1], bone);
+    };
+    wing(5, -1, d, '#1e2a55'); // sayap jauh (di belakang badan)
+    // kaki sisi jauh (lebih gelap)
+    R(20, 28, 3, 5, d); R(20, 33, 4, 2, d); R(31, 28, 3, 5, d); R(31, 33, 4, 2, d);
+    // ekor melengkung + ujung sekop
+    R(10, 24, 6, 4, b); R(5, 25, 6, 3, b); R(2, 23, 4, 3, b); R(1, 20, 2, 4, b); R(5, 27, 6, 1, d);
+    fillPoly(R0, [[1, 17], [6, 20], [2, 24]], l);
+    // badan
+    R(15, 19, 18, 10, b); R(14, 21, 20, 7, b); R(17, 26, 14, 3, bel); R(15, 19, 18, 1, l);
+    for (let x = 15; x <= 30; x += 3) R(x, 17, 2, 2, hn);
+    // kaki sisi dekat + cakar
+    R(15, 27, 4, 6, b); R(14, 33, 5, 2, b); R(27, 27, 3, 6, b); R(27, 33, 4, 2, b); R(16, 27, 2, 3, m);
+    for (const x of [14, 16, 18, 27, 29, 30, 20, 23, 31, 34]) R(x, 35, 1, 1, C.w);
+    // leher
+    R(31, 14, 4, 7, b); R(33, 11, 4, 5, b); R(35, 9, 3, 4, b); R(34, 14, 2, 6, bel); R(36, 11, 1, 3, bel);
+    R(31, 13, 2, 2, hn); R(34, 10, 2, 1, hn);
+    // kepala: moncong, rahang, mata, lubang hidung, dua tanduk melengkung ke belakang
+    R(36, 6, 8, 6, b); R(43, 8, 4, 4, b); R(40, 11, 6, 2, d); R(36, 6, 7, 1, l);
+    R(38, 8, 2, 1, C.c); R(39, 8, 1, 1, C.w); R(45, 8, 1, 1, C.k); R(42, 11, 4, 1, C.k); R(45, 12, 1, 1, C.w);
+    R(36, 4, 2, 2, hn); R(34, 3, 2, 1, hn); R(33, 2, 1, 1, hn); R(39, 4, 2, 2, hn); R(38, 2, 1, 2, hn);
+    wing(0, 0, l, d); // sayap dekat
+  });
+}
+// ikon Lencana Kali (16x16): lencana bundar biru dengan siluet naga
+function kaliBadge() {
+  return spr(16, 16, R => {
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const r = Math.hypot(x - 7.5, y - 7.5);
+      if (r < 7.4) R(x, y, 1, 1, r > 6 ? C.b : r > 5.3 ? C.lb : C.db);
+    }
+    const c = C.c;
+    R(4, 8, 5, 2, c); R(3, 10, 2, 1, c); R(2, 9, 1, 1, c); R(5, 10, 1, 2, c); R(8, 10, 1, 2, c);
+    R(8, 6, 2, 3, c); R(9, 5, 3, 2, c); R(12, 6, 1, 1, c); R(9, 4, 1, 1, C.w); R(11, 5, 1, 1, C.k);
+    R(5, 5, 1, 3, c); R(6, 4, 1, 4, c); R(7, 6, 1, 2, c); R(4, 4, 1, 1, C.w);
+  }, '#0d1a3a');
+}
+
 // ---------------- OBJEK DUNGEON ----------------
 const DCOL = [C.c, C.vio, C.lg, C.r]; // warna aksen per tema dungeon
 function dhole(v) { // lubang tangga turun di overworld
@@ -654,11 +764,14 @@ function buildSprites() {
     bit: person({ shirt: C.r, shirtL: C.o, pants: C.db, hair: C.br }),
     byte: person({ shirt: C.b, shirtL: C.lb, pants: C.dgr, hair: C.y }),
     john: person({ shirt: '#262b44', shirtL: C.dgr, pants: C.dgr, hair: C.dbr, tophat: '#2e2440', scarf: C.r, mustache: C.dbr, monocle: true }),
+    author: authorReal(),
   };
+  SPR.kali = { r: [kaliDragon(0), kaliDragon(1)] }; SPR.kali.l = SPR.kali.r.map(flipH);
+  SPR.badge = { kali: kaliBadge() };
 
   const mk = fn => { const a = [fn(0), fn(1)]; return { r: a, l: a.map(flipH) }; };
   SPR.mon = { slime: mk(slime), worm: mk(worm), bug: mk(bug), shade: mk(shade), frog: mk(frog), trojan: mk(trojan), golem: mk(golem), warden: mk(warden),
-    wormking: mk(wormking), crystalroot: mk(crystalroot), phishqueen: mk(phishqueen), ransomlord: mk(ransomlord) };
+    wormking: mk(wormking), crystalroot: mk(crystalroot), phishqueen: mk(phishqueen), ransomlord: mk(ransomlord), author: mk(authorBoss) };
   SPR.monW = {};
   for (const k in SPR.mon) SPR.monW[k] = { r: SPR.mon[k].r.map(whiteOf), l: SPR.mon[k].l.map(whiteOf) };
   SPR.item = itemIcons();

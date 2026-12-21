@@ -267,3 +267,18 @@ body{font-family:'VT323',ui-monospace,Consolas,monospace;font-size:20px;user-sel
 .sgrid .sk canvas{width:24px;height:24px;image-rendering:pixelated}
 .sgrid .sk.off canvas{filter:grayscale(1);opacity:.4}
 .sgrid .sk.eqd{border-color:#9d65d8;background:#2a1a3e}
+/* cutscene layar hitam (contoh: 15 HARI KEMUDIAN...) */
+#cine{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#05030a;opacity:0;transition:opacity 1.2s ease;pointer-events:none;text-align:center;padding:16px}
+#cine.on{opacity:1}
+#cine .ct{font-family:'Press Start 2P',monospace;font-size:clamp(16px,3vw,30px);color:#f4f4f4;letter-spacing:3px;text-shadow:0 0 18px #9d65d8;opacity:0;transition:opacity 1s ease .9s}
+#cine .cs{font-size:24px;color:#c38cff;margin-top:16px;opacity:0;transition:opacity 1s ease 1.6s}
+#cine.on .ct,#cine.on .cs{opacity:1}
+/* slot LENCANA di Profile */
+.pbadge{margin-left:auto;display:flex;gap:10px;align-items:center;border:2px solid #333c57;background:#1a1c2c;padding:6px 12px;opacity:.5}
+.pbadge.on{opacity:1;border-color:#41a6f6;box-shadow:0 0 12px rgba(65,166,246,.35)}
+.pstat .pbadge canvas{width:40px;height:40px}
+.pbadge:not(.on) canvas{filter:grayscale(1) brightness(.6)}
+.pbadge .bl{font-family:'Press Start 2P',monospace;font-size:8px;color:#73eff7}
+.pbadge .bn{font-size:20px;color:#f4f4f4;line-height:1.1}
+.pbadge .bs{font-size:15px;color:#94b0c2;max-width:180px}
+.pbadge.on .bs{color:#a7f070}
