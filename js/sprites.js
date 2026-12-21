@@ -464,6 +464,33 @@ function authorBoss(f) {
     for (const s of [1, -1]) { const X = x => Math.round(28 + (x - 28) * s); for (const k of [-2, 0, 2]) R(X(11.6 + k * 1.3) - (s < 0 ? 1 : 0), 49 + y, 1, 1, '#b88cf0'); } // kuku bercahaya
   });
 }
+// kepala naga hydra (skill): kepala naga hijau menghadap kanan, leher menempel di titik (2.5, 8.5). open = rahang terbuka
+const HYDRA_PAL = ['#101018', '#0f3d2a', '#1d6b3a', '#38b764', '#a7f070', '#e8ffd0', '#ffffff', '#c8ccd8', '#8a8fa8', '#b13e53', '#ffcd75'];
+function hydraHead(open) {
+  return pxSpr(18, 15, layer => {
+    const L = d => layer(g => { g.translate(0, 1); d(g); });
+    const horn = g => lgrad(g, 0, 0, 8, 5, [[0, '#ffffff'], [1, '#8a8fa8']]);
+    L(g => { g.fillStyle = horn(g); g.beginPath(); g.moveTo(7.6, 3.6); g.quadraticCurveTo(6, 1.2, 4, .2); g.quadraticCurveTo(7.2, .8, 9.2, 3.4); g.fill(); }); // tanduk jauh
+    L(g => {
+      if (open) poly(g, [[6, 7.4], [16, 6.8], [14.6, 11], [5, 9.2]], '#b13e53'); // isi mulut
+      g.fillStyle = lgrad(g, 0, 7.5, 0, 12, [[0, '#38b764'], [1, '#1d6b3a']]); g.beginPath(); // rahang bawah
+      if (open) { g.moveTo(4, 8.2); g.lineTo(15, 10.8); g.quadraticCurveTo(15.6, 11.7, 14.6, 12); g.lineTo(6, 11); g.quadraticCurveTo(3.6, 10.4, 4, 8.2); }
+      else { g.moveTo(4, 8); g.lineTo(15.8, 7.4); g.quadraticCurveTo(16.4, 8.2, 15.4, 8.8); g.lineTo(6, 9.6); g.quadraticCurveTo(3.6, 9.6, 4, 8); }
+      g.fill();
+      g.fillStyle = lgrad(g, 0, 2.4, 0, 9, [[0, '#a7f070'], [.4, '#38b764'], [1, '#1d6b3a']]); g.beginPath(); // tengkorak & moncong
+      g.moveTo(2, 4.8); g.bezierCurveTo(3, 2.6, 6, 2.2, 9, 3); g.quadraticCurveTo(13, 4, 16.6, 5.8); g.quadraticCurveTo(17.2, 6.8, 16.4, 7.2);
+      g.lineTo(10, 7.6); g.quadraticCurveTo(6, 8.4, 3.5, 8.8); g.quadraticCurveTo(1.5, 7.8, 2, 4.8); g.fill();
+      g.strokeStyle = '#0f3d2a'; g.lineWidth = 1; g.beginPath(); g.moveTo(6.6, 3.6); g.quadraticCurveTo(8.4, 3, 10.4, 4.2); g.stroke(); // alis
+      poly(g, [[3, 8], [.4, 10.4], [3.8, 9.6]], '#1d6b3a'); // sirip pipi
+    });
+    L(g => { g.fillStyle = horn(g); g.beginPath(); g.moveTo(5.6, 4.2); g.quadraticCurveTo(3.4, 1.8, .6, .6); g.quadraticCurveTo(4.4, 1, 7.4, 3.8); g.fill(); }); // tanduk dekat
+  }, HYDRA_PAL, R => {
+    R(8, 5, 2, 1, '#ffcd75'); R(9, 5, 1, 1, '#101018'); // mata kuning
+    R(15, 6, 1, 1, '#101018'); // lubang hidung
+    if (open) { R(11, 8, 1, 1, '#ffffff'); R(13, 8, 1, 1, '#ffffff'); R(12, 10, 1, 1, '#ffffff'); R(14, 11, 1, 1, '#ffffff'); }
+    else { R(10, 9, 1, 1, '#ffffff'); R(13, 8, 1, 1, '#ffffff'); }
+  });
+}
 // ikon Lencana Kali (16x16): lencana bundar biru dengan siluet naga
 function kaliBadge() {
   return spr(16, 16, R => {
@@ -893,6 +920,7 @@ function buildSprites() {
   };
   SPR.kali = { r: [0, 1, 2, 3].map(kaliDragon) }; SPR.kali.l = SPR.kali.r.map(flipH);
   SPR.badge = { kali: kaliBadge() };
+  SPR.hydra = [hydraHead(false), hydraHead(true)];
 
   const mk = fn => { const a = [fn(0), fn(1)]; return { r: a, l: a.map(flipH) }; };
   SPR.mon = { slime: mk(slime), worm: mk(worm), bug: mk(bug), shade: mk(shade), frog: mk(frog), trojan: mk(trojan), golem: mk(golem), warden: mk(warden),

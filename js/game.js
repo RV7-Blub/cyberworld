@@ -1324,7 +1324,7 @@ const SKILLS = {
   ping: { name: 'Ping Flood', cpu: 10, cd: 5, col: C.c, dmg: .6, desc: 'Rentetan 12 paket cepat menyebar ke depan.' },
   nmap: { name: 'Scan Radar', cpu: 15, cd: 10, col: C.lg, rad: 160, desc: 'Radar besar mendeteksi malware dan box di sekitar. Malware ditandai (+30% damage, Rootkit Shade terlihat), box diberi label gemboknya, Trojan yang menyamar ketahuan. Tanpa damage.' },
   netcat: { name: 'Reverse Shell', cpu: 12, cd: 7, col: C.lb, dmg: 2.2, dist: 70, desc: 'Menerjang ke depan menembus malware, meninggalkan garis koneksi yang melukai.' },
-  hydra: { name: 'Naga 7 Kepala', cpu: 25, cd: 14, col: C.y, dmg: 1.4, len: 110, spread: .7, desc: 'Naga berkepala tujuh muncul dan menyembur ke depan. Damage area berbentuk kerucut, kena 3 kali.' },
+  hydra: { name: 'Naga 7 Kepala', cpu: 25, cd: 14, col: C.y, dmg: 2.4, len: 70, spread: .7, desc: 'Tujuh kepala naga muncul dan menyemburkan api ke depan. Jangkauan pendek tapi damage besar, area kerucut, kena 3 kali.' },
   john: { name: 'The Ripper', cpu: 25, cd: 16, col: C.r, dmg: 4.5, rad: 34, desc: 'John muncul sebentar dan mencakar tiga kali di depanmu. Damage tinggi di area kecil.' },
   wireshark: { name: 'Sirip Hiu', cpu: 20, cd: 18, col: C.lb, dmg: 2.6, spd: 150, range: 210, desc: 'Sirip hiu melaju ke depan menembus malware. Tiap malware yang kena memberimu +6 CPU.' },
   hashcat: { name: 'Kucing GPU', cpu: 30, cd: 20, col: C.o, dmg: 3, n: 5, range: 130, desc: 'Kucing GPU melompat berantai ke 5 malware terdekat.' },
@@ -1415,22 +1415,27 @@ const SKILL_FX = {
       }
     }, (b, cx, cy, a) => {
       const k = Math.min(1, a.t / .35), out = a.t > a.dur - .25 ? (a.dur - a.t) / .25 : 1, L = s.len * .5 * k * out;
-      const bx = G.p.x + Math.cos(a0) * 6, by = G.p.y - 8; a.heads = [];
-      b.fillStyle = C.dg; b.beginPath(); b.arc(bx - cx, by - cy, 6 * k, 0, Math.PI * 2); b.fill();
+      const bx = G.p.x + Math.cos(a0) * 6, by = G.p.y - 8, open = a.t > .4 && a.t < .95; a.heads = [];
+      const necks = [];
       for (let i = 0; i < 7; i++) {
-        const an = a0 + (i - 3) / 3 * s.spread, wob = Math.sin(a.t * 14 + i * 1.7) * 2;
-        const hx = bx + Math.cos(an) * L, hy = by + Math.sin(an) * L + wob;
+        const an = a0 + (i - 3) / 3 * s.spread * 1.45, wob = Math.sin(a.t * 14 + i * 1.7) * 1.5, Li = L * (i % 2 ? .72 : 1); // kepala berselang panjang-pendek supaya tidak menumpuk
+        const hx = bx + Math.cos(an) * Li, hy = by + Math.sin(an) * Li + wob;
         const qx = bx + Math.cos(a0) * L * .35, qy = by + Math.sin(a0) * L * .35 - 8;
-        b.beginPath(); b.moveTo(bx - cx, by - cy); b.quadraticCurveTo(qx - cx, qy - cy, hx - cx, hy - cy);
-        b.strokeStyle = C.dg; b.lineWidth = 4; b.stroke(); b.strokeStyle = C.g; b.lineWidth = 2; b.stroke();
-        b.save(); b.translate(Math.round(hx - cx), Math.round(hy - cy)); b.rotate(an);
-        const R = (x, y, w, h, c) => { b.fillStyle = c; b.fillRect(x, y, w, h); };
-        const open = a.t > .4 && a.t < .95;
-        R(-2, -3, 7, 6, C.g); R(5, -3, 4, 3, C.lg); R(5, open ? 1 : 0, 4, 2, C.g);
-        if (open) R(5, -1, 3, 2, C.r);
-        R(1, -2, 2, 1, C.y); R(-2, -4, 2, 1, C.lg); R(1, -4, 2, 1, C.lg);
-        b.restore();
-        a.heads.push([hx + Math.cos(an) * 8, hy + Math.sin(an) * 8, an]);
+        const pts = []; for (let j = 0; j <= 14; j++) { const t = j / 14, u = 1 - t; pts.push([u * u * bx + 2 * u * t * qx + t * t * hx, u * u * by + 2 * u * t * qy + t * t * hy, (3.4 - t * 1.6) * Math.min(1, k * 1.5)]); }
+        necks.push({ an, hx, hy, pts });
+      }
+      const disc = (x, y, r, c) => { b.fillStyle = c; b.beginPath(); b.arc(Math.round(x - cx), Math.round(y - cy), Math.max(.5, r), 0, Math.PI * 2); b.fill(); };
+      for (const n of necks) for (const [x, y, r] of n.pts) disc(x, y, r + 1, '#101018'); // outline leher
+      disc(bx, by + 2, 6 * k + 1, '#101018');
+      for (const n of necks) for (const [x, y, r] of n.pts) disc(x, y, r, '#1d6b3a');
+      for (const n of necks) for (const [x, y, r] of n.pts.slice(0, -2)) disc(x, y - r * .35, r * .5, '#38b764'); // kilau sisik
+      disc(bx, by + 2, 6 * k, '#1d6b3a'); disc(bx - 1, by + 1, 3.5 * k, '#38b764'); // badan naga
+      if (k > .5) for (let i = -1; i <= 1; i++) { const x = Math.round(bx + i * 3 - cx), y = Math.round(by - 3 + Math.abs(i) - cy); b.fillStyle = '#101018'; b.fillRect(x - 1, y - 2, 3, 3); b.fillStyle = '#e8ffd0'; b.fillRect(x, y - 1, 1, 2); } // duri punggung
+      const img = SPR.hydra[open ? 1 : 0];
+      for (const n of [...necks.filter((_, i) => i % 2), ...necks.filter((_, i) => !(i % 2))]) {
+        b.save(); b.translate(Math.round(n.hx - cx), Math.round(n.hy - cy)); b.rotate(n.an); if (Math.cos(n.an) < 0) b.scale(1, -1);
+        b.globalAlpha = Math.min(1, k * 1.5); b.drawImage(img, -3, -9); b.restore();
+        a.heads.push([n.hx + Math.cos(n.an) * 14, n.hy + Math.sin(n.an) * 14, n.an]);
       }
     });
   },
