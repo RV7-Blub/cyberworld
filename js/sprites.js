@@ -765,59 +765,89 @@ function coin(R, rim, face, shine) {
   R(3, 6, 1, 3, shine); R(5, 3, 2, 1, shine); R(4, 4, 1, 1, shine);
 }
 // ---------------- IKON SKILL (tools) ----------------
+// ikon skill tools: "lencana tool" terminal 16x16 (bingkai warna khas tool, latar gelap), simbolnya mewakili fungsi asli tool
 function skillIcons() {
-  const HAT = '#2e2440';
+  const K = '#101018', BG = '#161a2b', BGH = '#1f2438';
+  const badge = (col, colD, fn) => spr(16, 16, R => {
+    R(1, 0, 14, 1, K); R(1, 15, 14, 1, K); R(0, 1, 1, 14, K); R(15, 1, 1, 14, K); // outline, sudut membulat
+    R(1, 1, 14, 1, col); R(1, 1, 1, 14, col); R(1, 14, 14, 1, colD); R(14, 2, 1, 13, colD); // bingkai
+    R(2, 2, 12, 12, BG); R(2, 2, 12, 1, BGH);
+    const P = (x, y, c) => { if (x >= 2 && x <= 13 && y >= 2 && y <= 13) R(x, y, 1, 1, c); };
+    fn(R, P);
+  }, null);
+  const ring = (P, cx, cy, r, col, keep = () => true) => { for (let y = 2; y <= 13; y++) for (let x = 2; x <= 13; x++) if (Math.abs(Math.hypot(x - cx, y - cy) - r) < .55 && keep(x, y)) P(x, y, col); };
   return {
-    ping: spr(16, 16, R => { // sinyal memancar
-      R(7, 7, 2, 2, C.w);
-      R(5, 4, 6, 1, C.c); R(5, 11, 6, 1, C.c); R(4, 5, 1, 6, C.c); R(11, 5, 1, 6, C.c);
-      R(4, 1, 8, 1, C.lb); R(4, 14, 8, 1, C.lb); R(1, 4, 1, 8, C.lb); R(14, 4, 1, 8, C.lb);
-      for (const [x, y] of [[3, 2], [2, 3], [12, 2], [13, 3], [2, 12], [3, 13], [12, 13], [13, 12]]) R(x, y, 1, 1, C.lb);
+    ping: badge(C.c, '#2a8a96', (R, P) => { // ICMP echo: titik sinyal dengan gelombang yang memantul
+      ring(P, 7.5, 7.5, 5.3, '#2f56b8'); ring(P, 7.5, 7.5, 3.2, C.c);
+      R(7, 7, 2, 2, C.w); R(8, 7, 1, 1, C.c);
     }),
-    nmap: spr(16, 16, R => { // radar
-      R(4, 1, 8, 14, C.dg); R(1, 4, 14, 8, C.dg); R(2, 2, 12, 12, C.dg);
-      R(8, 2, 1, 12, C.g); R(2, 8, 12, 1, C.g);
-      for (let i = 0; i < 6; i++) R(8 + i, 8 - i, 1, 1, C.lg);
-      R(5, 5, 1, 1, C.y); R(11, 10, 1, 1, C.r); R(4, 11, 1, 1, C.y);
+    nmap: badge(C.lg, '#38b764', (R, P) => { // mata pemindai dengan crosshair
+      R(7, 2, 2, 2, C.lg); R(7, 12, 2, 2, C.lg); R(2, 7, 1, 2, C.lg); R(13, 7, 1, 2, C.lg);
+      const eye = [[5, 4, 10], [4, 5, 11], [3, 6, 12], [3, 7, 12], [3, 8, 12], [3, 9, 12], [4, 10, 11], [5, 11, 10]];
+      for (const [x0, y, x1] of eye) R(x0, y, x1 - x0 + 1, 1, '#d8e4e8');
+      R(5, 4, 6, 1, '#1d6b3a'); R(4, 5, 1, 1, '#1d6b3a'); R(11, 5, 1, 1, '#1d6b3a'); // kelopak
+      for (let y = 5; y <= 10; y++) for (let x = 5; x <= 10; x++) { const d = Math.hypot(x - 7.5, y - 7.5); if (d < 2.6) R(x, y, 1, 1, d < 1.2 ? K : d < 2 ? C.g : '#1d6b3a'); }
+      R(6, 6, 1, 1, C.w); // kilau
     }),
-    netcat: spr(16, 16, R => { // kepala kucing biru + kabel
-      R(3, 2, 2, 3, C.lb); R(10, 2, 2, 3, C.lb); R(3, 5, 9, 7, C.lb); R(4, 4, 7, 1, C.lb);
-      R(5, 7, 2, 2, C.k); R(8, 7, 2, 2, C.k); R(5, 7, 1, 1, C.c); R(8, 7, 1, 1, C.c); R(7, 10, 1, 1, C.r);
-      R(12, 9, 2, 1, C.lgr); R(13, 10, 1, 4, C.lgr); R(12, 13, 3, 2, C.y);
+    netcat: badge(C.lb, C.b, (R, P) => { // dua ujung kabel tersambung + panah dua arah (koneksi TCP mentah)
+      R(5, 3, 5, 1, C.c); P(9, 2, C.c); P(10, 3, C.c); P(9, 4, C.c); // panah kanan
+      R(6, 12, 5, 1, C.c); P(6, 11, C.c); P(5, 12, C.c); P(6, 13, C.c); // panah kiri
+      R(2, 6, 3, 4, C.lgr); R(2, 6, 3, 1, C.w); R(2, 9, 3, 1, C.gr); R(5, 6, 2, 1, C.y); R(5, 9, 2, 1, C.y); // colokan
+      R(10, 6, 4, 4, C.gr); R(10, 6, 4, 1, C.lgr); R(10, 7, 1, 1, K); R(10, 8, 1, 1, K); // soket
+      P(8, 7, C.w); P(7, 8, C.c); P(9, 8, C.c); // percikan koneksi
     }),
-    hydra: spr(16, 16, R => { // tiga kepala naga
-      R(2, 13, 12, 3, C.dg);
-      R(3, 8, 2, 6, C.g); R(7, 5, 2, 9, C.g); R(11, 8, 2, 6, C.g);
-      for (const [x, y] of [[1, 5], [6, 2], [10, 5]]) { R(x, y, 4, 3, C.g); R(x + 4, y + 1, 1, 2, C.lg); R(x + 2, y, 1, 1, C.y); R(x, y - 1, 1, 1, C.lg); }
+    hydra: badge(C.g, '#1d6b3a', (R, P) => { // tiga kepala naga dari satu badan (brute force paralel)
+      const neck = (x0, y0, x1, y1) => { const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)); for (let i = 0; i <= n; i++) { const x = Math.round(x0 + (x1 - x0) * i / n), y = Math.round(y0 + (y1 - y0) * i / n); P(x, y, '#1d6b3a'); P(x + 1, y, C.g); } };
+      R(2, 11, 3, 3, '#1d6b3a'); R(3, 11, 2, 2, C.g); P(2, 10, C.w); // badan berduri
+      neck(3, 11, 6, 5); neck(4, 11, 7, 9); neck(4, 12, 5, 12);
+      const head = (x, y) => {
+        R(x + 1, y, 3, 1, C.lg); R(x, y + 1, 6, 1, C.g); P(x + 2, y + 1, C.y); P(x + 5, y + 1, C.lg);
+        R(x + 1, y + 2, 3, 1, '#1d6b3a'); P(x + 4, y + 2, '#b13e53'); P(x + 5, y + 2, C.w); // rahang terbuka + gigi
+        P(x, y, C.w); P(x - 1, y - 1, C.w); // tanduk
+      };
+      head(7, 3); head(8, 7); head(6, 11);
     }),
-    john: spr(16, 16, R => { // topi tinggi John + bekas cakaran
-      R(4, 2, 8, 8, HAT); R(2, 10, 12, 2, HAT); R(4, 8, 8, 1, C.r); R(5, 3, 1, 5, '#4a3b66');
-      for (const k of [0, 3, 6]) for (let i = 0; i < 10; i++) R(4 + k + ((9 - i) >> 1), 3 + i, 1, 1, i % 3 ? C.r : C.w);
+    john: badge(C.r, '#7a2234', (R, P) => { // kunci membobol password ***
+      for (const x of [3, 7, 11]) { const c = x === 7 ? C.r : C.w; for (const [dx, dy] of [[0, 0], [2, 0], [1, 1], [0, 2], [2, 2]]) P(x + dx, 3 + dy, c); } // *** (yang merah sudah ketemu)
+      for (let y = 7; y <= 12; y++) for (let x = 2; x <= 7; x++) { const d = Math.hypot(x - 4.5, y - 9.5); if (d < 2.8) R(x, y, 1, 1, d < 1.2 ? BG : d < 2 ? C.y : '#b07820'); }
+      R(7, 9, 6, 1, C.y); R(7, 10, 6, 1, '#b07820'); R(10, 11, 1, 2, C.y); R(12, 11, 1, 2, C.y); // batang & gigi kunci
+      P(3, 8, C.w);
     }),
-    wireshark: spr(16, 16, R => { // sirip hiu di atas ombak
-      for (let i = 0; i < 9; i++) { const w = Math.round(i * .7) + 1; R(10 - w + 1, 2 + i, w, 1, C.lgr); }
-      R(10, 2, 1, 9, C.w);
-      R(0, 11, 16, 5, C.b); R(0, 11, 16, 1, C.lb); R(2, 10, 2, 1, C.lb); R(12, 10, 3, 1, C.lb); R(6, 13, 3, 1, C.lb);
+    wireshark: badge(C.lb, '#29366f', (R, P) => { // sirip hiu di atas aliran paket
+      for (let y = 3; y <= 9; y++) { const w = y - 2; R(10 - w, y, w, 1, '#94b0c2'); R(10, y, 1, 1, y < 9 ? '#5d7590' : '#94b0c2'); P(10 - w, y, C.w); }
+      R(4, 9, 7, 1, '#5d7590');
+      const wv = [11, 10, 10, 11, 12, 12, 11, 10, 10, 11, 12, 12];
+      wv.forEach((y, i) => { P(2 + i, y, C.c); if (i % 4 === 1) P(2 + i, 13, C.lb); });
     }),
-    hashcat: spr(16, 16, R => { // kucing oranye bertanda #
-      R(3, 2, 2, 2, C.o); R(9, 2, 2, 2, C.o); R(3, 4, 8, 5, C.o); R(4, 6, 1, 1, C.k); R(9, 6, 1, 1, C.k); R(6, 7, 2, 1, C.r);
-      R(4, 9, 8, 6, C.o); R(12, 11, 2, 1, C.o); R(13, 8, 1, 3, C.o);
-      R(6, 10, 1, 4, C.w); R(9, 10, 1, 4, C.w); R(5, 11, 5, 1, C.w); R(5, 13, 5, 1, C.w);
+    hashcat: badge(C.o, '#b13e53', (R, P) => { // kepala kucing bersudut dengan tanda # (cracking hash)
+      const o = '#c8622e', ol = C.o, od = '#8a3a1c';
+      R(3, 2, 2, 3, o); P(3, 2, ol); R(11, 2, 2, 3, o); P(12, 2, ol); P(4, 3, od); P(11, 3, od);
+      R(3, 4, 10, 7, o); R(4, 11, 8, 1, o); R(5, 12, 6, 1, od); R(3, 4, 10, 1, ol); R(3, 10, 1, 1, od); R(12, 10, 1, 1, od);
+      R(6, 4, 1, 4, C.w); R(9, 4, 1, 4, C.w); R(5, 5, 6, 1, C.w); R(5, 7, 6, 1, C.w); // #
+      R(4, 9, 2, 1, C.y); R(10, 9, 2, 1, C.y); P(5, 9, K); P(10, 9, K); // mata sipit
+      P(7, 10, '#b13e53'); P(8, 10, '#b13e53'); P(7, 11, od); P(8, 11, od); // hidung
+      P(2, 8, C.w); P(13, 8, C.w); P(2, 9, C.lgr); P(13, 9, C.lgr); // kumis
     }),
-    sqlmap: spr(16, 16, R => { // database + jarum injeksi
-      R(2, 4, 10, 10, C.g); R(3, 3, 8, 1, C.lg); R(2, 4, 10, 1, C.lg); R(2, 7, 10, 1, C.dg); R(2, 10, 10, 1, C.dg); R(3, 14, 8, 1, C.g);
-      for (let i = 0; i < 5; i++) R(10 + i, 5 - i, 1, 1, C.lgr); R(14, 0, 2, 1, C.lgr); R(9, 6, 1, 1, C.r); R(8, 7, 1, 1, C.r);
+    sqlmap: badge(C.y, '#b07820', (R, P) => { // tabung database ditusuk jarum suntik (SQL injection)
+      R(3, 5, 7, 8, C.b); R(4, 4, 5, 1, C.lb); R(3, 5, 7, 1, C.lb); R(3, 5, 1, 8, '#29366f'); R(8, 6, 1, 6, C.lb);
+      R(3, 8, 7, 1, '#29366f'); R(3, 11, 7, 1, '#29366f'); R(4, 13, 5, 1, '#29366f');
+      for (let i = 0; i < 4; i++) { P(10 + i, 5 - i, C.w); P(11 + i, 5 - i, C.lgr); P(11 + i, 6 - i, '#b13e53'); } // tabung suntik
+      P(13, 2, C.lgr); P(9, 6, C.lgr); P(8, 7, C.w); P(7, 8, '#b13e53'); P(6, 9, '#b13e53'); // jarum & cairan masuk
     }),
-    'aircrack-ng': spr(16, 16, R => { // sinyal WiFi yang retak
-      R(7, 12, 2, 2, C.w);
-      R(5, 10, 6, 1, C.w); R(4, 11, 1, 1, C.w); R(11, 11, 1, 1, C.w);
-      R(4, 7, 8, 1, C.c); R(3, 8, 1, 1, C.c); R(12, 8, 1, 1, C.c); R(2, 9, 1, 1, C.c); R(13, 9, 1, 1, C.c);
-      R(3, 4, 10, 1, C.lb); R(2, 5, 1, 1, C.lb); R(13, 5, 1, 1, C.lb); R(1, 6, 1, 1, C.lb); R(14, 6, 1, 1, C.lb);
-      R(9, 2, 1, 2, C.r); R(8, 4, 1, 2, C.r); R(9, 6, 1, 2, C.r); R(8, 8, 1, 2, C.r);
+    'aircrack-ng': badge(C.c, '#2a8a96', (R, P) => { // sinyal WiFi retak tersambar petir
+      const crack = [[9, 2], [9, 3], [8, 4], [8, 5], [9, 6], [9, 7], [8, 8], [8, 9]];
+      const safe = (x, y) => !crack.some(([cx, cy]) => cx === x && Math.abs(cy - y) <= 0) && y <= 11;
+      ring(P, 7.5, 12, 7.4, '#2f56b8', safe); ring(P, 7.5, 12, 5.2, C.lb, safe); ring(P, 7.5, 12, 3, C.c, safe);
+      R(7, 11, 2, 2, C.w);
+      for (const [x, y] of crack) P(x, y, C.r); P(10, 3, C.y); P(7, 5, C.y);
     }),
-    metasploit: spr(16, 16, R => { // ledakan exploit
-      R(6, 1, 4, 14, C.r); R(1, 6, 14, 4, C.r); R(3, 3, 10, 10, C.r);
-      R(5, 5, 6, 6, C.o); R(7, 7, 2, 2, C.y); R(7, 2, 2, 2, C.o); R(2, 7, 2, 2, C.o); R(12, 7, 2, 2, C.o); R(7, 12, 2, 2, C.o);
+    metasploit: badge(C.r, '#7a2234', (R, P) => { // perisai ditembus petir merah (exploit + payload)
+      const sh = [[4, 3, 11], [3, 4, 12], [3, 5, 12], [3, 6, 12], [3, 7, 12], [3, 8, 12], [4, 9, 11], [5, 10, 10], [6, 11, 9], [7, 12, 8]];
+      for (const [x0, y, x1] of sh) { R(x0, y, x1 - x0 + 1, 1, '#2e3450'); P(x0, y, C.lgr); P(x1, y, C.gr); }
+      R(4, 3, 8, 1, C.lgr);
+      const bolt = [[10, 2], [9, 3], [9, 4], [8, 4], [8, 5], [7, 6], [8, 6], [9, 6], [8, 7], [8, 8], [7, 9], [7, 10], [6, 11], [6, 12]];
+      for (const [x, y] of bolt) { P(x - 1, y, C.r); P(x, y, C.y); }
+      P(10, 2, C.w);
     }),
   };
 }
