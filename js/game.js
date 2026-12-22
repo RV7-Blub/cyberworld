@@ -1273,7 +1273,7 @@ function openGate(silent) {
   for (let x = CIT.gx - 1; x <= CIT.gx + 1; x++) for (let y = CIT.y1 - 1; y <= CIT.y1; y++) {
     const i = y * OW.w + x; if (OW.tile[i] !== T.GATE) continue;
     OW.tile[i] = T.MPATH; OW.solid[i] = 0;
-    OW.ground.getContext('2d').drawImage(TIMG[T.MPATH][(hash2(x, y, 1) * 4) | 0], x * TS, y * TS);
+    drawRigid(OW.ground.getContext('2d'), OW, x, y);
     const mc = OW.mini.getContext('2d'); mc.fillStyle = MINI_COL[T.MPATH]; mc.fillRect(x, y, 1, 1);
   }
   G.flags.gateOpen = true;
@@ -3115,6 +3115,62 @@ function drawScanMarks(b, cx, cy) {
   }
   b.globalAlpha = 1;
 }
+// ---------------- POHON & DEKORASI ----------------
+// Badan yang harus tetap terlihat walau di balik daun: pemain, John, monster di dekat pemain, dan peluru musuh.
+function hiddenBodies() {
+  const p = G.p, H = [[p.x, p.y, 7, 26]];
+  if (JF) H.push([JF.x, JF.y, 7, 26]);
+  for (const m of W.mons) {
+    if (m.dead || m.disguised || (m.type === 'shade' && !(m.scan > 0)) || Math.hypot(m.x - p.x, m.y - p.y) > 140) continue; // Rootkit Shade tetap tersembunyi
+    H.push([m.x, m.y, MON[m.type].sz / 2, MON[m.type].sz]);
+  }
+  for (const s of G.eshots) H.push([s.x, s.y, 3, 4]);
+  return H;
+}
+// Naikkan / turunkan o.fade halus. (cx, cy, rx, ry) = elips daun di dunia, by = dasar batang.
+function fadeTree(o, cx, cy, rx, ry, by, hid) {
+  let t = 0;
+  for (const [x, y, hw, h] of hid) {
+    if (y + .5 >= by) continue; // di depan batang: tidak tertutup daun
+    const nx = Math.max(x - hw, Math.min(cx, x + hw)), ny = Math.max(y - h, Math.min(cy, y));
+    if (((nx - cx) / rx) ** 2 + ((ny - cy) / ry) ** 2 < 1) { t = 1; break; }
+  }
+  const dt = Math.min(.1, Math.max(0, G.t - (o.ft == null ? G.t - .1 : o.ft))); o.ft = G.t;
+  const f = o.fade || 0; o.fade = f < t ? Math.min(t, f + dt * 6) : Math.max(t, f - dt * 5);
+}
+function pushTree(L, b, o, bx, by, cx, cy, hid) {
+  const { trunk, crown } = SPR.tree[o.v]; fadeTree(o, bx, by - 40, 21, 21, by, hid);
+  const x = Math.round(bx - trunk.width / 2 - cx), y = Math.round(by - trunk.height - cy), sway = Math.sin(G.t * .9 + o.x * .7 + o.y * .4) > .55 ? 1 : 0;
+  L.push({ y: by, f: () => { b.drawImage(trunk, x, y); if (o.fade > .01) b.globalAlpha = 1 - .65 * o.fade; b.drawImage(crown, x + sway, y); b.globalAlpha = 1; } });
+}
+const DECO_SOFT = { bush: 1, bushf: 1, bushb: 1, tall: 1, reed: 1, sreed: 1, flower: 1 }, DECO_LIT = { gmush: ['cyan', 'vio'], lamp: ['yel'] };
+function drawDecos(L, lights, b, cx, cy, x0, y0, x1, y1) {
+  if (!W.decoAt) return;
+  const p = G.p, movers = [];
+  if (p.moving) movers.push(p);
+  for (const m of W.mons) if (!m.dead && !m.disguised && m.type !== 'shade' && Math.abs(m.x - p.x) < VW && Math.abs(m.y - p.y) < VH) { if (m.lx !== m.x || m.ly !== m.y) movers.push(m); m.lx = m.x; m.ly = m.y; }
+  for (let ty = Math.max(0, y0 - 1); ty <= Math.min(MH - 1, y1 + 3); ty++) for (let tx = Math.max(0, x0 - 2); tx <= Math.min(MW - 1, x1 + 2); tx++) {
+    const A = W.decoAt.get(idx(tx, ty)); if (!A) continue;
+    for (const d of A) {
+      const S0 = SPR.deco[d.k], soft = DECO_SOFT[d.k], img = S0[(d.k === 'panel' ? Math.floor(G.t * 2 + d.tx) : d.v) % S0.length], x = Math.round(d.x - img.width / 2 - cx), y = d.y - img.height - cy;
+      let dx = 0;
+      if (soft) {
+        for (const m of movers) if (Math.abs(m.x - d.x) < 11 && Math.abs(m.y - d.y + 3) < 9) {
+          if (m === p && !(d.sw > G.t) && soft && d.k.startsWith('bush') && G.parts.length < 100) for (let i = 0; i < 3; i++) G.parts.push({ x: d.x + (Math.random() - .5) * 14, y: d.y - 8 - Math.random() * 6, vx: (Math.random() - .5) * 26, vy: -10 - Math.random() * 12, life: .6, max: .6, col: LEAF[0][2 + i % 3], s: 2, drag: true });
+          d.sw = G.t + .45;
+        }
+        const k = d.sw - G.t; dx = k > 0 ? Math.round(Math.sin(k * 28) * Math.min(1, k * 4) * 2) : Math.sin(G.t * 1.3 + d.x * .03 + d.y * .02) > .7 ? 1 : 0;
+      }
+      L.push({ y: d.y, f: () => {
+        if (!dx) { b.drawImage(img, x, y); return; }
+        const h = img.height, a = Math.round(h * .4), c = Math.round(h * .7); // atas bergeser penuh, tengah separuh, pangkal diam
+        b.drawImage(img, 0, 0, img.width, a, x + dx, y, img.width, a); b.drawImage(img, 0, a, img.width, c - a, x + Math.trunc(dx / 2), y + a, img.width, c - a); b.drawImage(img, 0, c, img.width, h - c, x, y + c, img.width, h - c);
+      } });
+      const g = DECO_LIT[d.k]; if (g) lights.push([d.x, d.y - (d.k === 'lamp' ? 32 : 6), g[d.v % g.length]]);
+      if (d.k === 'cable' && Math.sin(G.t * 2.3 + d.x) > .93 && Math.random() < .4) addPart({ x: d.x + 8, y: d.y - 14, vx: (Math.random() - .5) * 30, vy: -14, life: .25, col: Math.random() < .5 ? C.y : C.c, s: 1 }); // percikan
+    }
+  }
+}
 function render() {
   let cx = Math.round(G.cam.x), cy = Math.round(G.cam.y);
   if (G.shake > 0) { cx += Math.round((Math.random() - .5) * 6); cy += Math.round((Math.random() - .5) * 6); }
@@ -3125,10 +3181,13 @@ function render() {
   const L = [], lights = [];
 
   const x0 = Math.floor(cx / TS), y0 = Math.floor(cy / TS), x1 = Math.min(MW - 1, Math.ceil((cx + VW) / TS)), y1 = Math.min(MH - 1, Math.ceil((cy + VH) / TS));
+  let wet = false;
   for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
     const t = W.tile[idx(tx, ty)], sp = ANIM_T[t];
-    if (sp) b.drawImage(TIMG[t][(Math.floor(G.t * sp) + tx + ty * 3) & 3], tx * TS - cx, ty * TS - cy);
+    if (sp && W.edge && WATER[t]) { wet = true; b.drawImage(WATER[t][Math.floor(G.t * (t === T.STREAM ? 8 : 4)) & 7], (tx & 3) * TS, (ty & 3) * TS, TS, TS, tx * TS - cx, ty * TS - cy, TS, TS); }
+    else if (sp) b.drawImage(TIMG[t][(Math.floor(G.t * sp) + tx + ty * 3) & 3], tx * TS - cx, ty * TS - cy);
   }
+  if (wet) b.drawImage(W.edge, cx, cy, VW, VH, 0, 0, VW, VH); // tepi sungai, buih, dan teratai di atas air
 
   // lingkaran auto-lock di bawah target
   if (G.lock && !G.lock.dead && (G.mode === 'play' || G.mode === 'clue')) {
@@ -3146,10 +3205,15 @@ function render() {
   drawBossWarn(b, cx, cy);
   drawHazards(b, cx, cy, L, lights);
   const inView = (x, y, m = 48) => x > cx - m && x < cx + VW + m && y > cy - m && y < cy + VH + m + 16;
+  drawDecos(L, lights, b, cx, cy, x0, y0, x1, y1);
+  const hid = hiddenBodies();
   for (const o of W.objects) {
     const bx = o.x * TS + o.fw * 8, by = (o.y + o.fh) * TS;
-    if (!inView(bx, by)) continue;
-    const img = SPR.obj[o.type][o.v % SPR.obj[o.type].length];
+    if (!inView(bx, by, 64)) continue;
+    if (o.type === 'tree') { pushTree(L, b, o, bx, by, cx, cy, hid); continue; }
+    if (o.type === 'deadtree') fadeTree(o, bx, by - 30, 17, 20, by, hid);
+    const img = SPR.obj[o.type][(o.type === 'fountain' ? Math.floor(G.t * 7) : o.v) % SPR.obj[o.type].length];
+    if (o.fade > .01) { L.push({ y: by, f: () => { b.globalAlpha = 1 - .5 * o.fade; b.drawImage(img, Math.round(bx - img.width / 2 - cx), Math.round(by - img.height - cy)); b.globalAlpha = 1; } }); continue; }
     L.push({ y: by, f: () => b.drawImage(img, Math.round(bx - img.width / 2 - cx), Math.round(by - img.height - cy)) });
     if (o.type === 'crystal') lights.push([bx, by - 14, o.v ? 'blue' : 'vio']);
     else if (o.type === 'pillar') lights.push([bx, by - 18, 'red']);
@@ -3177,7 +3241,7 @@ function render() {
     const x = bx.x * TS + 8, y = (bx.y + 1) * TS; if (!inView(x, y)) continue;
     const img = SPR.box[bx.lock][bx.opened ? 1 : 0];
     const hop = !bx.opened && bx.tut && G.flags.metSensei ? Math.round(Math.abs(Math.sin(G.t * 4)) * -2) : 0;
-    L.push({ y, f: () => { shadow(x - cx, y - 2 - cy, 12); b.drawImage(img, x - 8 - cx, y - 16 + hop - cy); } });
+    L.push({ y, f: () => { shadow(x - cx, y - 2 - cy, 14); b.drawImage(img, x - 10 - cx, y - 18 + hop - cy); } });
     if (!bx.opened) lights.push([x, y - 8, 'yel']);
   }
   drawFxGround(b, cx, cy);

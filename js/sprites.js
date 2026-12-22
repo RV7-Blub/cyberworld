@@ -762,87 +762,198 @@ function epicSpr(st) {
 // ---------------- BOX ----------------
 const LOCK_COL = { password: C.y, hash: '#b55dd6', port: C.c, db: C.lg };
 function boxSpr(col, open) {
-  return spr(16, 16, R => {
+  const lock = [mix(col, '#120a20', .65), mix(col, '#22164a', .35), col, mix(col, '#ffffff', .35), '#ffffff'];
+  return art(20, 19, A => {
     if (!open) {
-      R(2, 5, 12, 4, C.br); R(3, 5, 10, 1, C.lbr);
-      R(2, 9, 12, 5, C.dbr); R(2, 9, 12, 1, C.gr);
-      R(4, 5, 1, 9, C.gr); R(11, 5, 1, 9, C.gr);
-      R(6, 7, 4, 4, col); R(7, 8, 2, 2, C.k);
-      R(3, 12, 1, 1, C.c); R(12, 12, 1, 1, C.c);
+      A.box(1, 8, 18, 10, PLANK); A.poly([[1, 9], [3, 3], [17, 3], [19, 9]], PLANK); A.on(1, 8, 18, 1, PLANK[0]); A.on(2, 13, 16, 1, PLANK[1]); A.on(4, 6, 12, 1, PLANK[1]);
+      for (const x of [3, 14]) { A.box(x, 3, 3, 15, STONE); A.on(x + 1, 15, 1, 1, C.c); }
+      A.box(7, 7, 6, 7, lock); A.p(9, 9, 2, 2, '#14101f'); A.p(9, 11, 1, 1, '#14101f');
     } else {
-      R(2, 2, 12, 4, C.br); R(3, 2, 10, 1, C.lbr); R(4, 2, 1, 4, C.gr); R(11, 2, 1, 4, C.gr);
-      R(2, 6, 12, 3, '#2a1a10'); R(4, 7, 8, 1, C.y); R(6, 6, 1, 1, C.w);
-      R(2, 9, 12, 5, C.dbr); R(2, 9, 12, 1, C.gr); R(4, 9, 1, 5, C.gr); R(11, 9, 1, 5, C.gr);
-      R(6, 10, 4, 3, col);
+      A.poly([[1, 7], [2, 1], [18, 1], [19, 7]], PLANK); A.p(2, 7, 16, 4, '#1d1016'); A.p(4, 9, 12, 1, C.y); A.p(7, 8, 2, 1, C.w);
+      A.box(1, 10, 18, 8, PLANK); A.on(2, 14, 16, 1, PLANK[1]); for (const x of [3, 14]) { A.box(x, 1, 3, 5, STONE); A.box(x, 10, 3, 8, STONE); } A.box(7, 11, 6, 4, lock);
     }
   });
 }
 
-// ---------------- OBJEK DUNIA ----------------
-function tree(v) {
-  return spr(16, 32, R => {
-    const g1 = v ? '#2f8f4e' : C.g, gd = v ? '#1f6b3e' : C.dg, gl = v ? '#6fd18a' : C.lg;
-    R(6, 22, 4, 8, C.br); R(7, 22, 1, 8, C.lbr); R(5, 29, 6, 1, C.dbr);
-    R(4, 4, 8, 2, g1); R(2, 6, 12, 4, g1); R(1, 10, 14, 8, g1); R(2, 18, 12, 3, g1); R(4, 21, 8, 1, g1);
-    R(1, 15, 14, 3, gd); R(2, 18, 12, 3, gd); R(4, 21, 8, 1, gd);
-    R(4, 5, 5, 2, gl); R(3, 7, 3, 3, gl); R(2, 11, 2, 2, gl);
-    R(5, 12, 1, 1, C.c); R(10, 8, 1, 1, C.c); R(9, 16, 1, 1, C.y); R(12, 12, 1, 1, C.c);
-  });
+// ---------------- DAUN ----------------
+// Gumpalan daun (pohon & semak): tiap gumpalan = bola [cx, cy, rx, ry] dengan tepi bergerigi, cahaya dari kiri atas,
+// lalu diberi pola daun 3x2 pixel dan dikunci ke ramp 5 warna. dots: [jumlah, warna, kilau] untuk bunga / buah.
+function foliage(w, h, clumps, rp, seed, dots) {
+  const c = mkCanvas(w, h), g = c.getContext('2d'), r = rng(seed), leaf = Array.from({ length: 1024 }, r), lv = new Int8Array(w * h).fill(-1);
+  const top = Math.min(...clumps.map(q => q[1] - q[3])), bot = Math.max(...clumps.map(q => q[1] + q[3]));
+  for (const [cx, cy, rx, ry] of clumps) {
+    const p1 = r() * 6, p2 = r() * 6;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const nx = (x + .5 - cx) / rx, ny = (y + .5 - cy) / ry, a = Math.atan2(ny, nx), d = Math.hypot(nx, ny) / (1 + .07 * Math.sin(a * 5 + p1) + .06 * Math.sin(a * 9 + p2));
+      if (d > 1) continue;
+      const ly = y >> 1, lx = (x + (ly % 2) * 2) / 3 | 0, n = leaf[(ly * 31 + lx * 7) & 1023];
+      let L = .66 - nx * .19 - ny * .3 - (y - top) / (bot - top) * .26 + (n - .5) * .3;
+      if (d > .84) L += ny > .1 ? -.2 : .06;
+      lv[y * w + x] = Math.max(0, Math.min(4, Math.floor(L * 5)));
+    }
+  }
+  for (let i = 0; i < w * h; i++) if (lv[i] >= 0) { g.fillStyle = rp[lv[i]]; g.fillRect(i % w, i / w | 0, 1, 1); }
+  if (dots) for (let k = 0, t = 0; k < dots[0] && t < 900; t++) {
+    const x = 2 + (r() * (w - 4) | 0), y = 2 + (r() * (h - 4) | 0); if (lv[y * w + x] < 1 || lv[(y + 1) * w + x + 1] < 0 || lv[(y - 1) * w + x - 1] < 0) continue;
+    g.fillStyle = dots[1]; g.fillRect(x, y, 2, 2); g.fillStyle = dots[2]; g.fillRect(x, y, 1, 1); k++;
+  }
+  return addOutline(c, mix(rp[0], '#0a0818', .55));
 }
-function deadtree() {
-  return spr(16, 32, R => {
-    const t = '#5a5040', tl = '#73684f';
-    R(7, 10, 3, 20, t); R(7, 10, 1, 20, tl); R(5, 29, 7, 1, t);
-    R(4, 12, 3, 1, t); R(3, 8, 1, 5, t); R(10, 14, 3, 1, t); R(12, 9, 1, 6, t); R(8, 4, 1, 7, t); R(9, 6, 2, 1, t);
-    R(7, 18, 1, 3, C.dg); R(9, 23, 1, 2, C.dg); R(12, 15, 1, 4, C.dgr); R(12, 19, 1, 1, C.r);
+const LEAF = [
+  ['#17463c', '#226b46', '#36924e', '#66ba58', '#aee276'], // hijau cerah
+  ['#133a3a', '#1b5745', '#28774c', '#459a5a', '#80c877'], // hijau tua
+  ['#143d4c', '#1d5d62', '#2d8372', '#55b08b', '#9ce0b2'], // hijau kebiruan
+  ['#28481f', '#43702b', '#659a38', '#94c14c', '#d3e97c'], // hijau zaitun
+];
+const BARK = ['#24161c', '#452c2a', '#6b4836', '#92694a', '#bb9063'], ROT = ['#1f1c20', '#38332f', '#575044', '#7a705a', '#a0957a'];
+const STONE = ['#23273a', '#3b435b', '#5b6a84', '#8597ad', '#b9c8d4'], IRON = ['#12141f', '#262a3e', '#3f465f', '#646d88', '#98a4ba'], PLANK = ['#2e1b18', '#573726', '#855837', '#ac794c', '#d3a56f'];
+
+// ---------------- OBJEK DUNIA ----------------
+// Pohon 52x62, dua gambar terpisah: batang (selalu utuh) dan tajuk (memudar saat ada yang lewat di baliknya)
+const CROWN = [
+  [[13, 29, 11, 9], [39, 29, 11, 9], [26, 32, 13, 9], [14, 19, 11, 10], [38, 19, 11, 10], [26, 22, 14, 12], [25, 13, 13, 10]],
+  [[12, 32, 10, 8], [40, 32, 10, 8], [26, 34, 14, 8], [18, 24, 12, 9], [35, 24, 11, 9], [26, 15, 12, 9], [26, 9, 7, 7]],
+  [[11, 25, 9, 9], [41, 23, 9, 9], [27, 31, 14, 9], [20, 17, 13, 11], [34, 15, 11, 10], [24, 25, 13, 9]],
+  [[15, 30, 12, 9], [37, 31, 12, 8], [12, 21, 9, 9], [40, 20, 9, 10], [26, 24, 14, 11], [20, 13, 11, 9], [32, 12, 11, 9]],
+];
+function tree(v) {
+  const crown = foliage(52, 62, CROWN[v], LEAF[v], 71 + v * 13, v === 3 ? [13, '#f08aa8', '#ffe0e6'] : v === 0 ? [5, '#e0584e', '#ffc08a'] : v === 2 ? [4, C.lb, C.c] : null);
+  const trunk = art(52, 62, A => {
+    A.limb([[26, 56], [18, 60]], 2.6, 1.2, BARK); A.limb([[26, 56], [34, 60]], 2.6, 1.2, BARK);
+    A.limb([[25, 40], [16, 28]], 2.2, 1.3, BARK, { sep: false }); A.limb([[27, 38], [36, 27]], 2.2, 1.3, BARK, { sep: false });
+    A.limb([[26, 58], [v % 2 ? 27 : 25, 44], [26, 24]], 5, 3.4, BARK, { sep: false });
+    A.on(24, 45, 1, 6, BARK[1]); A.on(27, 49, 1, 6, BARK[1]); A.on(25, 54, 1, 4, BARK[1]); A.on(23, 47, 1, 4, BARK[4]); A.on(28, 42, 1, 3, BARK[1]);
+    if (v === 1) { A.on(23, 53, 3, 2, LEAF[1][3]); A.on(22, 55, 2, 2, LEAF[1][2]); } // lumut
+  });
+  return { trunk, crown };
+}
+function deadtree(v) {
+  return art(44, 54, A => {
+    const m = v === 1 ? -1 : 1, X = x => 22 + (x - 22) * m, b = (p, r0, r1) => A.limb(p.map(([x, y]) => [X(x), y]), r0, r1, ROT, { sep: false });
+    b([[22, 49], [14, 52]], 2.4, 1); b([[22, 49], [31, 52]], 2.4, 1);
+    b([[23, 28], [32, 20], [36, 9]], 2, .8); b([[33, 18], [40, 16]], 1.2, .7); b([[21, 24], [12, 17], [9, 7]], 2, .8); b([[12, 17], [5, 16]], 1.1, .7);
+    if (v === 2) b([[22, 34], [31, 32], [37, 27]], 1.6, .7);
+    b([[22, 51], [20, 38], [23, 26], [20, 14], [23, 4]], 4.4, .9);
+    A.on(X(20), 40, 1, 6, ROT[0]); A.on(X(22), 32, 1, 5, ROT[1]); A.on(X(21), 37, 3, 3, ROT[0]); A.on(X(22), 38, 1, 1, '#9fd8c8');
+    for (const [x, y, l] of [[32, 21, 8], [12, 18, 7], [6, 17, 5], [39, 17, 6], [26, 27, 5]]) for (let i = 0; i < l; i++) A.p(X(x) + (i > l / 2 ? 1 : 0), y + i, 1, 1, i % 3 ? '#4f7a4a' : '#78a060');
   });
 }
 function crystal(v) {
-  return spr(16, 32, R => {
-    const m = v ? C.lb : C.vio, l = v ? C.c : C.lvio, d = v ? C.db : C.pu;
-    R(7, 6, 2, 1, l); R(6, 7, 4, 22, m); R(6, 7, 1, 22, l); R(9, 9, 1, 20, d);
-    R(3, 17, 1, 1, l); R(2, 18, 3, 11, m); R(2, 18, 1, 11, l); R(4, 19, 1, 10, d);
-    R(12, 14, 1, 1, l); R(11, 15, 3, 14, m); R(11, 15, 1, 14, l); R(13, 16, 1, 13, d);
-    R(1, 28, 14, 2, C.dgr);
+  const rp = v ? ['#16265e', '#2a55b0', C.lb, C.c, '#e6fdff'] : ['#36185a', '#6a3aa8', C.vio, C.lvio, '#f8ecff'];
+  return art(28, 38, A => {
+    A.ell(14, 34, 12, 3.4, ['#17122a', '#2a2140', '#3d3156', '#54456e', '#6d5c88']);
+    const gem = (x, y, w, h, k) => { // bilah kristal: sisi terang & sisi gelap
+      A.poly([[x + k, y], [x + w / 2 + k * .4, y + w * .7], [x + w / 2, y + h], [x, y + h + 1]], [rp[0], rp[0], rp[1], rp[1], rp[2]]);
+      A.poly([[x + k, y], [x - w / 2 + k * .4, y + w * .7], [x - w / 2, y + h], [x + .6, y + h + 1]], [rp[1], rp[2], rp[2], rp[3], rp[4]], { sep: false });
+      A.on(x - w / 4, y + w * .8, 1, h * .4, rp[4]);
+    };
+    gem(7, 17, 6, 16, -2); gem(21, 14, 7, 19, 2.5); gem(14, 3, 9, 30, 0); gem(10, 25, 5, 9, -1); gem(19, 26, 4, 8, 1);
   });
 }
 function pillar() {
-  return spr(16, 32, R => {
-    R(4, 6, 8, 23, C.dgr); R(5, 6, 2, 23, C.gr); R(10, 6, 1, 23, '#262b44');
-    R(3, 3, 10, 3, C.gr); R(3, 3, 10, 1, C.lgr); R(3, 28, 10, 2, C.gr);
-    R(7, 11, 2, 2, C.r); R(7, 19, 2, 2, C.r); R(7, 11, 1, 1, C.o);
+  return art(22, 46, A => {
+    A.box(2, 39, 18, 6, IRON); A.box(4, 36, 14, 4, IRON); A.box(5, 9, 12, 28, IRON); A.box(3, 5, 16, 5, IRON); A.box(1, 1, 20, 5, IRON);
+    for (const y of [15, 25]) { A.box(8, y, 6, 6, ['#2a0a14', '#5a1626', C.r, C.o, C.y]); A.on(9, y + 1, 1, 1, C.w); }
+    A.on(6, 11, 1, 25, IRON[4]); A.on(15, 11, 1, 25, IRON[0]); A.on(7, 22, 8, 1, IRON[0]); A.on(7, 33, 8, 1, IRON[0]); A.on(3, 3, 16, 1, IRON[1]); A.on(10, 3, 2, 1, C.o);
   });
 }
-function rock() {
-  return spr(16, 16, R => { R(3, 8, 10, 6, C.gr); R(4, 7, 8, 1, C.gr); R(5, 6, 5, 1, C.gr); R(4, 8, 4, 2, C.lgr); R(3, 12, 10, 2, C.dgr); });
+function rock(v) {
+  return art(22, 20, A => {
+    if (v === 1) { A.ell(7, 14, 6, 5, STONE); A.ell(15, 15, 6, 4, STONE); A.ell(12, 9, 6, 6, STONE); }
+    else if (v === 2) { A.poly([[2, 18], [4, 9], [10, 3], [16, 6], [20, 18]], STONE); A.ln(10, 5, 12, 12, STONE[1]); A.ln(12, 12, 9, 17, STONE[1]); }
+    else { A.ell(11, 12, 9.5, 7, STONE); A.ln(13, 7, 15, 12, STONE[1]); A.on(6, 8, 3, 1, STONE[4]); }
+    for (const [x, y, w] of [[4, 15, 4], [7, 16, 5], [14, 16, 3]]) A.on(x, y, w, 1, '#4a8a50'); A.on(5, 14, 2, 1, '#78b860');
+  });
 }
 function house(rf, rd) {
-  return spr(48, 48, R => {
-    R(4, 22, 40, 24, '#c2c9d6'); R(4, 22, 40, 2, '#8b95a8'); R(4, 34, 40, 1, '#a7b0c0'); R(4, 44, 40, 2, '#7a8396');
-    R(20, 32, 8, 14, C.dbr); R(21, 33, 6, 13, C.br); R(25, 39, 1, 1, C.y);
-    for (const [x, y] of [[8, 27], [32, 27]]) { R(x, y, 8, 7, C.dgr); R(x + 1, y + 1, 6, 5, C.c); R(x + 1, y + 1, 6, 1, C.w); R(x + 4, y + 1, 1, 5, C.dgr); }
-    R(30, 36, 6, 8, C.dgr); R(31, 37, 1, 1, C.lg); R(33, 37, 1, 1, C.lg); R(31, 39, 1, 1, C.o); R(33, 41, 1, 1, C.lg);
-    R(2, 12, 44, 10, rf); R(6, 8, 36, 4, rf); R(10, 5, 28, 3, rf);
-    R(2, 20, 44, 2, rd); R(2, 16, 44, 1, rd); R(6, 11, 36, 1, rd); R(10, 7, 28, 1, rd);
-    R(36, 0, 1, 5, C.lgr); R(34, 1, 5, 1, C.lgr); R(36, 0, 1, 1, C.r);
+  const wall = ['#4a4c68', '#7d86a0', '#adb7c8', '#d3dae2', '#f0f2f0'], roof = [mix(rd, '#120a20', .5), rd, mix(rf, rd, .35), rf, mix(rf, '#ffe6b0', .4)];
+  return art(62, 68, A => {
+    A.box(43, 5, 7, 15, STONE); A.box(42, 3, 9, 4, STONE); // cerobong
+    A.box(8, 34, 46, 32, wall); A.box(7, 61, 48, 6, STONE);
+    for (let x = 9; x < 54; x += 7) A.on(x, 62, 1, 4, STONE[1]);
+    for (const [x, y] of [[10, 45], [16, 57], [48, 43], [41, 58], [22, 42]]) { A.on(x, y, 4, 1, wall[1]); A.on(x + 1, y + 2, 4, 1, wall[1]); }
+    A.on(8, 38, 46, 3, wall[0]); // bayangan atap
+    A.poly([[1, 39], [12, 11], [50, 11], [61, 39]], roof);
+    for (let y = 14, k = 0; y < 38; y += 5, k++) { for (let x = 1; x < 61; x++) { const q = (x + k * 3) % 6; A.on(x, y + (q === 0 ? 0 : 1), 1, 1, q === 0 ? roof[4] : roof[1]); if (q === 0) A.on(x, y + 2, 1, 3, roof[1]); } }
+    A.box(11, 8, 40, 4, roof); A.on(1, 37, 60, 2, roof[0]); A.on(2, 36, 58, 1, roof[4]);
+    A.box(23, 43, 16, 23, PLANK); A.box(25, 46, 12, 20, [PLANK[0], PLANK[1], mix(PLANK[1], PLANK[2], .5), PLANK[2], PLANK[3]]); A.on(29, 47, 1, 19, PLANK[0]); A.on(33, 47, 1, 19, PLANK[0]); A.p(35, 56, 1, 2, C.y);
+    A.box(21, 41, 20, 3, roof); A.box(22, 65, 18, 3, STONE);
+    for (const x of [10, 43]) { A.box(x, 44, 10, 11, PLANK); A.p(x + 1, 45, 8, 9, '#ffb85a'); A.p(x + 1, 45, 8, 4, C.y); A.p(x + 2, 46, 2, 2, '#fff7d0'); A.p(x + 5, 45, 1, 9, PLANK[1]); A.p(x + 1, 49, 8, 1, PLANK[1]); A.p(x - 1, 55, 12, 2, PLANK[2]); for (let i = 0; i < 10; i += 2) A.p(x + i, 53 + (i % 4 ? 1 : 0), 2, 2, i % 4 ? '#ff8fb0' : LEAF[0][3]); }
+    A.ln(17, 9, 17, 1, STONE[3]); A.p(14, 2, 7, 1, STONE[3]); A.p(15, 4, 5, 1, STONE[2]); A.p(17, 0, 1, 1, C.r); // antena
+    A.box(27, 21, 8, 8, IRON); A.p(28, 22, 6, 6, '#16301f'); A.p(29, 24, 2, 1, C.lg); A.p(31, 26, 2, 1, C.lg); // layar kecil di atap
   });
 }
-function fountain() {
-  return spr(32, 32, R => {
-    R(2, 18, 28, 11, C.gr); R(2, 18, 28, 2, C.lgr); R(4, 20, 24, 7, C.lb); R(4, 20, 24, 1, C.c); R(2, 27, 28, 2, C.dgr);
-    R(13, 7, 6, 12, C.lgr); R(14, 7, 1, 12, C.w); R(11, 15, 10, 3, C.gr);
-    R(12, 2, 8, 6, C.c); R(13, 1, 6, 1, C.c); R(13, 3, 2, 2, C.w);
+function fountain(f) {
+  const W1 = ['#1a3a78', '#2a6fb5', C.lb, C.c, '#e6fdff'];
+  return art(44, 48, A => {
+    A.ell(22, 36, 20.5, 10.5, STONE); A.ell(22, 33, 20.5, 10, STONE); A.ell(22, 33, 17, 7.5, W1, { lum: -.12 });
+    for (let i = 0; i < 9; i++) { const a = i * .7 + f * .4; A.on(22 + Math.cos(a) * 13, 34 + Math.sin(a) * 5, 3, 1, i % 2 ? W1[4] : W1[3]); }
+    for (let x = 4; x < 42; x += 7) A.on(x, 41 - Math.abs(x - 22) * .16, 1, 4, STONE[1]);
+    A.box(19, 17, 6, 17, STONE); A.ell(22, 19, 10, 4, STONE); A.ell(22, 18, 8, 2.4, W1);
+    A.box(20, 8, 4, 10, STONE); A.ell(22, 7, 3.6, 3.6, W1); A.on(20, 5, 2, 2, C.w);
+    for (const s of [-1, 1]) for (let i = 0; i < 7; i++) { const t = (i + f / 4) / 7; A.p(22 + s * (8.5 + t * 2.5), 20 + t * 12, 1, 2, (i + f) % 2 ? W1[4] : W1[3]); A.p(22 + s * (2 + t * 6), 5 + t * t * 12, 1, 1, W1[4]); }
   });
 }
 function kiosk() {
-  return spr(16, 32, R => {
-    R(3, 10, 10, 19, C.dgr); R(3, 10, 10, 1, C.gr); R(4, 12, 8, 7, C.k);
-    R(5, 13, 5, 1, C.lg); R(5, 15, 3, 1, C.lg); R(5, 17, 6, 1, C.g);
-    R(4, 21, 8, 2, C.gr); R(5, 24, 6, 1, C.gr); R(2, 28, 12, 2, C.gr); R(7, 6, 1, 4, C.lgr); R(6, 5, 3, 1, C.lg);
+  return art(22, 38, A => {
+    A.box(2, 33, 18, 5, IRON); A.box(5, 25, 12, 9, IRON); A.box(3, 8, 16, 18, IRON); A.box(1, 24, 20, 4, IRON);
+    A.p(5, 10, 12, 12, '#0c1a14'); A.p(5, 10, 12, 1, '#1c3a28'); A.p(6, 12, 6, 1, C.lg); A.p(6, 14, 4, 1, C.g); A.p(11, 14, 3, 1, C.lg); A.p(6, 16, 8, 1, C.g); A.p(6, 18, 3, 1, C.lg); A.p(10, 18, 2, 2, C.lg);
+    for (let x = 4; x < 18; x += 3) A.p(x, 25, 2, 1, IRON[4]);
+    A.p(8, 29, 6, 1, IRON[0]); A.p(8, 31, 6, 1, IRON[0]); A.p(15, 29, 1, 1, C.o);
+    A.ln(11, 7, 11, 2, IRON[4]); A.ell(11, 2.5, 2, 2, ['#14532d', C.g, C.lg, C.lg, C.w]); A.on(4, 9, 1, 16, IRON[4]);
   });
 }
 function sign() {
-  return spr(16, 16, R => { R(7, 8, 2, 7, C.br); R(2, 2, 12, 7, C.lbr); R(2, 2, 12, 1, '#d09a68'); R(4, 4, 8, 1, C.dbr); R(4, 6, 6, 1, C.dbr); });
+  return art(22, 24, A => {
+    A.box(9, 11, 4, 12, PLANK); A.poly([[1, 3], [18, 2], [21, 7], [18, 13], [1, 13]], PLANK);
+    A.on(2, 8, 17, 1, PLANK[1]); A.on(4, 5, 10, 1, PLANK[0]); A.on(4, 10, 8, 1, PLANK[0]); A.on(2, 4, 1, 1, STONE[4]); A.on(17, 11, 1, 1, STONE[4]);
+    A.p(6, 21, 3, 2, LEAF[0][2]); A.p(13, 20, 3, 3, LEAF[0][3]);
+  });
+}
+
+// ---------------- DEKORASI (bisa dilewati) ----------------
+function decoSprites() {
+  const bush = (w, h, L, s, dots) => foliage(w, h, w > 24 ? [[7, h - 7, 6, 6], [w - 7, h - 7, 6, 6], [w / 2, h - 7, 9, 6], [w / 2 - 4, h - 12, 7, 6], [w / 2 + 5, h - 11, 6, 6]] : [[6, h - 6, 5, 5], [w - 6, h - 6, 5, 5], [w / 2, h - 8, w * .32, 6]], L, s, dots);
+  const blades = (w, h, n, cols, s, tip) => spr(w, h, R => { // rumpun bilah rumput / alang-alang
+    const r = rng(s); for (let i = 0; i < n; i++) {
+      const x0 = w / 2 + (i / (n - 1) - .5) * w * .5, len = h * (.55 + r() * .4), bend = (i / (n - 1) - .5) * w * .42, col = cols[i % cols.length];
+      for (let k = 0; k < len; k++) { const t = k / len; R(Math.round(x0 + bend * t * t), h - 2 - k, t < .45 && w > 11 ? 2 : 1, 1, t > .72 ? cols[cols.length - 1] : col); }
+      if (tip && i % 2 === 0) R(Math.round(x0 + bend) - 1, Math.round(h - 2 - len), 2, 5, tip);
+    } }, mix(cols[0], '#0a0818', .4));
+  const flower = (col, s) => spr(12, 13, R => { const r = rng(s); for (let i = 0; i < 3; i++) { const x = 2 + i * 4, y = 2 + (r() * 5 | 0); R(x, y, 1, 11 - y, LEAF[0][1]); R(x - 1, y - 1, 3, 1, col); R(x, y - 2, 1, 3, col); R(x, y - 1, 1, 1, '#fff7d0'); R(x + 1, 9, 1, 1, LEAF[0][3]); R(x - 1, 10, 3, 1, '#2c6540'); } }, null);
+  const mush = cap => art(19, 17, A => { // satu jamur besar, satu anakan
+    const m = (x, y, k) => { A.limb([[x, y], [x, y - 6 * k]], 1.9 * k, 1.5 * k, ['#6a5a6a', '#a8988f', '#d8cdb8', '#f0e8d4', '#ffffff']); A.ell(x, y - 6 * k, 5.6 * k, 6 * k, cap, { clip: (px, py) => py < y - 5 * k }); A.on(x - 3 * k, y - 8.5 * k, k > .8 ? 2 : 1, 1, '#fff4e0'); if (k > .8) { A.on(x + 1, y - 10, 1, 1, '#fff4e0'); A.on(x + 2, y - 7, 2, 1, '#fff4e0'); } };
+    m(15, 15, .5); m(7, 15, 1);
+  });
+  const RED = ramp5('#c8483e'), CY = ['#10405a', '#1c7a96', '#3ec4d8', C.c, '#eaffff'], PU = ['#36185a', '#6a3aa8', C.vio, C.lvio, '#f8ecff'];
+  return {
+    bush: [bush(24, 20, LEAF[0], 11), bush(32, 25, LEAF[1], 12), bush(32, 25, LEAF[0], 13), bush(24, 20, LEAF[2], 14)],
+    bushf: [bush(32, 25, LEAF[0], 21, [9, '#ff8fb0', '#fff0f4']), bush(24, 20, LEAF[1], 22, [7, '#ffe08a', '#ffffff']), bush(32, 25, LEAF[2], 23, [9, '#c8a0ff', '#ffffff'])],
+    bushb: [bush(32, 25, LEAF[1], 31, [8, '#d04a58', '#ffb0a0']), bush(24, 20, LEAF[3], 32, [6, '#5a6ae0', '#c0d0ff'])],
+    tall: [blades(18, 17, 6, ['#2a7040', '#3c8f46', '#8fd866'], 41), blades(16, 14, 5, ['#2f7a40', '#4aa04c', '#a4e070'], 42), blades(20, 19, 7, ['#256a44', '#38884a', '#7ccc62'], 43)],
+    reed: [blades(18, 28, 6, ['#2f6a44', '#4a8a4e', '#8fc060'], 51, '#7a4a30'), blades(16, 24, 5, ['#38704a', '#55904e', '#a0c868'], 52, '#8a5a3a')],
+    sreed: [blades(18, 26, 6, ['#3a4a2c', '#5a6a38', '#94985a'], 53, '#5a3a2c'), blades(16, 21, 5, ['#34482e', '#50683c', '#8a9a58'], 54, '#6a4432')],
+    flower: ['#ff8fb0', '#ffd060', '#8fe8f4', '#f4f4f4'].map((c, i) => flower(c, 61 + i)),
+    mush: [mush(RED), mush(ramp5('#b07a4a'))],
+    gmush: [mush(CY), mush(PU)],
+    smush: [mush(ramp5('#6f9a58'))],
+    stump: [art(20, 17, A => { A.limb([[5, 13], [2, 15]], 2, 1, BARK); A.limb([[14, 13], [18, 15]], 2, 1, BARK); A.box(4, 6, 12, 10, BARK); A.ell(10, 6, 6.5, 3.6, PLANK); A.on(8, 5, 5, 1, PLANK[1]); A.on(7, 7, 6, 1, PLANK[1]); A.on(10, 6, 1, 1, PLANK[0]); A.p(5, 13, 3, 2, LEAF[1][3]); })],
+    log: [art(34, 17, A => { A.limb([[6, 10], [28, 10]], 5.4, 5.4, BARK); A.ell(28, 10, 4, 5.4, PLANK); A.on(27, 8, 3, 1, PLANK[1]); A.on(27, 12, 3, 1, PLANK[1]); for (const [x, y] of [[8, 8], [14, 12], [19, 9]]) A.on(x, y, 5, 1, BARK[1]); A.on(7, 4, 8, 2, LEAF[0][2]); A.on(8, 4, 5, 1, LEAF[0][4]); A.limb([[18, 5], [21, 1]], 1.4, 1, BARK); })],
+    pot: ['#ff8fb0', '#ffd060', '#c8a0ff'].map((c, i) => { const f = foliage(16, 20, [[5, 8, 4, 4], [11, 8, 4, 4], [8, 6, 4.5, 4.5]], LEAF[0], 81 + i, [5, c, '#ffffff']), p = art(16, 20, A => { A.poly([[3, 11], [13, 11], [11.5, 19], [4.5, 19]], ramp5('#b5623e')); A.box(2, 10, 12, 3, ramp5('#c8764a')); }); p.getContext('2d').drawImage(f, 0, 0); return p; }),
+    fence: [art(20, 16, A => { A.box(0, 5, 20, 3, PLANK); A.box(0, 10, 20, 3, PLANK); for (const x of [2, 13]) A.poly([[x, 4], [x + 2, 1], [x + 4, 4], [x + 4, 15], [x, 15]], PLANK); })],
+    lamp: [art(18, 42, A => { A.box(5, 37, 8, 4, IRON); A.box(8, 13, 3, 25, IRON); A.box(6, 12, 7, 2, IRON); A.box(5, 5, 8, 8, ['#b06a28', C.o, C.y, '#fff0b0', '#ffffff']); A.on(9, 5, 1, 8, IRON[1]); A.poly([[3, 6], [9, 1], [15, 6]], IRON); })],
+    shard: [C.vio, C.lb].map(col => art(18, 15, A => { const rp = col === C.vio ? PU : CY; A.poly([[3, 13], [2, 7], [5, 4], [8, 13]], rp); A.poly([[7, 14], [9, 2], [12, 5], [12, 14]], rp); A.poly([[12, 14], [15, 7], [16, 13]], rp); A.on(9, 5, 1, 5, C.w); })),
+    stalag: [0, 1].map(k => art(20, 24, A => { const rp = ['#1a1230', '#33264c', '#4c3b6a', '#6b578c', '#9480b4']; A.poly([[11, 22], [14, k ? 10 : 8], [18, 22]], rp); A.poly([[2, 22], [8, k ? 6 : 2], [13, 22]], rp); A.on(7, 11, 1, 6, rp[4]); A.on(5, 17, 7, 1, rp[1]); })),
+    cable: [art(26, 16, A => { A.limb([[1, 13], [8, 14], [12, 9], [18, 10], [20, 5]], 1.6, 1.6, ['#101522', '#1f2a44', '#334a78', '#5478b8', '#9cc0ff']); A.p(19, 2, 1, 3, C.o); A.p(21, 2, 1, 3, C.y); A.p(20, 1, 1, 3, C.lbr); })],
+    panel: [0, 1].map(k => art(18, 20, A => { A.box(2, 14, 14, 5, IRON); A.poly([[2, 14], [4, 3], [16, 3], [16, 14]], IRON); A.p(6, 5, 8, 4, '#2a0a14'); A.p(7, 6, k ? 5 : 3, 1, C.r); A.p(7, 8, k ? 2 : 5, 1, C.o); for (let i = 0; i < 4; i++) A.p(5 + i * 3, 11, 1, 1, (i + k) % 2 ? C.lg : C.r); })),
+    rubble: [0, 1].map(k => art(24, 16, A => { A.poly([[2, 14], [5, 7], [11, 6], [13, 14]], IRON); A.poly([[11, 15], [k ? 14 : 16, 3], [21, 6], [22, 14]], IRON); A.box(7, 11, 7, 4, IRON); A.p(16, 9, 2, 1, C.r); A.p(8, 13, 1, 1, C.lg); A.ln(3, 14, 0, 15, C.r); })),
+    // ---- benda datar: di-bake ke tanah ----
+    pebble: [['#4c5a50', '#8fa096'], ['#2c2142', '#6b5a88'], ['#2c3324', '#7a8460'], ['#1c1f2e', '#5a617a']].map(([d, l]) => spr(14, 9, R => { for (const [x, y, w] of [[1, 3, 4], [7, 1, 3], [9, 5, 4], [4, 6, 2]]) { R(x, y, w, 2, l); R(x, y + 2, w, 1, d); } }, null)),
+    root: [spr(26, 14, R => { const c = '#2e2c20', l = '#6a6248'; for (let i = 0; i < 24; i++) { const y = Math.round(7 + Math.sin(i * .35) * 3); R(1 + i, y, 1, 2, l); R(1 + i, y + 2, 1, 1, c); if (i % 9 === 4) { R(1 + i, y - 3, 1, 3, l); R(2 + i, y - 4, 1, 1, l); } } }, null)],
+    vent: [spr(28, 18, R => { R(0, 0, 28, 18, '#1b1e2a'); R(1, 1, 26, 1, '#565c75'); R(1, 1, 1, 16, '#565c75'); for (let i = 0; i < 6; i++) { R(4, 3 + i * 2, 20, 1, '#0e0f18'); R(4, 4 + i * 2, 20, 1, '#3e4359'); } R(8, 8, 12, 1, '#7a2a3a'); }, null)],
+    wire: [0, 1].map(k => spr(32, 16, R => { for (let i = 0; i < 32; i++) for (const [o, c] of [[0, '#7a2a3a'], [3, '#2a4a70']]) { const y = Math.round(6 + o + Math.sin(i * .2 + k * 2) * 3); R(i, y + 1, 1, 1, '#14161f'); R(i, y, 1, 1, c); } R(k ? 4 : 26, 4, 3, 5, '#464b62'); R(k ? 5 : 27, 5, 1, 1, C.o); }, null)),
+    lily: [0, 1, 2].map(k => spr(20, 13, R => { const pad = (x, y, w) => { R(x + 1, y, w - 2, 5, '#3f7a48'); R(x, y + 1, w, 3, '#3f7a48'); R(x + 1, y, w - 3, 1, '#7ab860'); R(x + 1, y + 1, 2, 1, '#5a9a50'); R(x + w - 3, y + 1, 3, 1, '#1d3a36'); }; pad(1, 2, 9); if (k) pad(10, 6, 8); if (k === 2) { R(4, 1, 3, 3, '#ffb0c8'); R(5, 0, 1, 1, '#ffb0c8'); R(5, 2, 1, 1, '#fff0a0'); } }, '#17302e')),
+  };
 }
 function whiteOf(c) {
   const o = mkCanvas(c.width, c.height), g = o.getContext('2d');
@@ -1294,11 +1405,13 @@ function buildSprites() {
   for (const k in LOCK_COL) SPR.box[k] = [boxSpr(LOCK_COL[k], false), boxSpr(LOCK_COL[k], true)];
 
   SPR.obj = {
-    tree: [tree(0), tree(1)], deadtree: [deadtree()], crystal: [crystal(0), crystal(1)], pillar: [pillar()], rock: [rock()],
+    deadtree: [0, 1, 2].map(deadtree), crystal: [crystal(0), crystal(1)], pillar: [pillar()], rock: [0, 1, 2].map(rock),
     house: [house(C.b, C.db), house(C.r, '#7a2234'), house(C.g, C.dg), house(C.pu, '#3a1840'), house(C.o, C.r)],
-    fountain: [fountain()], kiosk: [kiosk()], sign: [sign()],
+    fountain: [0, 1, 2, 3].map(fountain), kiosk: [kiosk()], sign: [sign()],
     dhole: [0, 1, 2, 3].map(dhole), stairup: [stairup()], torch: [0, 1, 2, 3].map(torch), spool: [spool()], barrel: [barrel()],
   };
+  SPR.tree = [0, 1, 2, 3].map(tree);
+  SPR.deco = decoSprites();
   SPR.chest = [chestSpr(false), chestSpr(true)];
   SPR.epic = [0, 1, 2].map(epicSpr);
   SPR.glow = { vio: makeGlow(C.vio, 22), cyan: makeGlow(C.c, 28), red: makeGlow(C.r, 18), green: makeGlow(C.lg, 18), yel: makeGlow(C.y, 16), blue: makeGlow(C.lb, 22), big: makeGlow(C.lvio, 40), lava: makeGlow(C.o, 30) };

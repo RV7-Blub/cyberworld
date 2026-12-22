@@ -301,14 +301,17 @@ function genWorld() {
 
   // 8) Jangkauan (flood fill dari desa)
   const reach = new Uint8Array(N);
-  const start = idx(VIL.x, VIL.y + 3); const q = [start]; reach[start] = 1;
-  for (let h = 0; h < q.length; h++) {
-    const i = q[h], x = i % MW, y = (i / MW) | 0;
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const xx = x + dx, yy = y + dy; if (!inb(xx, yy)) continue;
-      const j = idx(xx, yy); if (!reach[j] && !solid[j]) { reach[j] = 1; q.push(j); }
+  const flood = () => {
+    const start = idx(VIL.x, VIL.y + 3), q = [start]; reach.fill(0); reach[start] = 1;
+    for (let h = 0; h < q.length; h++) {
+      const i = q[h], x = i % MW, y = (i / MW) | 0;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const xx = x + dx, yy = y + dy; if (!inb(xx, yy)) continue;
+        const j = idx(xx, yy); if (!reach[j] && !solid[j]) { reach[j] = 1; q.push(j); }
+      }
     }
-  }
+  };
+  flood();
 
   // 8b) Pintu masuk dungeon: 2 per region tempur, jauh dari jalan dan dari satu sama lain
   const dungeons = [], drnd = rng(9191); // rng terpisah: posisi box & monster overworld tetap sama seperti sebelum ada dungeon
@@ -383,17 +386,287 @@ function genWorld() {
     mons.push({ type: 'trojan', disguised: true, tx: x, ty: y, x: x * TS + 8, y: y * TS + 12, hx: x * TS + 8, hy: y * TS + 12, lv: lvIn(4, 10), t: 0, wx: 0, wy: 0, stun: 0, anim: rnd() * 4, face: 1, fakeLock: rnd() < .5 ? 'password' : 'port' });
   }
 
+  // 10) Hutan bisa ditembus: hanya batang yang memblokir, jadi pohon yang batangnya saling menempel dijarangkan.
+  //     Dilakukan paling akhir supaya posisi monster, box, dan pintu dungeon tidak ikut bergeser.
+  const crit = [...boxes, ...npcs, ...signs, ...kiosks, ...dungeons, ...doors, ...mons.filter(m => m.disguised).map(m => ({ x: m.tx, y: m.ty }))];
+  const covers = new Uint8Array(N), nearCrit = new Uint8Array(N); // petak batang yang tajuknya menutupi benda penting
+  for (const q of crit) {
+    for (let dy = 0; dy <= 3; dy++) for (let dx = -1; dx <= 1; dx++) if (inb(q.x + dx, q.y + dy)) covers[idx(q.x + dx, q.y + dy)] = 1;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (inb(q.x + dx, q.y + dy)) nearCrit[idx(q.x + dx, q.y + dy)] = 1;
+  }
+  const isTree = o => o.type === 'tree' || o.type === 'deadtree', trunk = new Uint8Array(N), keep = new Set();
+  for (const o of objects.filter(isTree).sort((a, b) => hash2(a.x, a.y, 71) - hash2(b.x, b.y, 71))) {
+    const i = idx(o.x, o.y); let ok = !covers[i];
+    for (let dy = -1; dy <= 1 && ok; dy++) for (let dx = -1; dx <= 1; dx++) if (trunk[idx(o.x + dx, o.y + dy)]) { ok = false; break; }
+    if (ok) { trunk[i] = 1; keep.add(o); o.v = o.type === 'tree' ? (hash2(o.x, o.y, 72) * 4) | 0 : (hash2(o.x, o.y, 72) * 3) | 0; }
+    else { occ[i] = 0; solid[i] = 0; }
+  }
+  for (let k = objects.length - 1; k >= 0; k--) { const o = objects[k]; if (isTree(o) && !keep.has(o)) objects.splice(k, 1); else if (o.type === 'rock') o.v = (hash2(o.x, o.y, 72) * 3) | 0; }
+  flood();
+
+  // 11) Dekorasi yang bisa dilewati (tidak menyentuh solid / occ)
+  const decos = [];
+  const DV = { bush: 4, bushf: 3, bushb: 2, tall: 3, reed: 2, sreed: 2, flower: 4, mush: 2, gmush: 2, smush: 1, stump: 1, log: 1, pot: 3, fence: 1, lamp: 1, shard: 2, stalag: 2, cable: 1, panel: 2, rubble: 2, pebble: 4, root: 1, vent: 1, wire: 2, lily: 3 };
+  const deco = (k, x, y, s = 0, v) => { // posisi = dasar benda (pixel), digeser acak di dalam petaknya
+    const jx = Math.round((hash2(x, y, 81 + s) - .5) * 9), jy = Math.round(hash2(x, y, 82 + s) * 7);
+    decos.push({ k, v: v == null ? (hash2(x, y, 83 + s) * DV[k]) | 0 : v, x: x * TS + 8 + jx, y: (y + 1) * TS - 1 - jy, tx: x, ty: y, sw: 0 });
+  };
+  const touch = (x, y, t) => { for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (tile[idx(x + dx, y + dy)] === t) return true; return false; };
+  const exact = (k, x, y, v, ox = 0) => { decos.push({ k, v, x: x * TS + 8 + ox, y: (y + 1) * TS - 2, tx: x, ty: y, sw: 0 }); };
+  // taman rumah: pot di kiri kanan pintu, pagar di samping halaman
+  for (const o of objects) if (o.type === 'house') {
+    exact('pot', o.x, o.y + 2, o.v % 3, -4); exact('pot', o.x + 2, o.y + 2, (o.v + 1) % 3, 4);
+    for (const x of [o.x - 2, o.x - 1, o.x + 3, o.x + 4]) { const i = idx(x, o.y + 1); if (!pathM[i] && !occ[i] && !nearCrit[i]) exact('fence', x, o.y + 1, 0); }
+  }
+  // lampu di tepi jalan desa, berjauhan satu sama lain
+  const lamps = [];
+  for (let y = VIL.y - VIL.r; y <= VIL.y + VIL.r; y++) for (let x = VIL.x - VIL.r; x <= VIL.x + VIL.r; x++) {
+    const i = idx(x, y); if (reg[i] !== 0 || pathM[i] || occ[i] || nearCrit[i] || !(touch(x, y, T.PATH_V) || touch(x, y, T.PLAZA))) continue;
+    if (doors.some(d => Math.abs(d.x - x) < 2 && y > d.y && y - d.y < 5) || lamps.some(l => Math.hypot(l[0] - x, l[1] - y) < 5) || hash2(x, y, 91) < .3) continue;
+    lamps.push([x, y]); exact('lamp', x, y, 0);
+  }
+  const used = new Set(decos.map(d => idx(d.tx, d.ty)));
+  for (let y = 3; y < MH - 3; y++) for (let x = 3; x < MW - 3; x++) {
+    const i = idx(x, y), t = tile[i], r = reg[i], h = hash2(x, y, 61), n = fbm(x * .17, y * .17, 62), pick = hash2(x, y, 63);
+    if (t === T.SWATER) { if (r === 3 && n > .5 && h < .3) deco('lily', x, y); continue; }
+    if (occ[i] || solid[i] || used.has(i)) continue;
+    if (pathM[i]) { if (t !== T.PLAZA && t !== T.BOARD && t !== T.BRIDGE && t !== T.MPATH && h < .05) deco('pebble', x, y, 0, r === 2 ? 1 : 0); continue; }
+    const tall = !nearCrit[i], np = nearPath(x, y);
+    if (r === 0) {
+      if (!tall) continue;
+      if (h < .07 + (n > .55 ? .12 : 0)) deco(pick < .55 ? 'bush' : 'bushf', x, y);
+      else if (h < .34) deco(pick < .6 ? 'tall' : 'flower', x, y);
+    } else if (r === 1) {
+      if (tall && !np && touch(x, y, T.STREAM) && h < .36) { deco('reed', x, y); continue; }
+      if (t === T.TALL) { if (tall && h < .72) { deco('tall', x, y); if (h < .3) deco('tall', x, y, 7); } continue; }
+      if (t === T.FLOWER) { if (tall && h < .8) deco('flower', x, y); if (h < .3) deco('flower', x, y, 7); continue; }
+      if (!tall) continue;
+      if (n > .56 && h < .24) deco(pick < .6 ? 'bush' : pick < .8 ? 'bushb' : 'bushf', x, y);
+      else if (h < .025) deco('bush', x, y);
+      else if (h < .1) deco('tall', x, y);
+      else if (h > .985) deco(pick < .4 ? 'log' : pick < .7 ? 'stump' : 'mush', x, y);
+      else if (h > .96) deco(pick < .4 ? 'mush' : 'flower', x, y);
+      else if (h > .945) deco('pebble', x, y, 0, 0);
+    } else if (r === 2) {
+      const wall = touch(x, y, T.CWALL);
+      if (tall && !np && h < (wall ? .17 : .045)) deco(pick < .5 ? 'stalag' : 'shard', x, y);
+      else if (tall && h < (wall ? .27 : .085)) deco('gmush', x, y);
+      else if (h > .87) deco('pebble', x, y, 0, 1);
+    } else if (r === 3) {
+      if (tall && !np && touch(x, y, T.SWATER) && h < .4) deco('sreed', x, y);
+      else if (tall && n > .55 && h < .16) deco('sreed', x, y);
+      else if (tall && h < .05) deco('smush', x, y);
+      else if (tall && !np && h < .062) deco('cable', x, y);
+      else if (h > .93) deco('root', x, y); else if (h > .88) deco('pebble', x, y, 0, 2);
+    } else if (y > CIT.y0 + 1 && y < CIT.y1 - 2) {
+      if (tall && !np && h < .035) deco(pick < .5 ? 'panel' : 'rubble', x, y);
+      else if (x % 3 === 0 && y % 2 === 0 && h > .86) deco('vent', x, y); else if (h > .92) deco('wire', x, y); else if (h > .9) deco('pebble', x, y, 0, 3);
+    }
+  }
+  // indeks per petak supaya render hanya memeriksa yang ada di layar
+  const decoAt = new Map();
+  for (const d of decos) { if (DECO_FLAT.has(d.k)) continue; const i = idx(d.tx, d.ty); if (decoAt.has(i)) decoAt.get(i).push(d); else decoAt.set(i, [d]); }
+
   // pusat region (untuk label peta)
   const cen = REGIONS.map(() => [0, 0, 0]);
   for (let i = 0; i < N; i++) { const c = cen[reg[i]]; c[0] += i % MW; c[1] += (i / MW) | 0; c[2]++; }
   const centers = cen.map(c => [c[0] / c[2], c[1] / c[2]]);
   centers[0] = [VIL.x, VIL.y]; centers[4] = [CIT.gx, 16];
 
-  return { w: MW, h: MH, tile, reg, solid, pathM, occ, reach, objects, npcs, boxes, signs, kiosks, doors, mons, centers, dungeons };
+  return { w: MW, h: MH, tile, reg, solid, pathM, occ, reach, objects, npcs, boxes, signs, kiosks, doors, mons, centers, dungeons, decos, decoAt };
+}
+
+// ============================================================
+//  TANAH OVERWORLD
+//  Bahan alami (rumput, tanah, batu, air, lumpur, dinding gua) digambar per pixel: batas antar petak dilengkungkan
+//  dan diganggu noise supaya tidak kotak-kotak, lalu tepinya diberi bibir tanah, buih, dan bayangan.
+//  Bahan buatan (papan, logam, tembok Citadel) tetap mengikuti petak.
+// ============================================================
+const DECO_FLAT = new Set(['pebble', 'root', 'vent', 'wire', 'lily']);
+const MAT = { [T.GRASS_V]: 1, [T.GRASS_P]: 2, [T.TALL]: 2, [T.FLOWER]: 2, [T.DIRT]: 3, [T.PATH_V]: 4, [T.PLAZA]: 4, [T.CFLOOR]: 5, [T.CPATH]: 6, [T.CWALL]: 7, [T.MUD]: 8, [T.STREAM]: 9, [T.SWATER]: 10 };
+const abgr = h => { const [r, g, b] = hexRGB(h); return (255 << 24 | b << 16 | g << 8 | r) >>> 0; };
+const mulC = (c, f) => (255 << 24 | Math.min(255, (c >> 16 & 255) * f) << 16 | Math.min(255, (c >> 8 & 255) * f) << 8 | Math.min(255, (c & 255) * f)) >>> 0;
+// tekstur 128x128 yang menyambung di semua sisi
+function wrapTex(seed, base, fn) {
+  const c = mkCanvas(128, 128), g = c.getContext('2d'), r = rng(seed); g.fillStyle = base; g.fillRect(0, 0, 128, 128);
+  fn((x, y, w, h, col) => { g.fillStyle = col; x = ((x | 0) + 128) % 128; y = ((y | 0) + 128) % 128; for (const ox of [0, -128]) for (const oy of [0, -128]) if (x + ox + w > 0 && y + oy + h > 0) g.fillRect(x + ox, y + oy, w, h); }, r);
+  return new Uint32Array(g.getImageData(0, 0, 128, 128).data.buffer);
+}
+// batu tak beraturan (Voronoi): cs = [celah, gelap, tengah..., terang]
+function stoneTex(seed, cell, cs) {
+  const n = 128 / cell, r = rng(seed), pt = Array.from({ length: n * n }, () => [.2 + r() * .6, .2 + r() * .6, 2 + (r() * (cs.length - 3) | 0)]), out = new Uint32Array(128 * 128), pal = cs.map(abgr);
+  for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) {
+    const gx = x / cell | 0, gy = y / cell | 0; let a = 99, b = 99, q = null, vx = 0, vy = 0;
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+      const p = pt[((gy + j + n) % n) * n + (gx + i + n) % n], dx = x + .5 - (gx + i + p[0]) * cell, dy = y + .5 - (gy + j + p[1]) * cell, d = Math.hypot(dx, dy * 1.2);
+      if (d < a) { b = a; a = d; q = p; vx = dx; vy = dy; } else if (d < b) b = d;
+    }
+    const e = b - a; out[y * 128 + x] = e < 1.3 ? pal[0] : e < 2.8 ? (vx + vy > 0 ? pal[1] : pal[pal.length - 1]) : pal[q[2]];
+  }
+  return out;
+}
+function groundTex() {
+  const blob = (R, x, y, w, h, col) => { R(x + 2, y, w - 4, h, col); R(x, y + 1, w, h - 2, col); };
+  const grass = (R, r, [d, l, h]) => {
+    for (let i = 0; i < 26; i++) blob(R, r() * 128, r() * 128, 8 + r() * 12 | 0, 4 + r() * 5 | 0, i % 2 ? d : l);
+    for (let i = 0; i < 95; i++) { const x = r() * 128 | 0, y = r() * 128 | 0; R(x, y + 1, 1, 2, h); R(x + 2, y, 1, 3, h); R(x + 4, y + 1, 1, 2, h); R(x + 1, y + 3, 3, 1, d); }
+    for (let i = 0; i < 70; i++) R(r() * 128, r() * 128, 1, 2, i % 3 ? d : h);
+  };
+  const peb = (R, r, n, d, m, l) => { for (let i = 0; i < n; i++) { const x = r() * 128 | 0, y = r() * 128 | 0, w = 2 + (r() * 3 | 0); R(x, y, w, 2, m); R(x, y, w - 1, 1, l); R(x, y + 2, w, 1, d); } };
+  const F = {
+    1: wrapTex(11, '#3f8a4c', (R, r) => grass(R, r, ['#397f48', '#459250', '#5aa85a'])),
+    2: wrapTex(12, '#519e4b', (R, r) => grass(R, r, ['#499346', '#59a850', '#74bd5e'])),
+    3: wrapTex(13, '#a27450', (R, r) => { for (let i = 0; i < 34; i++) blob(R, r() * 128, r() * 128, 8 + r() * 14 | 0, 3 + r() * 5 | 0, i % 2 ? '#986a48' : '#ad7f58'); peb(R, r, 34, '#7d5438', '#b89070', '#d2ae88'); for (let i = 0; i < 40; i++) R(r() * 128, r() * 128, 2, 1, '#8a5f40'); }),
+    4: stoneTex(14, 8, ['#565f70', '#6d7788', '#7c8797', '#848f9f', '#8c97a6', '#a3aebb']),
+    5: wrapTex(15, '#2f2542', (R, r) => { for (let i = 0; i < 30; i++) blob(R, r() * 128, r() * 128, 8 + r() * 14 | 0, 4 + r() * 6 | 0, i % 2 ? '#2a213c' : '#352a4a'); peb(R, r, 26, '#211a30', '#443760', '#574877');
+      for (let i = 0; i < 12; i++) { let x = r() * 128 | 0, y = r() * 128 | 0; for (let k = 0; k < 9; k++) { R(x, y, 1, 1, '#1f182e'); x++; y += (r() * 3 | 0) - 1; } } for (let i = 0; i < 7; i++) R(r() * 128, r() * 128, 1, 1, C.vio); }),
+    6: stoneTex(16, 16, ['#2c2240', '#3d3156', '#473a62', '#4c3f69', '#514470', '#655684']),
+    7: wrapTex(17, '#1a1327', (R, r) => { for (let i = 0; i < 34; i++) { const x = r() * 128 | 0, y = r() * 128 | 0, w = 6 + r() * 9 | 0; blob(R, x, y, w, 5, '#211932'); R(x + 2, y, w - 4, 1, '#2d2342'); } }),
+    8: wrapTex(18, '#424c30', (R, r) => { for (let i = 0; i < 34; i++) blob(R, r() * 128, r() * 128, 8 + r() * 14 | 0, 3 + r() * 6 | 0, i % 2 ? '#3a432b' : '#4b5637');
+      for (let i = 0; i < 9; i++) { const x = r() * 128 | 0, y = r() * 128 | 0; blob(R, x, y, 11, 5, '#2c3a2e'); blob(R, x + 1, y + 1, 9, 3, '#35524a'); R(x + 3, y + 1, 3, 1, '#5f8a78'); } for (let i = 0; i < 60; i++) { const x = r() * 128, y = r() * 128; R(x, y, 1, 2, '#64753f'); R(x + 2, y + 1, 1, 1, '#64753f'); } }),
+    11: wrapTex(19, '#7c6a9c', (R, r) => { for (let y = 0; y < 128; y += 5) { R(0, y, 128, 1, '#4a3a68'); for (let x = 0; x < 128; x += 11) R(x + (y / 5 % 2) * 5 + r() * 3, y, 1, 5, '#4a3a68'); for (let i = 0; i < 9; i++) R(r() * 128, y + 1, 4, 1, '#8f7cb0'); } for (let i = 0; i < 12; i++) { const x = r() * 128, y = r() * 128; R(x, y, 2, 3, C.vio); R(x, y, 1, 1, C.lvio); } }),
+  };
+  return F;
+}
+// air 64x64, 8 frame: pola mengalir menyambung antar petak
+let WATER = null;
+function buildWater() {
+  const mk = (base, bands, marks, flow) => Array.from({ length: 8 }, (_, f) => {
+    const c = mkCanvas(64, 64), g = c.getContext('2d'), r = rng(77), R = (x, y, w, h, col) => { g.fillStyle = col; x = ((Math.round(x) % 64) + 64) % 64; y = ((Math.round(y) % 64) + 64) % 64; g.fillRect(x, y, w, h); if (x + w > 64) g.fillRect(x - 64, y, w, h); };
+    R(0, 0, 64, 64, base);
+    for (let i = 0; i < 9; i++) { const x = r() * 64, y = r() * 64, w = 14 + r() * 14 | 0; R(x + 2, y, w - 4, 5, bands); R(x, y + 1, w, 3, bands); }
+    for (let i = 0; i < 22; i++) {
+      const x = r() * 64, y = r() * 64, w = 3 + r() * 5 | 0, col = marks[r() * marks.length | 0], ph = r() * 6.28;
+      if (flow) R(x + Math.sin(f / 8 * 6.28 + ph), y + f * 8, w, 1, col); else { const s = Math.sin(f / 8 * 6.28 + ph); if (s > -.4) R(x + s * 2, y, w + (s > .4 ? 1 : 0), 1, col); }
+    }
+    if (flow) for (let i = 0; i < 9; i++) R(r() * 64, r() * 64 + f * 16, 1, 2, C.c); // bit data yang hanyut
+    return c;
+  });
+  WATER = { [T.STREAM]: mk('#1d4f8c', '#19457d', ['#2f74b8', '#3f8fd0', '#6cc4ee'], true), [T.SWATER]: mk('#24463f', '#1f3d38', ['#315c50', '#3f7262', '#58907a'], false) };
+}
+// bahan buatan: tekstur 64x64 yang dipotong per petak
+let RIGID = null;
+function buildRigid() {
+  const mk = (s, fn) => { const c = mkCanvas(64, 64), g = c.getContext('2d'), r = rng(s); fn((x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x | 0, y | 0, w, h); }, r); return c; };
+  const planks = (cols, d, l) => (R, r) => { for (let i = 0; i < 8; i++) { const y = i * 8; R(0, y, 64, 8, cols[i % cols.length]); R(0, y, 64, 1, l); R(0, y + 7, 64, 1, d);
+    for (let k = 0; k < 5; k++) R(r() * 56, y + 2 + r() * 4, 4 + r() * 5, 1, mix(cols[i % cols.length], d, .4)); const x = 8 + ((i * 23) % 48); R(x, y, 1, 8, d); R(x - 3, y + 3, 1, 1, d); R(x + 3, y + 3, 1, 1, d); } };
+  const panel = (R, x, y, w, h, m, l, d) => { R(x, y, w, h, d); R(x, y, w - 1, h - 1, l); R(x + 1, y + 1, w - 2, h - 2, m); for (const [a, b] of [[3, 3], [w - 4, 3], [3, h - 4], [w - 4, h - 4]]) { R(x + a, y + b, 1, 1, '#76809a'); R(x + a, y + b + 1, 1, 1, '#1b1e2a'); } };
+  RIGID = {
+    [T.BOARD]: mk(5, planks(['#83583a', '#7a5035', '#8c6040'], '#432a1c', '#a0714c')), [T.BRIDGE]: mk(6, planks(['#9a6a45', '#8f603d', '#a4744c'], '#50321f', '#bb8a5e')),
+    [T.METAL]: mk(7, (R, r) => { panel(R, 0, 0, 32, 32, '#2d3143', '#3d4258', '#20232f'); panel(R, 32, 0, 32, 16, '#2a2e3f', '#3a3f54', '#20232f'); panel(R, 32, 16, 32, 16, '#303548', '#41475e', '#20232f'); panel(R, 0, 32, 16, 32, '#303548', '#41475e', '#20232f'); panel(R, 16, 32, 48, 32, '#2c3041', '#3c4156', '#20232f');
+      for (let i = 0; i < 5; i++) R(22, 39 + i * 4, 14, 1, '#1d202c'); R(44, 42, 12, 1, '#6e2838'); R(55, 42, 1, 12, '#6e2838'); R(54, 54, 3, 2, C.o); for (let i = 0; i < 14; i++) R(r() * 60, r() * 62, 3, 1, '#363b50'); }),
+    [T.MPATH]: mk(8, R => { for (let y = 0; y < 64; y += 32) for (let x = 0; x < 64; x += 32) { panel(R, x, y, 32, 32, '#4b5169', '#626984', '#363b4e'); for (let i = 0; i < 6; i++) for (let k = 0; k < 6; k++) R(x + 5 + i * 4 + (k % 2) * 2, y + 6 + k * 4, 2, 1, '#5b627d'); } }),
+    [T.CWALL2]: mk(9, R => { for (let y = 0; y < 64; y += 16) for (let x = 0; x < 64; x += 32) { const o = (y / 16 % 2) * 16; R(x + o, y, 32, 16, '#141722'); R(x + o + 1, y + 1, 30, 14, '#20243a'); R(x + o + 1, y + 1, 30, 1, '#2d3350'); } R(0, 16, 16, 16, '#20243a'); }),
+    face: mk(10, R => { for (let x = 0; x < 64; x += 16) { R(x, 0, 16, 16, '#3a405a'); R(x, 0, 16, 2, '#6a7292'); R(x, 2, 16, 1, '#4d5473'); R(x, 0, 1, 16, '#282c40'); R(x + 4, 5, 8, 6, '#1a1d2b'); R(x + 5, 6, 6, 1, x % 32 ? C.o : C.r); R(x + 5, 8, 4, 1, '#6e2838'); R(x, 13, 16, 3, '#22263a'); } }),
+  };
+}
+function drawRigid(c, W, x, y) {
+  const t = W.tile[idx(x, y)]; let img = RIGID[t];
+  if (t === T.CWALL2) { const b = W.tile[idx(x, y + 1)]; if (b !== t && b !== T.GATE) img = null; if (!img) { c.drawImage(RIGID.face, (x & 3) * 16, 0, 16, 16, x * TS, y * TS, 16, 16); return; } }
+  if (img) c.drawImage(img, (x & 3) * 16, (y & 3) * 16, 16, 16, x * TS, y * TS, 16, 16); else c.drawImage(TIMG[t][0], x * TS, y * TS);
+}
+function pxEllipse(c, x, y, rx, ry, col) { c.fillStyle = col; for (let j = -ry; j < ry; j++) { const w = Math.round(rx * Math.sqrt(1 - ((j + .5) / ry) ** 2)); c.fillRect(Math.round(x - w), Math.round(y + j), w * 2, 1); } }
+
+function bakeOver(W) {
+  const PW = MW * TS, PH = MH * TS, GT = groundTex(); buildWater(); buildRigid();
+  const M = new Uint8Array(MW * MH); for (let i = 0; i < M.length; i++) M[i] = MAT[W.tile[i]] || 0;
+  // noise 256x256 untuk mengganggu batas, dan peta terang-gelap skala besar
+  const DX = new Int8Array(65536), DY = new Int8Array(65536), wrapN = (x, y, s, p) => { const n = 256 / p, xi = x / p | 0, yi = y / p | 0, u = x / p - xi, v = y / p - yi, h = (a, b) => hash2(a % n, b % n, s), a = h(xi, yi), b = h(xi + 1, yi), c = h(xi, yi + 1), d = h(xi + 1, yi + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
+  for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) { const i = y << 8 | x; DX[i] = Math.round((wrapN(x, y, 301, 8) - .5) * 9 + (hash2(x >> 1, y >> 1, 302) - .5) * 2.4); DY[i] = Math.round((wrapN(x, y, 303, 8) - .5) * 9 + (hash2(x >> 1, y >> 1, 304) - .5) * 2.4); }
+  const SW = PW >> 2, SHN = new Float32Array(SW * (PH >> 2)); for (let y = 0; y < PH >> 2; y++) for (let x = 0; x < SW; x++) SHN[y * SW + x] = vnoise(x * .06, y * .06, 401) * .7 + vnoise(x * .17, y * .17, 402) * .3;
+
+  // a) bahan per pixel: pilih bahan berbobot terbesar dari 4 petak terdekat
+  const mat = new Uint8Array(PW * PH), wd = [0, 0, 0, 0], q = [0, 0, 0, 0], pcx = VIL.x * TS + 8, pcy = VIL.y * TS + 8;
+  for (let y = 0; y < PH; y++) for (let x = 0; x < PW; x++) {
+    const own = M[(y >> 4) * MW + (x >> 4)]; if (!own) continue;
+    const n = (y & 255) << 8 | (x & 255), fx = x + DX[n] - 8, fy = y + DY[n] - 8, tx = fx >> 4, ty = fy >> 4, i = ty * MW + tx;
+    q[0] = M[i] || own; q[1] = M[i + 1] || own; q[2] = M[i + MW] || own; q[3] = M[i + MW + 1] || own;
+    let m = q[0];
+    if (q[1] !== m || q[2] !== m || q[3] !== m) {
+      const u = fx & 15, v = fy & 15; wd[0] = (16 - u) * (16 - v); wd[1] = u * (16 - v); wd[2] = (16 - u) * v; wd[3] = u * v;
+      let best = -1; for (let k = 0; k < 4; k++) { let s = 0; for (let j = 0; j < 4; j++) if (q[j] === q[k]) s += wd[j]; if (s > best) { best = s; m = q[k]; } }
+    }
+    mat[y * PW + x] = m;
+  }
+  // alun-alun bundar
+  for (let y = pcy - 62; y <= pcy + 62; y++) for (let x = pcx - 62; x <= pcx + 62; x++) if (Math.hypot(x - pcx, y - pcy) < 61) mat[y * PW + x] = 12;
+  // jarak pixel dinding gua ke lantai di bawahnya (untuk muka dinding)
+  const fd = new Uint8Array(PW * PH);
+  for (let y = PH - 2; y >= 0; y--) for (let x = 0; x < PW; x++) { const i = y * PW + x; if (mat[i] === 7) { const b = mat[i + PW]; fd[i] = b !== 7 ? 1 : fd[i + PW] ? Math.min(40, fd[i + PW] + 1) : 0; } }
+
+  // b) warna
+  const g = mkCanvas(PW, PH), c = g.getContext('2d'), e = mkCanvas(PW, PH), ec = e.getContext('2d'), BH = 160;
+  const wt = { 9: WATER[T.STREAM][0], 10: WATER[T.SWATER][0] }; for (const k in wt) wt[k] = new Uint32Array(wt[k].getContext('2d').getImageData(0, 0, 64, 64).data.buffer);
+  const SHF = [.93, 1, 1.07], TX = {}; for (const m in GT) TX[m] = SHF.map(f => GT[m].map(v => mulC(v, f)));
+  const isG = m => m === 1 || m === 2, isW = m => m === 9 || m === 10, low = m => m === 3 || m === 4 || m === 5 || m === 6 || m === 8 || m === 12;
+  const P = o => { const r = {}; for (const k in o) r[k] = abgr(o[k]); return r; };
+  const E = P({ gd1: '#2c6540', gl1: '#6cb862', gd2: '#357a3e', gl2: '#8fd06c', b9: '#5a3f30', b9d: '#3a2a28', f9: '#a8e4f4', b10: '#2c3122', b10d: '#1b211a', f10: '#6f9a80', rim: '#5a4680', pl: ['#5a6476'][0] });
+  const plz = ['#98a3b2', '#a4afbd', '#afbac6', '#8f9aaa'].map(abgr), plE = abgr('#6d7788'), plH = abgr('#c4ced8'), plC = abgr('#4fb8c8');
+  const gs = new Uint8Array(PW).fill(99), ws = new Uint8Array(PW).fill(99), wl = new Uint8Array(PW).fill(99);
+  for (let by = 0; by < PH; by += BH) {
+    const im = c.createImageData(PW, BH), o = new Uint32Array(im.data.buffer), em = ec.createImageData(PW, BH), eo = new Uint32Array(em.data.buffer); let anyE = false;
+    for (let y = by; y < by + BH && y < PH; y++) for (let x = 0; x < PW; x++) {
+      const i = y * PW + x, m = mat[i]; if (!m) { gs[x] = ws[x] = wl[x] = 99; continue; }
+      const up = mat[i - PW], dn = mat[i + PW], lf = mat[i - 1], rt = mat[i + 1], n = (y & 255) << 8 | (x & 255), ti = (y & 127) << 7 | (x & 127); let col;
+      const sv = SHN[Math.min((PH >> 2) - 1, Math.max(0, (y + DY[n]) >> 2)) * SW + Math.min(SW - 1, Math.max(0, (x + DX[n]) >> 2))], sh = sv < .4 ? 0 : sv < .6 ? 1 : 2;
+      gs[x] = isG(m) ? 0 : gs[x] < 99 ? gs[x] + 1 : 99; wl[x] = m === 7 ? 0 : wl[x] < 99 ? wl[x] + 1 : 99; ws[x] = isW(m) ? (ws[x] < 99 ? ws[x] + 1 : 99) : 0;
+      if (isW(m)) {
+        const s = m === 9, d = ws[x];
+        if (up && d <= 4) col = d <= 1 ? (s ? E.b9 : E.b10) : d <= 3 ? (s ? E.b9d : E.b10d) : s ? E.f9 : E.f10;
+        else if ((lf && !isW(lf)) || (rt && !isW(rt)) || (dn && !isW(dn))) col = s ? E.f9 : E.f10;
+        else { col = wt[m][(y & 63) << 6 | (x & 63)]; }
+        if (isW(M[(y >> 4) * MW + (x >> 4)]) && (d <= 4 || col === E.f9 || col === E.f10)) { eo[(y - by) * PW + x] = col; anyE = true; }
+      } else {
+        if (m === 12) {
+          const dx = x - pcx, dy = y - pcy, d = Math.hypot(dx, dy), k = d / 8 | 0, nb = Math.max(5, Math.round((k + .5) * 4.4)), a = (Math.atan2(dy, dx) / 6.2832 + 1 + k * .13) * nb, fr = a % 1, arc = d * 6.2832 / nb, inr = d % 8;
+          col = d > 57 ? (d > 60 ? plE : plz[1]) : inr < 1 || fr * arc < 1 ? plE : inr > 7 ? plH : plz[(hash2(a % nb | 0, k, 77) * 4) | 0]; if (d > 40 && d < 41.2) col = plC; // cincin data
+        } else if (m === 7) {
+          const d = fd[i]; if (d && d <= 15) { col = d >= 14 ? E.rim : mulC(TX[11][1][ti], d <= 2 ? .5 : .62 + d * .028); } else { col = TX[7][sh][ti]; if ((up && up !== 7) || (lf && lf !== 7) || (rt && rt !== 7)) col = E.rim; }
+        } else col = TX[m][sh][ti];
+        if (isG(m)) {
+          const nG = v => v && !isG(v) && v !== 7;
+          if (nG(dn) || nG(mat[i + PW * 2])) col = m === 1 ? E.gd1 : E.gd2; else if (nG(up)) col = m === 1 ? E.gl1 : E.gl2; else if (nG(lf) || nG(rt)) col = m === 1 ? E.gd1 : E.gd2;
+        } else if (low(m) && gs[x] <= 2) col = mulC(col, .74); else if (m === 8 && (isW(dn) || isW(lf) || isW(rt))) col = E.b10;
+        if (m !== 7 && wl[x] <= 5) col = mulC(col, wl[x] <= 2 ? .5 : .7);
+        if (isW(M[(y >> 4) * MW + (x >> 4)])) { eo[(y - by) * PW + x] = col; anyE = true; }
+      }
+      o[(y - by) * PW + x] = col;
+    }
+    c.putImageData(im, 0, by); if (anyE) ec.putImageData(em, 0, by);
+  }
+
+  // c) bahan buatan + ujung papan, tiang, dan pagar jembatan
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) if (!M[idx(x, y)]) drawRigid(c, W, x, y);
+  const at = (x, y) => W.tile[idx(x, y)];
+  for (let y = 2; y < MH - 2; y++) for (let x = 2; x < MW - 2; x++) {
+    const t = at(x, y), X = x * TS, Y = y * TS; if (t !== T.BOARD && t !== T.BRIDGE) { if (t === T.CWALL2 && at(x, y + 1) !== t && at(x, y + 1) !== T.GATE) { c.fillStyle = 'rgba(8,6,20,.4)'; c.fillRect(X, Y + 16, 16, 5); } continue; }
+    const wood = v => v === T.BOARD || v === T.BRIDGE, R = (cc, a, b, w, h, col) => { cc.fillStyle = col; cc.fillRect(a, b, w, h); };
+    const put = (tx, ty, ...a) => { R(c, ...a); if (at(tx, ty) === T.STREAM || at(tx, ty) === T.SWATER) R(ec, ...a); };
+    for (let k = 0; k < 2; k++) { const yy = Y + k * 8, L = 1 + (hash2(x, y, 500 + k) * 4 | 0), Q = 1 + (hash2(x, y, 510 + k) * 4 | 0), pc = t === T.BOARD ? '#7a5035' : '#8f603d';
+      if (!wood(at(x - 1, y))) { put(x - 1, y, X - L, yy, L, 7, pc); put(x - 1, y, X - L, yy + 7, L, 1, '#432a1c'); put(x - 1, y, X - L - 1, yy, 1, 8, '#2e1b18'); }
+      if (!wood(at(x + 1, y))) { put(x + 1, y, X + 16, yy, Q, 7, pc); put(x + 1, y, X + 16, yy + 7, Q, 1, '#432a1c'); put(x + 1, y, X + 16 + Q, yy, 1, 8, '#2e1b18'); } }
+    if (!wood(at(x, y + 1))) { put(x, y + 1, X, Y + 16, 16, 3, '#432a1c'); put(x, y + 1, X, Y + 19, 16, 2, 'rgba(8,10,20,.4)'); put(x, y + 1, X + 3, Y + 16, 3, 6, '#2e1b18'); }
+    if (!wood(at(x, y - 1))) R(c, X, Y, 16, 1, '#c89a6a');
+    if (t === T.BRIDGE) for (const [dx, px] of [[-1, 0], [1, 13]]) if (at(x + dx, y) === T.STREAM) { R(c, X + px, Y, 3, 16, '#6b4430'); R(c, X + px, Y, 1, 16, '#c89a6a'); R(c, X + px - 1, Y + 5, 5, 5, '#3a251c'); R(c, X + px, Y + 5, 3, 2, C.c); }
+    if (t === T.BRIDGE) for (const [dy, py] of [[-1, 0], [1, 13]]) if (at(x, y + dy) === T.STREAM) { R(c, X, Y + py, 16, 3, '#6b4430'); R(c, X, Y + py, 16, 1, '#c89a6a'); R(c, X + 5, Y + py - 1, 5, 5, '#3a251c'); R(c, X + 6, Y + py, 3, 2, C.c); }
+  }
+
+  // d) bayangan benda & dekorasi datar
+  const SHD = { tree: [21, 8, -5], deadtree: [11, 4, -3], house: [30, 7, -3], rock: [11, 4, -2], crystal: [13, 4, -2], kiosk: [11, 4, -2], pillar: [12, 4, -2], fountain: [22, 6, -2], sign: [7, 3, -2] };
+  for (const o of W.objects) { const s = SHD[o.type]; if (s) pxEllipse(c, o.x * TS + o.fw * 8 + 2, (o.y + o.fh) * TS + s[2] + 1, s[0], s[1], 'rgba(10,10,36,.26)'); }
+  for (const d of W.decos) {
+    const img = SPR.deco[d.k][d.v], cc = d.k === 'lily' ? ec : c;
+    if (DECO_FLAT.has(d.k)) cc.drawImage(img, Math.round(d.x - img.width / 2), d.y - img.height); else pxEllipse(c, d.x + 1, d.y - 1, Math.round(img.width * .42), 3, 'rgba(10,10,36,.24)');
+  }
+  W.ground = g; W.edge = e;
 }
 
 // Gambar tanah dunia ke satu kanvas besar (sekali saja)
 function bakeWorld(W) {
+  if (W.decos) bakeOver(W); else bakeTiles(W);
+  bakeMini(W);
+}
+function bakeTiles(W) { // dungeon & arena
   const g = mkCanvas(MW * TS, MH * TS), c = g.getContext('2d');
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
     const t = W.tile[idx(x, y)], v = (hash2(x, y, 1) * 4) | 0;
@@ -412,7 +685,8 @@ function bakeWorld(W) {
     c.drawImage(img, x * TS, y * TS);
   }
   W.ground = g;
-
+}
+function bakeMini(W) {
   const m = mkCanvas(MW, MH), mc = m.getContext('2d');
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) { mc.fillStyle = MINI_COL[W.tile[idx(x, y)]]; mc.fillRect(x, y, 1, 1); }
   for (const o of W.objects) {
