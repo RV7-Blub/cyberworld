@@ -471,7 +471,7 @@ function drawSpr(b, img, x, y) { b.drawImage(img, Math.round(x), Math.round(y));
 function pxSpr(w, h, fn, pal, post, ol) {
   const c = mkCanvas(w, h), cg = c.getContext('2d'), P = pal.map(hexRGB);
   const layer = draw => { // tiap bagian (sayap, badan, kepala, ...) dikunci ke palet dan diberi outline sendiri
-    const l = mkCanvas(w, h), g = l.getContext('2d');
+    const l = mkCanvas(w, h), g = l.getContext('2d', { willReadFrequently: true }); // pixelnya sering dibaca: kanvas di CPU jauh lebih cepat
     g.lineJoin = 'round'; g.lineCap = 'round'; draw(g);
     const d = g.getImageData(0, 0, w, h), p = d.data;
     for (let i = 0; i < p.length; i += 4) {
@@ -492,81 +492,133 @@ const dot = (g, x, y, r, col) => { g.fillStyle = col; g.beginPath(); g.arc(x, y,
 const poly = (g, pts, col) => { g.fillStyle = col; g.beginPath(); g.moveTo(...pts[0]); for (const q of pts.slice(1)) g.lineTo(...q); g.closePath(); g.fill(); };
 const tube = (g, a, b, c, d, r0, r1, fill, n = 40) => { for (let i = 0; i <= n; i++) { const k = i / n, [x, y] = bez(a, b, c, d, k); g.fillStyle = fill; g.beginPath(); g.arc(x, y, r0 + (r1 - r0) * k, 0, Math.PI * 2); g.fill(); } };
 
-// naga Kali: naga Eropa biru sedang terbang (sayap besar, leher melengkung, mulut terbuka, cakar depan menjulur,
-// ekor melingkar berujung sekop), menghadap kanan. f = 0..3 fase kepakan sayap (0 = sayap di atas, 2 = di bawah)
-const KALI_PAL = ['#101018', '#16255a', '#1f3a8a', '#2f5fcf', '#4c8af0', '#8cc4ff', '#dff0ff', '#ffffff', '#c8ccd8', '#8a8fa8', '#73eff7', '#b13e53', '#ff8fa0'];
-function kaliDragon(f) {
-  const ph = [0, .5, 1, .5][f];
-  const L = (u, d) => [u[0] + (d[0] - u[0]) * ph, u[1] + (d[1] - u[1]) * ph];
-  const WG = { S: [29, 19], E: L([24, 4.5], [19, 17]), T: L([8.5, 1.5], [2.5, 27]), F: [L([3.5, 12], [5, 34]), L([10, 18.5], [11.5, 37.5]), L([17, 22], [19, 34])], B: [24.5, 24] };
-  return pxSpr(60, 46, layer => {
+// naga Kali: naga legendaris berkaki empat (90x87), menghadap kanan. Leher melengkung S, moncong bersudut penuh taring, tanduk panjang
+// menyapu ke belakang, duri tajam dari tengkuk sampai ekor, cakar depan terangkat, ekor melecut ke atas berujung api biru.
+// Sisi sihirnya: zirah emas, inti cahaya, dan rasi bintang di selaput sayap. f = 0..15 satu kepakan penuh: turun cepat, naik pelan
+// sambil sedikit melipat. Gerak merambat berurutan: lengan sayap → ujung jari → leher → kepala → ekor, jadi terlihat mengalir. roar = meraung
+const KALI_PAL = ['#080a18', '#101a42', '#1a2f78', '#2750b8', '#3f7ce6', '#7ab8ff', '#cfe8ff', '#ffffff', '#b8bccb', '#747a94', '#73eff7', '#22a4d0', '#8a1f38', '#fff1b0', '#f0c050', '#a86c1c', '#26155e', '#4a2fa8'];
+const KZ = .56, KOX = 21, KOY = 34, KALI_N = 16; // skala & geseran ruang gambar ke pixel sprite
+function kaliDragon(f, roar) {
+  const u0 = f / KALI_N, w = u0 * Math.PI * 2, wv = Math.sin(w * 3), sn = d => Math.sin(w - d), cs = d => Math.cos(w - d), ss = t => t * t * (3 - 2 * t);
+  const frac = u => ((u % 1) + 1) % 1, beat = u => { u = frac(u); return u < .4 ? ss(u / .4) : 1 - ss((u - .4) / .6); }, fold = u => { u = frac(u); return u < .4 ? 0 : Math.sin((u - .4) / .6 * Math.PI); }; // 0 = sayap di atas, 1 = di bawah
+  const L = (u, d, lag = 0, fo = 0) => { const k = beat(u0 - lag), E = [56 + (38 - 56) * beat(u0), -4 + (36 + 4) * beat(u0)], q = fo * fold(u0 - lag), x = u[0] + (d[0] - u[0]) * k, y = u[1] + (d[1] - u[1]) * k; return [x + (E[0] - x) * q, y + (E[1] - y) * q]; };
+  const WG = { S: [62, 54], E: L([56, -4], [38, 36]), T: L([17, -30], [-13, 66], .06, .22), F: [L([1, -8], [-8, 92], .1, .24), L([6, 18], [10, 104], .13, .2), L([25, 37], [31, 97], .15, .12)], B: [50, 60] };
+  const ro = roar ? 1 : 0, hr = sn(2.4) * .07 + ro * .1, jaw = roar ? .13 : -.19 + sn(2) * .06; // miring kepala & bukaan rahang
+  const N = [[78, 61], [107 + sn(.8) * 2.5 + ro * 3, 51 + cs(.8) * 1.5], [61 + sn(1.5) * 4 - ro * 2, 31 + sn(1.2) * 2.5 + ro * 3], [93 + sn(2.1) * 3 + ro * 9, 9 + cs(2.1) * 3.4 + ro * 5]]; // sumbu leher: huruf S yang ikut berayun
+  const TB = [[42, 67], [22 + cs(1) * 2, 87 + sn(1) * 3], [-7 + sn(1.8) * 4, 80 + sn(2) * 5], [13 + sn(2.7) * 7, 46 + cs(2.7) * 4]]; // sumbu ekor + gelombang yang merambat ke ujung
+  const TL = k => { const [x, y] = bez(...TB, k), [a, b] = bez(...TB, Math.min(1, k + .03)), [c, d] = bez(...TB, Math.max(0, k - .03)), l = Math.hypot(a - c, b - d) || 1, q = Math.sin(k * 6.5 - w) * 3.4 * k; return [x - (b - d) / l * q, y + (a - c) / l * q]; };
+  const at = (P, k) => typeof P === 'function' ? P(k) : bez(...P, k), hx = (x, y) => { const a = (x - 89) * .9, b = (y - 23) * .9; return [N[3][0] + a * Math.cos(hr) - b * Math.sin(hr), N[3][1] + a * Math.sin(hr) + b * Math.cos(hr)]; };
+  const lg = d => [sn(d) * 2.8, cs(d) * 2], [f1, f2, f3, f4] = [lg(1.7), lg(1.2), lg(2.1), [sn(.9) * 3.4, sn(1.4) * 4.5 - ro * 5]]; // ayunan kaki
+  const GOLD5 = [[0, '#fff1b0'], [.45, '#f0c050'], [1, '#a86c1c']];
+  // titik & arah normal di kurva
+  const nrm = (P, k) => { const [x, y] = at(P, k), [u, v] = at(P, Math.min(1, k + .02)), [s, t] = at(P, Math.max(0, k - .02)), l = Math.hypot(u - s, v - t) || 1; return [x, y, (u - s) / l, (v - t) / l]; };
+  const spike = (g, P, k, r, side, len, wd, back) => { // duri runcing condong ke belakang
+    const [x, y, tx, ty] = nrm(P, k), nx = -ty * side, ny = tx * side, bx = x + nx * r, by = y + ny * r;
+    poly(g, [[bx - tx * wd, by - ty * wd], [bx + nx * len + tx * back, by + ny * len + ty * back], [bx + tx * wd, by + ty * wd]], '#22a4d0');
+    poly(g, [[bx - tx * wd * .1, by - ty * wd * .1], [bx + nx * len + tx * back, by + ny * len + ty * back], [bx + tx * wd * .8, by + ty * wd * .8]], '#cfe8ff');
+  };
+  const out = pxSpr(90, 87, lay => {
+    const layer = d => lay(g => { g.scale(KZ, KZ); g.translate(KOX, KOY); d(g); }), head = d => layer(g => { g.translate(...N[3]); g.rotate(hr); g.scale(.9, .9); g.translate(-89, -23); d(g); }); // kepala diletakkan di ujung leher
+    const bodyG = g => lgrad(g, 66, 40, 58, 82, [[0, '#7ab8ff'], [.22, '#3f7ce6'], [.6, '#2750b8'], [1, '#1a2f78']]);
     const wing = (g, dx, dy, far) => {
-      const t = ([x, y]) => [x + dx, y + dy], S = t(WG.S), E = t(WG.E), T = t(WG.T), F = WG.F.map(t), B = t(WG.B);
-      g.beginPath(); g.moveTo(...S); g.lineTo(...E); g.lineTo(...T);
-      let prev = T;
-      for (const q of [...F, B]) { const mx = (prev[0] + q[0]) / 2, my = (prev[1] + q[1]) / 2; g.quadraticCurveTo(mx + (E[0] - mx) * .3, my + (E[1] - my) * .3, ...q); prev = q; }
-      g.closePath();
-      g.fillStyle = lgrad(g, E[0], E[1], F[1][0], F[1][1], far ? [[0, '#2f5fcf'], [1, '#1f3a8a']] : [[0, '#dff0ff'], [.3, '#8cc4ff'], [.75, '#4c8af0'], [1, '#2f5fcf']]); g.fill();
-      const bone = far ? '#16255a' : '#1f3a8a';
-      g.strokeStyle = bone; g.lineWidth = 2.4; g.beginPath(); g.moveTo(...S); g.lineTo(...E); g.stroke();
-      g.lineWidth = 1.7; g.beginPath(); g.moveTo(...E); g.lineTo(...T); g.stroke();
-      g.lineWidth = 1.2; for (const q of F) { g.beginPath(); g.moveTo(...E); g.lineTo(...q); g.stroke(); }
-      poly(g, [[E[0] - 1, E[1] + .5], [E[0] - .5, E[1] - 3], [E[0] + 1.2, E[1]]], far ? '#8a8fa8' : '#ffffff'); // cakar sayap
+      const t = ([x, y]) => [x + dx, y + dy], S = t(WG.S), E = t(WG.E), T0 = t(WG.T), F = WG.F.map(t), B = t(WG.B);
+      g.beginPath(); g.moveTo(...S); g.lineTo(E[0] + 5, E[1] + 7); g.lineTo(...E); g.lineTo(...T0);
+      let pv = T0; for (const q of [...F, B]) { const mx = (pv[0] + q[0]) / 2, my = (pv[1] + q[1]) / 2; g.quadraticCurveTo(mx + (E[0] - mx) * .42, my + (E[1] - my) * .42, ...q); pv = q; } // lekuk selaput dalam, ujung jari runcing
+      g.closePath(); g.fillStyle = lgrad(g, E[0], E[1], F[1][0], F[1][1], far ? [[0, '#1a2f78'], [1, '#101a42']] : [[0, '#101a42'], [.35, '#26155e'], [.68, '#4a2fa8'], [.88, '#3f7ce6'], [1, '#73eff7']]); g.fill();
+      if (!far) { g.save(); g.clip(); g.fillStyle = '#1a2f78'; for (let i = 0; i < F.length; i++) { const a = i ? F[i - 1] : T0, b = F[i]; g.beginPath(); g.moveTo(...E); g.lineTo(a[0] * .55 + b[0] * .45, a[1] * .55 + b[1] * .45); g.lineTo(...b); g.fill(); } g.globalAlpha = .55; g.fillStyle = lgrad(g, E[0], E[1], F[1][0], F[1][1], [[.4, '#26155e'], [.8, '#4a2fa8'], [1, '#22a4d0']]); g.fillRect(-20, -40, 180, 180); g.restore(); }
+      const bone = (a, b, r, c) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l * r, ny = (b[0] - a[0]) / l * r; poly(g, [[a[0] - nx, a[1] - ny], b, [a[0] + nx, a[1] + ny]], c); };
+      for (const q of F) bone(E, q, 1.5, far ? '#101a42' : '#3f7ce6');
+      poly(g, [[S[0] - 4, S[1] + 4], [E[0] + 1.5, E[1] + 5], [E[0] - 1, E[1] - 1], [E[0] + 4.5, E[1] + 2], [S[0] + 5, S[1] - 3]], far ? '#1a2f78' : '#2750b8'); if (!far) poly(g, [[S[0] + 1, S[1] - 2], [E[0] + 3, E[1] + 5], [E[0] + 1, E[1]], [E[0] + 4.5, E[1] + 2], [S[0] + 5, S[1] - 3]], '#7ab8ff'); // lengan sayap
+      bone([E[0], E[1] + .5], T0, 2.4, far ? '#1a2f78' : '#3f7ce6'); if (!far) bone([E[0], E[1] - .8], T0, 1, '#cfe8ff');
+      poly(g, [[E[0] - 2.5, E[1] + 2], [E[0] + 4, E[1] - 9], [E[0] + 4.5, E[1] + 3]], far ? '#a86c1c' : '#f0c050'); if (!far) poly(g, [[E[0] + 1, E[1] + 1], [E[0] + 4, E[1] - 9], [E[0] + 2.5, E[1] + 1]], '#fff1b0'); // cakar emas di siku sayap
     };
-    const bodyG = g => lgrad(g, 0, 17, 0, 34, [[0, '#8cc4ff'], [.35, '#4c8af0'], [.7, '#2f5fcf'], [1, '#1f3a8a']]);
-    const limb = (g, a, b, c, w, col) => { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(...a); g.quadraticCurveTo(...b, ...c); g.stroke(); };
-    const claws = (g, x, y, col, dir = 1) => { g.strokeStyle = col; g.lineWidth = 1; for (const k of [-1.5, 0, 1.5]) { g.beginPath(); g.moveTo(x, y + k * .7); g.lineTo(x + 2.6 * dir, y + k + .8); g.stroke(); } };
-    layer(g => wing(g, 6, -3, true)); // sayap jauh
-    layer(g => { limb(g, [24, 29], [23, 35], [27, 36], 2.4, '#1f3a8a'); claws(g, 27.5, 36.5, '#8a8fa8'); }); // kaki belakang jauh
-    layer(g => { limb(g, [35, 25], [39, 27.5], [42, 27], 2.4, '#1f3a8a'); claws(g, 42.5, 27, '#8a8fa8'); }); // kaki depan jauh
-    layer(g => { // ekor melingkar ke bawah lalu naik, berujung sekop
-    tube(g, [18, 27], [6, 28], [3, 42], [15, 42.5], 3.8, 2, bodyG(g));
-    tube(g, [15, 42.5], [23, 43.2], [29, 41.5], [31, 37.5], 2, 1, bodyG(g), 24);
-    for (let i = 1; i < 8; i++) { const k = i / 8, [x, y] = bez([18, 27], [6, 28], [3, 42], [15, 42.5], k), [x2, y2] = bez([18, 27], [6, 28], [3, 42], [15, 42.5], k + .03), a = Math.atan2(y2 - y, x2 - x) + Math.PI / 2, r = 3.6 - k * 1.6;
-      if (i % 2) poly(g, [[x + Math.cos(a) * r - Math.cos(a - 1.57) * .9, y + Math.sin(a) * r - Math.sin(a - 1.57) * .9], [x + Math.cos(a) * (r + 1.8), y + Math.sin(a) * (r + 1.8)], [x + Math.cos(a) * r + Math.cos(a - 1.57) * .9, y + Math.sin(a) * r + Math.sin(a - 1.57) * .9]], '#dff0ff'); }
-    g.fillStyle = lgrad(g, 29, 32, 35, 39, [[0, '#dff0ff'], [1, '#4c8af0']]);
-    g.beginPath(); g.moveTo(30.5, 38.6); g.lineTo(29, 35.5); g.lineTo(33.6, 31.6); g.lineTo(35, 36.4); g.closePath(); g.fill();
+    const seg = (g, pts, col) => { g.fillStyle = col; g.beginPath(); const Lf = [], R = []; pts.forEach(([x, y, r], i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l * r, ny = (b[0] - a[0]) / l * r; Lf.push([x + nx, y + ny]); R.unshift([x - nx, y - ny]); }); [...Lf, ...R].forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); g.closePath(); g.fill(); };
+    const claws = (g, x, y, a, c, n = 3, len = 7) => { for (let i = 0; i < n; i++) { const o = i - (n - 1) / 2, b = a + o * .5, px = x + Math.cos(a + 1.57) * o * 3.6, py = y + Math.sin(a + 1.57) * o * 3.6, k = b + .55, mx = px + Math.cos(b) * len * .55, my = py + Math.sin(b) * len * .55, tx = mx + Math.cos(k) * len * .6, ty = my + Math.sin(k) * len * .6, sx = -Math.sin(b) * 1.5, sy = Math.cos(b) * 1.5; poly(g, [[px - sx, py - sy], [mx - sx * .8, my - sy * .8], [tx, ty], [mx + sx * .7, my + sy * .7], [px + sx, py + sy]], c); } };
+    layer(g => wing(g, 13, -5, true));
+    // kaki jauh
+    layer(g => claws(g, 58 + f1[0], 97 + f1[1], .2, '#b8bccb', 3, 10)); layer(g => seg(g, [[46, 72, 6], [58, 82, 4.5], [50 + f1[0] * .6, 91 + f1[1] * .6, 3], [58 + f1[0], 99 + f1[1], 3.4]], '#1a2f78'));
+    layer(g => claws(g, 92 + f2[0], 97 + f2[1], .3, '#b8bccb', 3, 10)); layer(g => seg(g, [[78, 72, 5.5], [90, 81, 4], [85 + f2[0] * .6, 91 + f2[1] * .6, 2.8], [92 + f2[0], 99 + f2[1], 3.2]], '#1a2f78'));
+    // api ekor: tiga lidah api tajam
+    layer(g => { const [x, y] = TL(1), fl = (sc, c, k) => poly(g, [[x + 1, y + 4], [x - 9 * sc, y - 3 * sc], [x - 5 * sc, y - 6 * sc], [x - 10 * sc + wv * k, y - 17 * sc], [x - 1 * sc, y - 11 * sc], [x + 3 * sc - wv * k, y - 25 * sc], [x + 5 * sc, y - 10 * sc], [x + 11 * sc, y - 15 * sc + wv], [x + 9 * sc, y - 3 * sc]], c); fl(1, '#2750b8', 2.5); fl(.78, '#22a4d0', 2); fl(.55, '#73eff7', 1.4); fl(.3, '#ffffff', .6); });
+    layer(g => { for (let i = 1; i < 10; i++) { const k = .06 + i * .092; spike(g, TL, k, 6.6 * (1 - k) + 1.2, 1, (i % 2 ? 7.5 : 5) * (1 - k * .35), 2.4, 3.5); } });
+    layer(g => { // ekor
+      for (let i = 0; i <= 90; i++) { const k = i / 90, [x, y] = TL(k); dot(g, x, y, 8.4 * (1 - k) + 1.7, lgrad(g, 0, 52, 0, 90, [[0, '#3f7ce6'], [.55, '#2750b8'], [1, '#1a2f78']])); }
+      for (let i = 0; i < 13; i++) { const k = .05 + i * .068, [x, y, tx, ty] = nrm(TL, k), r = 8.4 * (1 - k) + 1.7; g.strokeStyle = '#7ab8ff'; g.lineWidth = 2; g.beginPath(); g.moveTo(x + ty * r * .45, y - tx * r * .45); g.lineTo(x + ty * r * .95 - tx, y - tx * r * .95 - ty); g.stroke(); }
+      const [x, y, tx, ty] = nrm(TL, .9); g.strokeStyle = '#f0c050'; g.lineWidth = 2.6; g.beginPath(); g.moveTo(x - ty * 3.4, y + tx * 3.4); g.lineTo(x + ty * 3.4, y - tx * 3.4); g.stroke();
     });
-    layer(g => { // badan & perut
-    g.fillStyle = bodyG(g); g.beginPath(); g.ellipse(27, 25, 10.5, 6.8, -.3, 0, Math.PI * 2); g.fill();
-    g.save(); g.beginPath(); g.ellipse(27, 25, 10.5, 6.8, -.3, 0, Math.PI * 2); g.clip();
-    g.fillStyle = lgrad(g, 0, 25, 0, 33, [[0, '#dff0ff'], [1, '#8cc4ff']]); g.beginPath(); g.ellipse(29, 29.5, 9, 3.6, -.3, 0, Math.PI * 2); g.fill();
-    g.strokeStyle = '#4c8af0'; g.lineWidth = 1; for (let x = 22.5; x < 37; x += 3) { g.beginPath(); g.moveTo(x + 1.2, 25); g.lineTo(x - .3, 33); g.stroke(); }
-    g.restore();
-    for (let x = 18; x <= 34; x += 3.2) { const y = 25 - 6.8 * Math.sqrt(Math.max(0, 1 - ((x - 27) / 10.5) ** 2)) + (x - 27) * -.3; poly(g, [[x - 1.3, y + 1], [x - 2.2, y - 2.6], [x + 1.3, y + .8]], '#dff0ff'); }
+    // punggung berduri & badan bersudut
+    layer(g => { for (const [x, y, l] of [[44, 58, 8], [51, 55, 10], [58, 53, 9], [65, 52, 11]]) { poly(g, [[x - 3.4, y + 3], [x - 7, y - l], [x + 3.6, y + 2]], '#22a4d0'); poly(g, [[x, y + 2], [x - 7, y - l], [x + 3.6, y + 2]], '#cfe8ff'); } });
+    layer(g => {
+      const B = () => { g.beginPath(); [[34, 62], [44, 57], [58, 54], [70, 50], [82, 48], [93, 58], [94, 67], [86, 78], [74, 80], [62, 74], [52, 73], [42, 79], [33, 74]].forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); g.closePath(); };
+      g.fillStyle = bodyG(g); B(); g.fill(); g.save(); B(); g.clip();
+      const r = rng(9); for (let i = 0; i < 34; i++) { g.fillStyle = i % 3 ? '#1a2f78' : '#3f7ce6'; g.fillRect(34 + (r() * 27 | 0) * 2, 57 + (r() * 8 | 0) * 2, 3, 2); } // sisik
+      poly(g, [[97, 56], [90, 64], [84, 72], [74, 74], [60, 69], [50, 70], [56, 84], [90, 86], [100, 70]], '#7ab8ff'); poly(g, [[97, 60], [91, 68], [84, 75], [74, 77], [60, 72], [58, 84], [92, 86], [100, 70]], '#cfe8ff');
+      g.strokeStyle = '#3f7ce6'; g.lineWidth = 1.2; for (const [a, b, c, d] of [[88, 63, 97, 66], [85, 69, 94, 74], [79, 72, 84, 82], [72, 72, 74, 82], [65, 70, 65, 80], [58, 69, 56, 80]]) { g.beginPath(); g.moveTo(a, b); g.lineTo(c, d); g.stroke(); }
+      g.restore();
     });
-    layer(g => { g.fillStyle = bodyG(g); g.beginPath(); g.ellipse(21, 28.5, 4.2, 4.6, .3, 0, Math.PI * 2); g.fill(); }); // paha belakang
-    layer(g => { limb(g, [20, 31], [17.5, 36.5], [22, 37.6], 2.8, '#2f5fcf'); claws(g, 22.5, 38, '#ffffff'); }); // kaki belakang dekat (dilipat)
-    const hornG = g => lgrad(g, 36, 1, 48, 8, [[0, '#ffffff'], [.6, '#c8ccd8'], [1, '#8a8fa8']]);
-    layer(g => { g.fillStyle = hornG(g); g.beginPath(); g.moveTo(47.2, 7.8); g.quadraticCurveTo(44.8, 3.4, 42.2, .9); g.quadraticCurveTo(47.4, 2.6, 49.4, 7.6); g.fill(); }); // tanduk jauh
-    layer(g => { // leher ramping melengkung S & kepala lonjong bermulut terbuka
-    const N = [[32, 22.5], [37.5, 23], [37.5, 14.5], [45.5, 11.5]];
-    tube(g, ...N, 3, 2, bodyG(g), 30);
-    g.strokeStyle = '#dff0ff'; g.lineWidth = 1.3; g.beginPath(); g.moveTo(34.5, 24.6); g.bezierCurveTo(39.8, 24.2, 39.8, 16, 46, 13.4); g.stroke();
-    for (let i = 1; i < 6; i++) { const [x, y] = bez(...N, i / 6); poly(g, [[x - 1.6, y - 1.6], [x - 3.6, y - 3], [x - 2, y - .1]], '#dff0ff'); }
-    poly(g, [[44.5, 13.2], [40, 15.2], [45, 14.8]], '#1f3a8a'); // sirip pipi
-    poly(g, [[50, 13.4], [57, 12.9], [56, 15.6], [48, 15]], '#b13e53'); // isi mulut
-    g.fillStyle = lgrad(g, 0, 14, 0, 17, [[0, '#2f5fcf'], [1, '#1f3a8a']]);
-    g.beginPath(); g.moveTo(46, 13.8); g.lineTo(56.5, 15.6); g.quadraticCurveTo(57.2, 16.4, 56, 16.9); g.lineTo(48.5, 16.4); g.quadraticCurveTo(45.6, 15.8, 46, 13.8); g.fill(); // rahang bawah tipis
-    g.fillStyle = lgrad(g, 0, 7.4, 0, 14.6, [[0, '#8cc4ff'], [.35, '#4c8af0'], [.75, '#2f5fcf'], [1, '#1f3a8a']]);
-    g.beginPath(); g.moveTo(43, 10.6); g.bezierCurveTo(44, 8, 47, 7.4, 50, 8.2); g.quadraticCurveTo(54.5, 9.2, 58.3, 11.4); g.quadraticCurveTo(58.7, 12.4, 57.8, 12.9);
-    g.lineTo(51, 13.6); g.quadraticCurveTo(47.5, 14.6, 45, 14.4); g.quadraticCurveTo(42.6, 13.4, 43, 10.6); g.fill(); // tengkorak pipih, moncong panjang
-    g.strokeStyle = '#1f3a8a'; g.lineWidth = 1.1; g.beginPath(); g.moveTo(47.6, 9); g.quadraticCurveTo(49.8, 8.2, 52.2, 9.4); g.stroke(); // alis tajam
-    g.fillStyle = '#73eff7'; g.beginPath(); g.ellipse(50, 10.3, 1.4, .8, .15, 0, Math.PI * 2); g.fill();
+    // paha & kaki belakang dekat
+    layer(g => claws(g, 47 + f3[0], 102 + f3[1], .1, '#ffffff', 3, 11));
+    layer(g => { seg(g, [[40, 66, 8.5], [50, 81, 6], [38 + f3[0] * .6, 91 + f3[1] * .6, 3.4], [46 + f3[0], 102 + f3[1], 4]], lgrad(g, 34, 58, 50, 104, [[0, '#3f7ce6'], [.5, '#2750b8'], [1, '#1a2f78']])); poly(g, [[37, 89], [29, 87], [38, 95]], '#cfe8ff'); poly(g, [[34, 62], [42, 59], [49, 70], [44, 68]], '#7ab8ff'); g.fillStyle = '#1a2f78'; for (const [x, y] of [[42, 72], [46, 76], [38, 70], [44, 82]]) g.fillRect(x, y, 3, 2); });
+    // tanduk & pipi jauh
+    const hornG = (g, x0, x1) => lgrad(g, x0, 0, x1, 0, [[0, '#ffffff'], [.45, '#b8bccb'], [1, '#747a94']]);
+    head(g => { g.fillStyle = hornG(g, 78, 98); g.beginPath(); g.moveTo(94, 16); g.bezierCurveTo(88, 6, 80, 2, 72, -13); g.bezierCurveTo(82, -3, 95, 1, 101, 14); g.fill(); });
+    // duri tengkuk
+    layer(g => { for (let i = 0; i < 7; i++) { const k = .2 + i * .115; spike(g, N, k, 6.2 - k * 1.6, -1, i % 2 ? 15 : 10, 3.2, -6); } });
+    layer(g => { // leher kekar
+      for (let i = 0; i <= 70; i++) { const k = i / 70, [x, y] = bez(...N, k); dot(g, x, y, 7.4 - k * 2.2, lgrad(g, 68, 0, 96, 0, [[0, '#1a2f78'], [.35, '#2750b8'], [.75, '#3f7ce6'], [1, '#7ab8ff']])); }
+      for (let i = 0; i <= 9; i++) { const k = .06 + i * .088, [x, y, tx, ty] = nrm(N, k), r = 7.4 - k * 2.2, nx = -ty, ny = tx; poly(g, [[x + nx * r * .3, y + ny * r * .3], [x + nx * r, y + ny * r], [x + nx * r * .98 + tx * 4, y + ny * r * .98 + ty * 4], [x + nx * r * .34 + tx * 3, y + ny * r * .34 + ty * 3]], i % 2 ? '#cfe8ff' : '#7ab8ff'); } // pelat leher depan
+      const r = rng(4); g.fillStyle = '#1a2f78'; for (let i = 0; i < 9; i++) { const [x, y] = bez(...N, .15 + i * .085); g.fillRect(x - 4 + r() * 4, y - 2 + r() * 3, 3, 2); }
     });
-    layer(g => { g.fillStyle = hornG(g); g.beginPath(); g.moveTo(45, 8.8); g.quadraticCurveTo(40, 3.8, 34.8, 1.6); g.quadraticCurveTo(41.4, 2.6, 48, 8.2); g.fill(); }); // tanduk dekat
-    layer(g => { limb(g, [32.5, 27.5], [36.5, 31.8], [40.5, 31.6], 3, '#2f5fcf'); claws(g, 41, 31.6, '#ffffff'); }); // kaki depan dekat, menjulur
-    layer(g => wing(g, 0, 0, false)); // sayap dekat
-  }, KALI_PAL, R => {
-    const E = WG.E;
-    for (const q of WG.F) { const x = E[0] + (q[0] - E[0]) * .42, y = E[1] + (q[1] - E[1]) * .42; R(x + 2, y, 1, 1, '#ffffff'); R(x + 3, y + 1, 1, 1, '#dff0ff'); }
-    R(50, 9, 1, 2, '#101018'); R(51, 9, 1, 1, '#ffffff'); // pupil & kilau mata
-    R(57, 11, 1, 1, '#101018'); // lubang hidung
-    R(55, 13, 1, 1, '#ffffff'); R(53, 13, 1, 1, '#ffffff'); R(54, 15, 1, 1, '#ffffff'); // gigi
-    R(40, 3, 2, 1, '#ffffff'); R(45, 2, 1, 1, '#ffffff'); // kilau tanduk
-    R(25, 20, 3, 1, '#dff0ff'); R(40, 15, 1, 1, '#8cc4ff'); // kilau badan & leher
-  });
+    head(g => { for (const [a, b, c] of [[[86, 26], [71, 22], [86, 20]], [[88, 31], [73, 31], [87, 26]], [[92, 35], [79, 40], [89, 30]]]) { poly(g, [a, b, c], '#22a4d0'); poly(g, [[(a[0] + c[0]) / 2, (a[1] + c[1]) / 2], b, c], '#73eff7'); } }); // sirip pipi runcing
+    head(g => { // rahang bawah, berengsel di pipi
+      g.translate(89, 29); g.rotate(jaw); g.translate(-89, -29);
+      poly(g, [[90, 28], [118, 27], [111, 40], [92, 37]], '#8a1f38'); poly(g, [[95, 32], [112, 30], [107, 37], [96, 36]], '#73eff7'); poly(g, [[97, 32.5], [106, 32], [103, 35], [98, 35]], '#ffffff'); // bara sihir di kerongkongan
+      poly(g, [[86, 27], [94, 36], [108, 41], [119, 41.5], [112, 46], [105, 46], [104, 54], [98, 45], [94, 48], [90, 40]], '#2750b8'); poly(g, [[94, 38.4], [108, 43], [114, 43.4], [105, 45], [95, 42]], '#1a2f78');
+      for (const [x, y, l] of [[97, 37.6, 4], [102, 39.6, 4.5], [107, 41, 4.5], [114, 41.6, 8]]) poly(g, [[x - 1.6, y], [x + 1, y - l], [x + 1.6, y + .4]], '#ffffff');
+    });
+    head(g => { // tengkorak & moncong bersudut
+      g.fillStyle = lgrad(g, 0, 11, 0, 32, [[0, '#7ab8ff'], [.3, '#3f7ce6'], [.75, '#2750b8'], [1, '#1a2f78']]);
+      poly(g, [[81, 22], [88, 14], [97, 11], [105, 16.5], [114, 19.4], [118, 16], [121, 21], [127, 25], [128, 31], [123, 29], [116, 28.4], [110, 27], [104, 29.6], [96, 29.6], [91, 36], [84, 32]], g.fillStyle);
+      poly(g, [[91, 17], [98, 13.5], [107, 20], [103, 21]], '#101a42'); poly(g, [[91, 16], [98, 12], [109, 19], [98, 15.5]], '#7ab8ff'); // alis menukik
+      poly(g, [[106, 24], [124, 26], [118, 27], [106, 27]], '#1a2f78'); poly(g, [[86, 24], [95, 27], [90, 32]], '#1a2f78');
+      poly(g, [[94, 17.4], [107, 21.6], [103, 25], [96, 23.6]], '#080a18'); poly(g, [[95.4, 18.8], [105.6, 22], [102, 24], [97, 22.8]], '#73eff7');
+      for (const [x, y, l] of [[100, 29.6, 4], [105, 29, 4.5], [110, 27.6, 4], [115, 28, 5], [121, 28.6, 9]]) poly(g, [[x - 1.7, y - .6], [x - .4, y + l], [x + 1.7, y - .6]], '#ffffff'); // taring
+    });
+    head(g => { // tanduk dekat, panjang menyapu ke belakang
+      g.fillStyle = hornG(g, 56, 94); g.beginPath(); g.moveTo(86, 20); g.bezierCurveTo(78, 13, 66, 10, 53, -7); g.bezierCurveTo(68, 4, 84, 4, 95, 14); g.fill();
+      g.beginPath(); g.moveTo(85, 25); g.quadraticCurveTo(74, 21, 62, 13); g.quadraticCurveTo(76, 15, 89, 19); g.fill();
+    });
+    head(g => { poly(g, [[88, 18], [94, 9], [99, 3], [100, 10], [106, 15], [98, 14]], lgrad(g, 0, 3, 0, 18, GOLD5)); poly(g, [[95, 12], [98, 8.5], [100, 12], [97.4, 14]], '#22a4d0'); }); // zirah dahi emas berpermata
+    // kaki depan dekat: terangkat, siap mencakar
+    layer(g => claws(g, 111 + f4[0], 72 + f4[1], .1 + sn(1.8) * .12, '#ffffff', 3, 13));
+    layer(g => { seg(g, [[84, 65, 8], [95, 79, 5.2], [104 + f4[0] * .7, 73 + f4[1] * .7, 3.8], [110 + f4[0], 73 + f4[1], 4.6]], lgrad(g, 80, 58, 108, 82, [[0, '#3f7ce6'], [.5, '#2750b8'], [1, '#1a2f78']])); poly(g, [[93, 82], [88, 91], [99, 82]], '#cfe8ff'); poly(g, [[99, 74], [105, 68.6], [107, 77], [102, 79]].map(([x, y]) => [x + f4[0] * .6, y + f4[1] * .6]), lgrad(g, 0, 68, 0, 80, GOLD5)); });
+    layer(g => { // zirah dada: perisai runcing mengikuti dada membusung, berpermata inti cahaya
+      poly(g, [[70, 49], [84, 55], [98, 47], [102, 56], [97, 66], [90, 82], [81, 68], [73, 61]], lgrad(g, 72, 46, 98, 80, GOLD5)); poly(g, [[76, 56], [86, 60], [97, 54], [95, 64], [90, 75], [83, 65]], '#101a42');
+      poly(g, [[98, 47], [102, 56], [97, 66], [90, 82], [95, 64], [98, 55]], '#a86c1c'); poly(g, [[70, 49], [84, 55], [98, 47], [97, 51], [85, 58.5], [73, 53]], '#fff1b0');
+      poly(g, [[88, 57], [93, 63], [89, 72], [84, 63]], '#22a4d0'); poly(g, [[88, 58.6], [91, 63], [88.6, 69], [85.6, 63]], '#73eff7'); poly(g, [[87.6, 60], [89.4, 62.6], [87.6, 64.6], [86, 62.6]], '#ffffff');
+    });
+    for (const [P, k] of [[[[72, 60], [84, 66], [82, 77], [72, 72], [57, 78], [64, 68]], 1], [[[68, 56], [81, 60], [80, 69], [70, 65], [52, 67], [61, 60]], 0]]) layer(g => { poly(g, P, lgrad(g, 0, 56 + k * 5, 0, 70 + k * 7, GOLD5)); poly(g, [P[0], P[1], [P[1][0] - 1, P[1][1] + 2.4], [P[0][0], P[0][1] + 2.4], P[4]], '#fff1b0'); }); // pelindung bahu: dua bilah emas bertumpuk
+    layer(g => wing(g, 0, 0, false));
+    layer(g => { for (const q of [WG.T, ...WG.F]) { const E = WG.E, l = Math.hypot(q[0] - E[0], q[1] - E[1]) || 1, u = (q[0] - E[0]) / l, v = (q[1] - E[1]) / l; poly(g, [[q[0] - u * 4 - v * 1.7, q[1] - v * 4 + u * 1.7], [q[0] + u * 3.5, q[1] + v * 3.5], [q[0] - u * 4 + v * 1.7, q[1] - v * 4 - u * 1.7]], '#f0c050'); } }); // ujung jari sayap: cakar emas
+  }, KALI_PAL, R0 => {
+    const R = (x, y, ww, hh, c) => R0((x + KOX) * KZ, (y + KOY) * KZ, ww, hh, c), H = (x, y, ww, hh, c) => R(...hx(x, y), ww, hh, c), P1 = (x, y) => [Math.round((x + KOX) * KZ), Math.round((y + KOY) * KZ)];
+    const E = WG.E; WG.F.forEach((q, i) => [.38, .58, .78].forEach((k, j) => { const a = i ? WG.F[i - 1] : WG.T, m = [q[0] * .6 + a[0] * .4, q[1] * .6 + a[1] * .4], x = E[0] + (m[0] - E[0]) * k * .9, y = E[1] + (m[1] - E[1]) * k * .9; const [u, v] = P1(x, y); if ((i + j) % 2) { R0(u - 1, v, 3, 1, '#7ab8ff'); R0(u, v - 1, 1, 3, '#7ab8ff'); } R0(u, v, 1, 1, '#ffffff'); })); // rasi bintang
+    H(98.4, 21.4, 5, 1, '#ffffff'); H(101, 20.6, 1, 3, '#080a18'); H(122, 22.6, 2, 1, '#080a18'); // mata celah & lubang hidung
+    for (const [x, y] of [[79, 8], [72, 4]]) { H(x, y, 1, 4, '#fff1b0'); H(x + 1.3, y, 1, 4, '#a86c1c'); } // cincin tanduk
+    H(98, 6, 1, 2, '#ffffff');
+  }, '#080a18');
+  const px = ([x, y]) => [Math.round((x + KOX) * KZ - 45), Math.round((y + KOY) * KZ - 43.5)]; // titik penting relatif ke tengah sprite
+  out.mouth = px(hx(122, 34)); out.tip = px([TL(1)[0], TL(1)[1] - 12]); out.gem = px([88, 63]);
+  return out;
 }
+// frame naga, dibuat saat pertama dibutuhkan. set: r / l = terbang (kanan / kiri), R / L = meraung. ghost = siluet biru untuk aura & jejak
+const KALI_FR = {};
+function kaliSpr(set, f, ghost) {
+  const k = set + f + (ghost ? 'g' : ''); if (KALI_FR[k]) return KALI_FR[k];
+  const right = set === 'r' || set === 'R';
+  return (KALI_FR[k] = ghost ? ghostOf(kaliSpr(set, f), C.lb) : right ? kaliDragon(f, set === 'R') : flipH(kaliSpr(set === 'l' ? 'r' : 'R', f)));
+}
+const ghostOf = (c, col) => { const o = mkCanvas(c.width, c.height), g = o.getContext('2d'); g.drawImage(c, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = col; g.fillRect(0, 0, c.width, c.height); return o; };
 // "Author?": raja penyihir raksasa berjubah ungu (mahkota emas, wajah gelap bermata ungu, tongkat orb). Seukuran naga Kali.
 const AUTHOR_PAL = ['#101018', '#0a0410', '#2a0d40', '#3a1466', '#5d2a9a', '#8a4fd0', '#b88cf0', '#e6d4ff', '#ffffff', '#fff1b0', '#f0c050', '#b07820', '#6b4410', '#e0405a', '#7a1f4f', '#c0b0e0'];
 function authorBoss(f) {
@@ -696,67 +748,96 @@ function kaliBadge() {
 
 // ---------------- OBJEK DUNGEON ----------------
 const DCOL = [C.c, C.vio, C.lg, C.r]; // warna aksen per tema dungeon
-function dhole(v) { // lubang tangga turun di overworld
-  return spr(16, 16, R => {
-    const a = DCOL[v];
-    R(1, 4, 14, 11, C.gr); R(1, 4, 14, 1, C.lgr); R(1, 14, 14, 1, C.dgr);
-    R(3, 6, 10, 8, C.k); R(3, 6, 10, 1, '#0d0b16');
-    R(4, 8, 8, 1, C.dgr); R(5, 10, 6, 1, '#262b44'); R(6, 12, 4, 1, '#1f2233');
-    R(2, 5, 1, 1, a); R(13, 5, 1, 1, a); R(7, 2, 2, 2, a); R(7, 1, 2, 1, C.w);
+const DRAMP = [['#06222e', '#0e4a66', '#1f8fb8', C.c, '#eaffff'], ['#1c0a38', '#43207a', C.vio, C.lvio, '#fbf0ff'], ['#0a2a1c', '#1a5a34', C.g, C.lg, '#f4ffe0'], ['#3a0a10', '#8a1f24', C.o, C.y, '#fff8dc']];
+const DSTONE = [['#1f1a1c', '#43352e', '#6b5442', '#94785c', '#c0a27e'], ['#130d20', '#2c2142', '#4a3868', '#6e5892', '#9c86c0'], ['#101c18', '#263c32', '#43604e', '#668a6c', '#96b88e'], ['#0d0e18', '#23263a', '#3e4258', '#666c86', '#9aa2b8']];
+// Gerbang dungeon 60x66: lengkungan batu bertema dengan portal berputar (6 frame). Hanya petak tengah + pilarnya yang padat.
+function dgate(v) {
+  const S = DSTONE[v], G5 = DRAMP[v];
+  const base = art(60, 66, A => {
+    A.ell(30, 61, 27, 4.6, S); A.box(9, 57, 42, 5, S); A.box(14, 54, 32, 4, S); // undakan
+    for (const x of [9, 42]) { A.box(x, 33, 9, 23, S); for (const y of [39, 45, 51]) A.on(x, y, 9, 1, S[1]); A.box(x - 2, 53, 13, 6, S); A.box(x - 1, 31, 11, 4, S); }
+    for (let i = 0; i < 7; i++) { const a0 = Math.PI + i * Math.PI / 7, a1 = a0 + Math.PI / 7, P = (r, a) => [30 + Math.cos(a) * r, 32 + Math.sin(a) * r]; A.poly([P(11.5, a0), P(21, a0), P(21, a1), P(11.5, a1)], S); }
+    if (v === 0) { // kabel jaringan melilit, lampu LED, papan router
+      const K = ['#0e1a30', '#1c3a6a', C.b, C.lb, C.c]; A.limb([[10, 58], [7, 44], [13, 36], [8, 26], [17, 14], [30, 9]], 1.7, 1.7, K); A.limb([[50, 58], [53, 47], [46, 40], [52, 28], [44, 15]], 1.7, 1.7, ['#30200a', '#7a4a18', C.o, C.y, '#fff0b0']);
+      A.box(22, 3, 16, 10, IRON); for (let i = 0; i < 4; i++) A.p(24 + i * 3, 9, 2, 1, i % 2 ? C.lg : C.c); A.p(24, 5, 12, 2, '#0c1a24'); A.p(25, 5, 5, 1, C.c); A.ln(25, 2, 23, 0, IRON[3]); A.ln(35, 2, 37, 0, IRON[3]);
+    } else if (v === 1) { // geode: kristal menembus batu
+      const gem = (x, y, dx, dy, w, c) => { const r = c ? ['#16265e', '#2a55b0', C.lb, C.c, '#e6fdff'] : ['#36185a', '#6a3aa8', C.vio, C.lvio, '#f8ecff'], n = Math.hypot(dx, dy), px = -dy / n * w, py = dx / n * w; A.poly([[x - px, y - py], [x + dx * .7 - px, y + dy * .7 - py], [x + dx, y + dy], [x, y]], r); A.poly([[x, y], [x + dx, y + dy], [x + dx * .7 + px, y + dy * .7 + py], [x + px, y + py]], [r[0], r[0], r[1], r[2], r[3]], { sep: false }); };
+      gem(14, 20, -9, -10, 3, 1); gem(46, 20, 9, -10, 3, 0); gem(20, 14, -5, -11, 3, 0); gem(40, 14, 5, -11, 3, 1); gem(30, 12, 0, -12, 4, 0); gem(9, 50, -6, -9, 2.4, 0); gem(51, 50, 6, -9, 2.4, 1); gem(12, 58, -6, -7, 2.4, 1); gem(49, 58, 5, -7, 2, 0);
+    } else if (v === 2) { // batu berlumut, tabung database, sulur
+      A.box(23, 2, 14, 13, ['#1c3a34', '#2f5a4c', '#4f8a72', '#86c0a0', '#d0f0d8']); A.ell(30, 3, 7, 2.6, ['#2f5a4c', '#4f8a72', '#86c0a0', '#b0dcc0', '#e8fff0']); A.on(23, 7, 14, 1, '#1c3a34'); A.on(23, 11, 14, 1, '#1c3a34'); A.p(26, 9, 2, 1, C.lg); A.p(29, 9, 2, 1, C.lg); A.p(26, 13, 1, 1, C.lg);
+      for (const [x, y, l] of [[10, 22, 13], [15, 15, 9], [45, 16, 12], [50, 24, 16], [38, 12, 7], [21, 12, 6]]) for (let i = 0; i < l; i++) A.p(x + Math.round(Math.sin(i * .8) * .8), y + i, i % 3 ? 1 : 2, 1, i % 3 ? '#3f8a4a' : '#86c860');
+      for (const [x, y, w] of [[8, 53, 7], [43, 53, 8], [12, 31, 5], [16, 57, 6], [36, 57, 7], [24, 61, 8]]) { A.on(x, y, w, 2, '#4a8a44'); A.on(x + 1, y, w - 3, 1, '#8cc860'); }
+    } else { // besi kernel: duri, retakan lava, tengkorak
+      for (const [x, y, dx, dy] of [[10, 25, -8, -6], [15, 17, -7, -9], [45, 17, 7, -9], [50, 25, 8, -6], [22, 13, -3, -9], [38, 13, 3, -9]]) A.poly([[x - 2, y + 2], [x + dx, y + dy], [x + 2.5, y - 1.5]], S);
+      const lv = (pts) => { for (let i = 0; i < pts.length - 1; i++) A.ln(...pts[i], ...pts[i + 1], C.o); A.p(...pts[1], 1, 1, C.y); }; lv([[12, 36], [14, 41], [11, 46], [14, 52]]); lv([[47, 35], [45, 41], [48, 46], [46, 52]]); lv([[15, 27], [18, 23], [17, 19]]); lv([[45, 27], [42, 23], [44, 19]]); lv([[20, 59], [28, 60], [33, 59], [41, 60]]);
+      A.ell(30, 8, 6.5, 6, ['#4a4048', '#8a7a78', '#c8b8a8', '#ece0c8', '#ffffff']); A.box(27, 12, 6, 4, ['#4a4048', '#8a7a78', '#c8b8a8', '#ece0c8', '#ffffff']); A.p(26, 7, 3, 3, '#2a0a10'); A.p(31, 7, 3, 3, '#2a0a10'); A.p(27, 8, 1, 1, C.o); A.p(32, 8, 1, 1, C.o); A.p(29, 14, 1, 2, '#2a0a10'); A.p(31, 14, 1, 2, '#2a0a10');
+    }
+  });
+  return Array.from({ length: 6 }, (_, f) => {
+    const c = mkCanvas(60, 66), g = c.getContext('2d'); g.drawImage(base, 0, 0);
+    for (let y = 19; y < 55; y++) for (let x = 18; x < 42; x++) {
+      const dx = x + .5 - 30, dy = y + .5 - 32; if (y < 32 ? Math.hypot(dx, dy) > 11 : Math.abs(dx) > 11.5) continue;
+      const yy = y + .5 - 37, r = Math.hypot(dx, yy * .72), a = Math.atan2(yy, dx), edge = y < 32 ? 11 - Math.hypot(dx, dy) : 11.5 - Math.abs(dx);
+      let q = .2 + r / 15 * .34 + Math.sin(a * 2 + r * .75 - f / 6 * Math.PI * 2) * .2 + (edge < 1.6 ? .3 : 0); if (r < 2.4) q = .95; else if (r < 4) q += .2;
+      const st = y - 45; if (st >= 0) { const k = st / 3 | 0, w = 6 + k * 2.2; if (Math.abs(dx) < w) { g.fillStyle = st % 3 === 0 ? mix(S[4], G5[3], .4) : S[k > 1 ? 2 : 1]; g.fillRect(x, y, 1, 1); continue; } q -= .15; } // tangga menurun
+      g.fillStyle = G5[Math.max(0, Math.min(4, Math.floor(q * 5)))]; g.fillRect(x, y, 1, 1);
+    }
+    return c;
   });
 }
-function stairup() {
-  return spr(16, 16, R => {
-    for (let i = 0; i < 4; i++) { const y = 2 + i * 3; R(2 + i, y, 12 - i * 2, 3, i % 2 ? C.gr : C.lgr); R(2 + i, y + 2, 12 - i * 2, 1, C.dgr); }
-    R(7, 0, 2, 2, C.lg); R(6, 0, 4, 1, C.w);
-  });
+function stairup(f) { // pintu keluar: tangga naik ke cahaya matahari
+  const S = STONE, c = art(38, 46, A => {
+    A.box(2, 40, 34, 5, S); for (const x of [2, 28]) { A.box(x, 18, 8, 23, S); A.on(x, 25, 8, 1, S[1]); A.on(x, 33, 8, 1, S[1]); A.p(x + 3, 21, 2, 3, C.lg); A.p(x + 3, 29, 2, 3, C.g); }
+    for (let i = 0; i < 5; i++) { const a0 = Math.PI + i * Math.PI / 5, a1 = a0 + Math.PI / 5, P = (r, a) => [19 + Math.cos(a) * r, 18 + Math.sin(a) * r]; A.poly([P(9.5, a0), P(17, a0), P(17, a1), P(9.5, a1)], S); }
+    A.poly([[19, 1], [23, 6], [19, 10], [15, 6]], ['#14532d', C.g, C.lg, '#d8ffb0', C.w]);
+  }), g = c.getContext('2d'), L = ['#4a8a58', '#8fd060', '#d8f8a0', '#fbffe4', '#ffffff'];
+  for (let y = 9; y < 41; y++) for (let x = 9; x < 29; x++) { const dx = x + .5 - 19, dy = y + .5 - 18; if (y < 18 ? Math.hypot(dx, dy) > 9 : Math.abs(dx) > 9) continue;
+    const st = y - 22, k = st / 4 | 0; let q = 4.4 - (y - 9) / 32 * 2.6 + Math.sin(x * .9 + f * 1.57) * .5; g.fillStyle = st >= 0 && Math.abs(dx) < 4 + k * 1.2 ? (st % 4 === 0 ? '#ffffff' : st % 4 === 3 ? '#5f7a68' : mix('#b8d0a8', '#6a8a70', k / 5)) : L[Math.max(0, Math.min(4, q | 0))]; g.fillRect(x, y, 1, 1); }
+  return c;
 }
-function torch(v) {
-  return spr(16, 16, R => {
-    const a = DCOL[v];
-    R(7, 7, 2, 8, C.dgr); R(7, 7, 1, 8, C.gr); R(5, 6, 6, 2, C.gr); R(5, 14, 6, 1, C.dgr);
-    R(6, 3, 4, 3, a); R(7, 1, 2, 3, C.w); R(6, 2, 1, 1, a); R(9, 1, 1, 2, a);
+function torch(v, f) { // tungku api berdiri
+  const F = DRAMP[v], w = [0, 1, 0, -1][f];
+  return art(20, 34, A => {
+    A.box(5, 30, 10, 3, IRON); A.box(9, 18, 2.5, 13, IRON); A.limb([[10, 26], [5, 31]], 1, 1, IRON); A.limb([[10, 26], [15, 31]], 1, 1, IRON); A.poly([[3, 14], [17, 14], [14, 20], [6, 20]], IRON); A.p(5, 17, 10, 1, F[2]);
+    const o = { sep: false }; A.poly([[4, 14], [5, 8 + (f & 1)], [8, 9], [10 + w, 1 + (f & 1)], [12, 8], [15, 7 + ((f + 1) & 1)], [16, 14]], [F[1], F[2], F[2], F[2], F[2]], { sep: F[1] }); A.poly([[6, 14], [7.5, 9], [10 + w, 4 + (f & 1)], [12.5, 9.5], [14, 14]], [F[2], F[3], F[3], F[3], F[3]], o); A.ell(10, 12.4, 2.6, 2.8, [F[4], F[4], F[4], F[4], F[4]], o);
+    A.p(13 - w * 3, 3 + f, 1, 1, F[3]); A.box(3, 13, 14, 2, IRON);
   });
 }
 function spool() { // gulungan kabel jaringan
-  return spr(16, 16, R => {
-    R(2, 4, 12, 10, C.br); R(2, 4, 12, 1, C.lbr); R(4, 6, 8, 6, C.b); R(4, 7, 8, 1, C.lb); R(4, 9, 8, 1, C.lb); R(4, 11, 8, 1, C.db);
-    R(7, 8, 2, 2, C.dbr); R(12, 10, 3, 1, C.lb); R(14, 11, 1, 3, C.lb);
-  });
+  return art(22, 22, A => { const K = ['#0e1a30', '#1c3a6a', C.b, C.lb, '#a8dcff']; A.ell(11, 17, 10, 4, PLANK); A.box(4, 8, 14, 9, K); for (const y of [10, 12, 14]) A.on(4, y, 14, 1, K[1]); A.ell(11, 6, 10, 4.5, PLANK); A.ell(11, 6, 3, 1.4, [PLANK[0], PLANK[0], PLANK[0], PLANK[1], PLANK[1]]); A.on(5, 5, 4, 1, PLANK[1]); A.on(14, 7, 4, 1, PLANK[1]); A.limb([[17, 14], [20, 17], [18, 20]], 1, 1, K); A.p(17, 20, 3, 1, C.y); });
 }
 function barrel() { // tabung database bocor
-  return spr(16, 16, R => {
-    R(3, 3, 10, 11, '#3c5a4a'); R(3, 3, 10, 2, '#6b8f74'); R(4, 4, 8, 1, '#9fd8c8');
-    R(3, 7, 10, 1, '#26392f'); R(3, 10, 10, 1, '#26392f'); R(5, 8, 1, 1, C.lg); R(5, 11, 1, 1, C.lg); R(3, 13, 10, 1, '#1f2e27');
-    R(10, 14, 4, 1, C.lg); R(12, 13, 1, 1, '#6b8250');
+  const M = ['#13261f', '#264a3c', '#417a60', '#6fb08a', '#b8ecc8'];
+  return art(20, 25, A => { A.ell(10, 22, 9, 2.6, ['#1a5a2a', C.g, C.lg, C.lg, '#e0ffc0']); A.box(3, 5, 14, 17, M); A.ell(10, 21, 7, 2.4, M); A.on(3, 10, 14, 1, M[0]); A.on(3, 15, 14, 1, M[0]); A.ell(10, 5, 7, 2.8, M); A.ell(10, 5, 4.6, 1.6, ['#1a5a2a', C.g, C.lg, C.lg, '#e0ffc0']); for (const y of [12, 17]) { A.p(6, y, 1, 1, C.lg); A.p(8, y, 1, 1, C.y); } A.p(13, 7, 2, 9, C.lg); A.p(13, 7, 1, 7, '#e0ffc0'); });
+}
+const GOLD = ['#5a3410', '#a06a1c', '#e0a83c', C.y, '#fff4c0'];
+function chestSpr(open) { // peti biasa (tanpa gembok): 0 tutup, 1 terbuka
+  const W5 = ['#3a1a18', '#6e3326', '#a8573a', '#d08050', '#f0b080'];
+  return art(20, 20, A => {
+    if (!open) { A.box(1, 9, 18, 10, W5); A.poly([[1, 10], [2, 5], [5, 2], [15, 2], [18, 5], [19, 10]], W5); A.on(3, 6, 14, 1, W5[1]); A.on(2, 14, 16, 1, W5[1]); for (const x of [2, 15]) A.box(x, 3, 3, 16, GOLD); A.box(1, 9, 18, 2, GOLD); A.box(7, 8, 6, 6, GOLD); A.p(9, 10, 2, 3, '#3a1a18'); A.p(8, 9, 1, 1, C.w); }
+    else { A.poly([[1, 8], [2, 1], [18, 1], [19, 8]], W5); A.on(3, 3, 14, 4, W5[0]); A.p(2, 8, 16, 4, '#2a0f10'); A.p(4, 9, 3, 1, C.y); A.p(11, 10, 4, 1, C.y); A.box(1, 11, 18, 8, W5); A.on(2, 15, 16, 1, W5[1]); for (const x of [2, 15]) { A.box(x, 1, 3, 7, GOLD); A.box(x, 11, 3, 8, GOLD); } A.box(1, 11, 18, 2, GOLD); }
   });
 }
-// peti biasa (tanpa gembok): 0 tutup, 1 terbuka
-function chestSpr(open) {
-  return spr(16, 16, R => {
-    if (!open) {
-      R(2, 5, 12, 4, C.br); R(2, 5, 12, 1, C.lbr); R(2, 9, 12, 5, C.dbr); R(2, 9, 12, 1, C.y);
-      R(2, 5, 1, 9, C.y); R(13, 5, 1, 9, C.y); R(7, 8, 2, 3, C.y); R(7, 9, 2, 1, C.w);
-    } else {
-      R(2, 2, 12, 4, C.br); R(2, 2, 12, 1, C.lbr); R(2, 2, 1, 4, C.y); R(13, 2, 1, 4, C.y);
-      R(2, 6, 12, 3, '#2a1a10'); R(2, 9, 12, 5, C.dbr); R(2, 9, 12, 1, C.y); R(2, 9, 1, 5, C.y); R(13, 9, 1, 5, C.y);
-    }
-  });
-}
-// Kotak Epic: 0 dirantai (boss masih hidup), 1 siap dibuka, 2 terbuka
-function epicSpr(st) {
-  return spr(16, 16, R => {
-    const v = C.vio, vl = C.lvio, vd = C.pu;
+function epicSpr(st) { // Kotak Epic: 0 dirantai (boss masih hidup), 1 siap dibuka, 2 terbuka
+  const V = ['#1c0a34', '#43207a', '#7a48c0', '#a878e8', '#e6d4ff'], K = ['#1a1d2b', '#3e4560', '#7a86a4', '#b8c4d8', '#f0f6ff'];
+  return art(30, 28, A => {
+    A.box(1, 23, 28, 4, IRON);
     if (st < 2) {
-      R(1, 4, 14, 5, v); R(1, 4, 14, 1, vl); R(1, 9, 14, 6, vd); R(1, 9, 14, 1, C.y);
-      R(1, 4, 1, 11, C.y); R(14, 4, 1, 11, C.y); R(4, 4, 1, 11, C.y); R(11, 4, 1, 11, C.y);
-      R(6, 7, 4, 5, C.y); R(7, 8, 2, 2, st ? C.c : C.r); R(7, 6, 2, 1, C.w);
-      if (st === 0) { for (let i = 0; i < 7; i++) { R(1 + i * 2, 3 + i, 2, 2, C.lgr); R(13 - i * 2, 3 + i, 2, 2, C.gr); } R(6, 9, 4, 4, C.r); R(7, 10, 2, 1, C.k); }
-    } else {
-      R(1, 1, 14, 4, v); R(1, 1, 14, 1, vl); R(1, 1, 1, 4, C.y); R(14, 1, 1, 4, C.y);
-      R(1, 5, 14, 4, '#1a0d20'); R(3, 6, 10, 1, C.lvio); R(1, 9, 14, 6, vd); R(1, 9, 14, 1, C.y); R(1, 9, 1, 6, C.y); R(14, 9, 1, 6, C.y);
-    }
+      A.box(3, 12, 24, 12, V); A.poly([[3, 13], [4, 6], [8, 3], [22, 3], [26, 6], [27, 13]], V); A.on(5, 8, 20, 1, V[1]); A.on(4, 18, 22, 1, V[1]);
+      for (const x of [4, 13, 23]) A.box(x, 3, 3.5, 21, GOLD); A.box(3, 12, 24, 2.5, GOLD); A.poly([[15, 7], [20, 12], [15, 18], [10, 12]], GOLD); A.poly([[15, 9], [18, 12.5], [15, 16], [12, 12.5]], st ? DRAMP[0] : DRAMP[3]);
+      if (!st) { for (let i = 0; i < 9; i++) for (const s of [0, 1]) { const x = s ? 26 - i * 2.8 : 1 + i * 2.8, y = 3 + i * 2.3; A.box(x, y, 3, 2.4, K); } A.box(11, 11, 8, 8, K); A.p(14, 13, 2, 4, '#2a0a14'); A.p(14, 13, 2, 1, C.r); }
+    } else { A.poly([[3, 10], [4, 1], [26, 1], [27, 10]], V); A.on(6, 3, 18, 6, V[0]); A.p(4, 10, 22, 5, '#180828'); A.p(6, 12, 18, 1, C.lvio); A.p(10, 11, 3, 1, C.w); A.box(3, 14, 24, 10, V); A.on(4, 19, 22, 1, V[1]); for (const x of [4, 13, 23]) { A.box(x, 1, 3.5, 9, GOLD); A.box(x, 14, 3.5, 10, GOLD); } A.box(3, 14, 24, 2, GOLD); }
   });
+}
+// hiasan yang menempel di muka dinding (16x14 / 32x14), di-bake ke tanah
+function wallDecos() {
+  const S = (w, fn) => spr(w, 14, fn, '#0d0e18');
+  return [
+    [S(16, R => { R(2, 1, 12, 11, '#262a3e'); for (let y = 2; y < 11; y += 3) { R(3, y, 10, 2, '#12141f'); R(4, y, 1, 1, C.lg); R(6, y, 1, 1, C.c); R(9, y, 3, 1, '#3f465f'); } }), S(16, R => { for (const [x, c, l] of [[3, C.b, 11], [6, C.o, 8], [9, C.lb, 12], [12, C.g, 7]]) { R(x, 1, 2, l, c); R(x, 1, 1, l, mix(c, '#ffffff', .35)); R(x, l, 2, 2, '#c8ccd8'); } }), S(16, R => { R(2, 3, 12, 7, '#3f465f'); R(3, 4, 10, 5, '#0c1a24'); R(4, 5, 5, 1, C.c); R(4, 7, 7, 1, '#1f8fb8'); })],
+    [S(16, R => { for (const [x, y, h, c, l] of [[3, 5, 7, C.vio, C.lvio], [7, 1, 11, '#7a48c0', C.lvio], [11, 6, 6, C.lb, C.c]]) { R(x, y, 3, h, c); R(x, y + 1, 1, h - 1, l); R(x + 1, y - 1, 1, 1, l); } }), S(16, R => { for (let i = 0; i < 12; i++) R(2 + i, 5 + Math.round(Math.sin(i * .9) * 2), 1, 2, i % 3 ? C.vio : C.lvio); }), S(16, R => { R(2, 1, 2, 12, '#5a4030'); R(12, 1, 2, 12, '#5a4030'); R(1, 1, 14, 2, '#7a5840'); R(7, 3, 2, 2, '#c8ccd8'); R(6, 5, 4, 5, C.y); R(7, 6, 2, 3, '#fff4c0'); })],
+    [S(16, R => { for (let y = 1; y < 12; y++) { const w = Math.round(Math.sqrt(30 - (y - 6.5) ** 2)); R(8 - w, y, w * 2, 1, '#43604e'); if (w > 2) R(9 - w, y, w * 2 - 2, 1, '#0a1210'); } R(5, 2, 1, 9, '#668a6c'); R(8, 2, 1, 9, '#668a6c'); R(11, 2, 1, 9, '#668a6c'); R(6, 9, 4, 4, '#3f8a6a'); R(7, 9, 1, 5, C.lg); }), S(16, R => { for (const [x, l] of [[2, 9], [4, 5], [7, 12], [10, 7], [13, 10]]) { R(x, 0, 1, l, '#3f8a4a'); R(x + 1, l >> 1, 1, 2, '#86c860'); R(x - 1, l - 2, 1, 2, '#5aa050'); } }), S(16, R => { R(0, 4, 16, 4, '#4f8a72'); R(0, 4, 16, 1, '#86c0a0'); R(4, 3, 2, 6, '#264a3c'); R(11, 3, 2, 6, '#264a3c'); R(8, 8, 1, 4, C.lg); })],
+    [S(16, R => { R(2, 2, 12, 9, '#1a1d2b'); for (let i = 0; i < 4; i++) { R(3, 3 + i * 2, 10, 1, i % 2 ? C.o : C.r); } }), S(16, R => { for (const [x, y, w, h] of [[7, 0, 2, 5], [5, 4, 3, 2], [4, 6, 2, 4], [8, 5, 4, 2], [11, 7, 2, 5]]) { R(x, y, w, h, C.r); R(x, y, 1, h, C.o); } R(7, 4, 1, 2, C.y); }), S(16, R => { R(3, 1, 10, 9, '#3e4258'); R(4, 2, 8, 7, '#2a0a14'); R(5, 4, 2, 2, C.o); R(9, 4, 2, 2, C.o); R(6, 7, 4, 1, C.r); })],
+  ];
 }
 
 // ---------------- BOX ----------------
@@ -952,6 +1033,15 @@ function decoSprites() {
     root: [spr(26, 14, R => { const c = '#2e2c20', l = '#6a6248'; for (let i = 0; i < 24; i++) { const y = Math.round(7 + Math.sin(i * .35) * 3); R(1 + i, y, 1, 2, l); R(1 + i, y + 2, 1, 1, c); if (i % 9 === 4) { R(1 + i, y - 3, 1, 3, l); R(2 + i, y - 4, 1, 1, l); } } }, null)],
     vent: [spr(28, 18, R => { R(0, 0, 28, 18, '#1b1e2a'); R(1, 1, 26, 1, '#565c75'); R(1, 1, 1, 16, '#565c75'); for (let i = 0; i < 6; i++) { R(4, 3 + i * 2, 20, 1, '#0e0f18'); R(4, 4 + i * 2, 20, 1, '#3e4359'); } R(8, 8, 12, 1, '#7a2a3a'); }, null)],
     wire: [0, 1].map(k => spr(32, 16, R => { for (let i = 0; i < 32; i++) for (const [o, c] of [[0, '#7a2a3a'], [3, '#2a4a70']]) { const y = Math.round(6 + o + Math.sin(i * .2 + k * 2) * 3); R(i, y + 1, 1, 1, '#14161f'); R(i, y, 1, 1, c); } R(k ? 4 : 26, 4, 3, 5, '#464b62'); R(k ? 5 : 27, 5, 1, 1, C.o); }, null)),
+    puddle: [['#12303e', '#1f6f8f', C.c], ['#1c0f34', '#4a2a7a', C.lvio], ['#143020', '#2f7a48', C.lg], ['#4a1014', '#c04a30', C.y]].map(([d, m, l]) => spr(30, 15, R => { // genangan tak beraturan
+      const E = [[11, 6, 9, 4.4], [19, 9, 9, 4], [8, 10, 6, 3]], at = (x, y, k) => E.some(([a, b, p, q]) => ((x + .5 - a) / (p - k)) ** 2 + ((y + .5 - b) / (q - k * .7)) ** 2 < 1);
+      for (let y = 0; y < 15; y++) for (let x = 0; x < 30; x++) if (at(x, y, 0)) R(x, y, 1, 1, at(x, y, 1.3) ? m : d);
+      R(7, 4, 5, 1, l); R(6, 5, 2, 1, l); R(18, 7, 4, 1, l); R(21, 11, 2, 1, mix(m, l, .5)); }, null)),
+    grate: [['#0c1016', '#3d4a5c'], ['#0c0814', '#4a3868'], ['#0a1210', '#4f6a58'], ['#1a0a10', '#565c75']].map(([d, l]) => spr(26, 16, R => { R(0, 0, 26, 16, l); R(1, 1, 24, 14, d); for (let x = 3; x < 25; x += 3) { R(x, 1, 1, 14, l); } R(1, 7, 24, 1, l); }, null)),
+    crack: [C.c, C.vio, C.lg, C.o].map(c => spr(28, 14, R => { let y = 7; const r = rng(5); for (let i = 0; i < 26; i++) { R(1 + i, y, 1, 2, i % 5 === 2 ? '#fff4c0' : c); R(1 + i, y + 2, 1, 1, '#0a0610'); if (i % 7 === 4) for (let k = 1; k < 5; k++) R(1 + i + (k >> 1), y + (i % 2 ? -k : k), 1, 1, c); y = Math.max(4, Math.min(9, y + (r() * 3 | 0) - 1)); } }, null)),
+    bone: [spr(18, 11, R => { const b = '#cfc4b0', d = '#7a6e66'; R(2, 1, 6, 5, b); R(3, 3, 1, 2, '#1a1420'); R(6, 3, 1, 2, '#1a1420'); R(3, 6, 4, 1, d); R(9, 7, 7, 1, b); R(8, 6, 1, 1, b); R(8, 8, 1, 1, b); R(16, 6, 1, 1, b); R(16, 8, 1, 1, b); R(9, 8, 7, 1, d); }, null)],
+    router: [0, 1].map(k => art(20, 20, A => { A.box(2, 11, 16, 7, IRON); A.ln(5, 11, 3, 2, IRON[3]); A.ln(15, 11, 17, 2, IRON[3]); for (let i = 0; i < 4; i++) A.p(4 + i * 3, 14, 2, 1, (i + k) % 3 ? C.lg : C.o); A.p(4, 16, 9, 1, IRON[0]); })),
+    crate: [0, 1].map(k => art(20, 20, A => { A.box(1, 5, 18, 14, PLANK); A.box(1, 3, 18, 4, PLANK); A.on(2, 10, 16, 1, PLANK[1]); A.on(2, 14, 16, 1, PLANK[1]); for (let i = 0; i < 9; i++) A.on(5 + i, 8 + i, 2, 1, PLANK[k ? 1 : 4]); A.box(1, 5, 3, 14, PLANK); A.box(16, 5, 3, 14, PLANK); })),
     lily: [0, 1, 2].map(k => spr(20, 13, R => { const pad = (x, y, w) => { R(x + 1, y, w - 2, 5, '#3f7a48'); R(x, y + 1, w, 3, '#3f7a48'); R(x + 1, y, w - 3, 1, '#7ab860'); R(x + 1, y + 1, 2, 1, '#5a9a50'); R(x + w - 3, y + 1, 3, 1, '#1d3a36'); }; pad(1, 2, 9); if (k) pad(10, 6, 8); if (k === 2) { R(4, 1, 3, 3, '#ffb0c8'); R(5, 0, 1, 1, '#ffb0c8'); R(5, 2, 1, 1, '#fff0a0'); } }, '#17302e')),
   };
 }
@@ -1389,7 +1479,7 @@ function buildSprites() {
     author: [authorReal()],
   };
   SPR.npc = {}; for (const k in SPR.npcF) SPR.npc[k] = SPR.npcF[k][0];
-  SPR.kali = { r: [0, 1, 2, 3].map(kaliDragon) }; SPR.kali.l = SPR.kali.r.map(flipH);
+  { let i = 0; const fill = () => { kaliSpr(i < KALI_N ? 'r' : 'R', i % KALI_N, true); if (++i < KALI_N * 2) setTimeout(fill, 40); }; setTimeout(fill, 600); } // naga dicicil di latar belakang supaya game cepat terbuka
   SPR.badge = { kali: kaliBadge() };
   SPR.hydra = [hydraHead(false), hydraHead(true)];
 
@@ -1408,13 +1498,16 @@ function buildSprites() {
     deadtree: [0, 1, 2].map(deadtree), crystal: [crystal(0), crystal(1)], pillar: [pillar()], rock: [0, 1, 2].map(rock),
     house: [house(C.b, C.db), house(C.r, '#7a2234'), house(C.g, C.dg), house(C.pu, '#3a1840'), house(C.o, C.r)],
     fountain: [0, 1, 2, 3].map(fountain), kiosk: [kiosk()], sign: [sign()],
-    dhole: [0, 1, 2, 3].map(dhole), stairup: [stairup()], torch: [0, 1, 2, 3].map(torch), spool: [spool()], barrel: [barrel()],
+    stairup: [0, 1, 2, 3].map(stairup), spool: [spool()], barrel: [barrel()],
   };
   SPR.tree = [0, 1, 2, 3].map(tree);
   SPR.deco = decoSprites();
+  SPR.gate = [0, 1, 2, 3].map(dgate);
+  SPR.torch = [0, 1, 2, 3].map(v => [0, 1, 2, 3].map(f => torch(v, f)));
+  SPR.wall = wallDecos();
   SPR.chest = [chestSpr(false), chestSpr(true)];
   SPR.epic = [0, 1, 2].map(epicSpr);
-  SPR.glow = { vio: makeGlow(C.vio, 22), cyan: makeGlow(C.c, 28), red: makeGlow(C.r, 18), green: makeGlow(C.lg, 18), yel: makeGlow(C.y, 16), blue: makeGlow(C.lb, 22), big: makeGlow(C.lvio, 40), lava: makeGlow(C.o, 30) };
+  SPR.glow = { vio: makeGlow(C.vio, 22), cyan: makeGlow(C.c, 28), red: makeGlow(C.r, 18), green: makeGlow(C.lg, 18), yel: makeGlow(C.y, 16), blue: makeGlow(C.lb, 22), big: makeGlow(C.lvio, 40), dragon: makeGlow(C.lb, 54), lava: makeGlow(C.o, 30) };
 }
 
 function buildTiles() {

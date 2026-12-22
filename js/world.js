@@ -388,7 +388,10 @@ function genWorld() {
 
   // 10) Hutan bisa ditembus: hanya batang yang memblokir, jadi pohon yang batangnya saling menempel dijarangkan.
   //     Dilakukan paling akhir supaya posisi monster, box, dan pintu dungeon tidak ikut bergeser.
-  const crit = [...boxes, ...npcs, ...signs, ...kiosks, ...dungeons, ...doors, ...mons.filter(m => m.disguised).map(m => ({ x: m.tx, y: m.ty }))];
+  for (const D of dungeons) for (const dx of [-1, 1]) { // pilar gerbang dungeon, kecuali kalau ada monster / box di petak itu
+    const i = idx(D.x + dx, D.y); if (!occ[i] && !solid[i] && !mons.some(m => (m.x / TS | 0) === D.x + dx && Math.abs((m.y / TS | 0) - D.y) < 2)) { occ[i] = 1; solid[i] = 1; }
+  }
+  const crit = [...boxes, ...npcs, ...signs, ...kiosks, ...dungeons.flatMap(D => [-1, 0, 1].map(dx => ({ x: D.x + dx, y: D.y }))), ...doors, ...mons.filter(m => m.disguised).map(m => ({ x: m.tx, y: m.ty }))];
   const covers = new Uint8Array(N), nearCrit = new Uint8Array(N); // petak batang yang tajuknya menutupi benda penting
   for (const q of crit) {
     for (let dy = 0; dy <= 3; dy++) for (let dx = -1; dx <= 1; dx++) if (inb(q.x + dx, q.y + dy)) covers[idx(q.x + dx, q.y + dy)] = 1;
@@ -463,9 +466,7 @@ function genWorld() {
       else if (x % 3 === 0 && y % 2 === 0 && h > .86) deco('vent', x, y); else if (h > .92) deco('wire', x, y); else if (h > .9) deco('pebble', x, y, 0, 3);
     }
   }
-  // indeks per petak supaya render hanya memeriksa yang ada di layar
-  const decoAt = new Map();
-  for (const d of decos) { if (DECO_FLAT.has(d.k)) continue; const i = idx(d.tx, d.ty); if (decoAt.has(i)) decoAt.get(i).push(d); else decoAt.set(i, [d]); }
+  const decoAt = decoIndex(decos);
 
   // pusat region (untuk label peta)
   const cen = REGIONS.map(() => [0, 0, 0]);
@@ -482,7 +483,8 @@ function genWorld() {
 //  dan diganggu noise supaya tidak kotak-kotak, lalu tepinya diberi bibir tanah, buih, dan bayangan.
 //  Bahan buatan (papan, logam, tembok Citadel) tetap mengikuti petak.
 // ============================================================
-const DECO_FLAT = new Set(['pebble', 'root', 'vent', 'wire', 'lily']);
+const DECO_FLAT = new Set(['pebble', 'root', 'vent', 'wire', 'lily', 'puddle', 'grate', 'crack', 'bone']);
+const DECO_CUT = { bush: 'daun', bushf: 'daun', bushb: 'daun', tall: 'daun', reed: 'daun', sreed: 'daun', flower: 'daun', pot: 'pot', crate: 'kayu' }; // bisa ditebas pedang (bayangannya digambar saat render)
 const MAT = { [T.GRASS_V]: 1, [T.GRASS_P]: 2, [T.TALL]: 2, [T.FLOWER]: 2, [T.DIRT]: 3, [T.PATH_V]: 4, [T.PLAZA]: 4, [T.CFLOOR]: 5, [T.CPATH]: 6, [T.CWALL]: 7, [T.MUD]: 8, [T.STREAM]: 9, [T.SWATER]: 10 };
 const abgr = h => { const [r, g, b] = hexRGB(h); return (255 << 24 | b << 16 | g << 8 | r) >>> 0; };
 const mulC = (c, f) => (255 << 24 | Math.min(255, (c >> 16 & 255) * f) << 16 | Math.min(255, (c >> 8 & 255) * f) << 8 | Math.min(255, (c & 255) * f)) >>> 0;
@@ -539,10 +541,11 @@ function buildWater() {
       const x = r() * 64, y = r() * 64, w = 3 + r() * 5 | 0, col = marks[r() * marks.length | 0], ph = r() * 6.28;
       if (flow) R(x + Math.sin(f / 8 * 6.28 + ph), y + f * 8, w, 1, col); else { const s = Math.sin(f / 8 * 6.28 + ph); if (s > -.4) R(x + s * 2, y, w + (s > .4 ? 1 : 0), 1, col); }
     }
-    if (flow) for (let i = 0; i < 9; i++) R(r() * 64, r() * 64 + f * 16, 1, 2, C.c); // bit data yang hanyut
+    if (flow) for (let i = 0; i < 9; i++) R(r() * 64, r() * 64 + f * 16, 1, 2, base === '#a83420' ? '#fff0b0' : C.c); // bit data yang hanyut
     return c;
   });
-  WATER = { [T.STREAM]: mk('#1d4f8c', '#19457d', ['#2f74b8', '#3f8fd0', '#6cc4ee'], true), [T.SWATER]: mk('#24463f', '#1f3d38', ['#315c50', '#3f7262', '#58907a'], false) };
+  WATER = { [T.STREAM]: mk('#1d4f8c', '#19457d', ['#2f74b8', '#3f8fd0', '#6cc4ee'], true), [T.SWATER]: mk('#24463f', '#1f3d38', ['#315c50', '#3f7262', '#58907a'], false),
+    lava: mk('#a83420', '#8a2418', ['#d8582c', C.o, '#ffb050', C.y], true) };
 }
 // bahan buatan: tekstur 64x64 yang dipotong per petak
 let RIGID = null;
@@ -567,12 +570,18 @@ function drawRigid(c, W, x, y) {
 }
 function pxEllipse(c, x, y, rx, ry, col) { c.fillStyle = col; for (let j = -ry; j < ry; j++) { const w = Math.round(rx * Math.sqrt(1 - ((j + .5) / ry) ** 2)); c.fillRect(Math.round(x - w), Math.round(y + j), w * 2, 1); } }
 
+let ENOISE = null;
+function edgeNoise() {
+  if (ENOISE) return ENOISE;
+  // noise 256x256 untuk mengganggu batas
+  const DX = new Int8Array(65536), DY = new Int8Array(65536), wrapN = (x, y, s, p) => { const n = 256 / p, xi = x / p | 0, yi = y / p | 0, u = x / p - xi, v = y / p - yi, h = (a, b) => hash2(a % n, b % n, s), a = h(xi, yi), b = h(xi + 1, yi), c = h(xi, yi + 1), d = h(xi + 1, yi + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
+  for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) { const i = y << 8 | x; DX[i] = Math.round((wrapN(x, y, 301, 8) - .5) * 9 + (hash2(x >> 1, y >> 1, 302) - .5) * 2.4); DY[i] = Math.round((wrapN(x, y, 303, 8) - .5) * 9 + (hash2(x >> 1, y >> 1, 304) - .5) * 2.4); }
+  return (ENOISE = { DX, DY });
+}
 function bakeOver(W) {
   const PW = MW * TS, PH = MH * TS, GT = groundTex(); buildWater(); buildRigid();
   const M = new Uint8Array(MW * MH); for (let i = 0; i < M.length; i++) M[i] = MAT[W.tile[i]] || 0;
-  // noise 256x256 untuk mengganggu batas, dan peta terang-gelap skala besar
-  const DX = new Int8Array(65536), DY = new Int8Array(65536), wrapN = (x, y, s, p) => { const n = 256 / p, xi = x / p | 0, yi = y / p | 0, u = x / p - xi, v = y / p - yi, h = (a, b) => hash2(a % n, b % n, s), a = h(xi, yi), b = h(xi + 1, yi), c = h(xi, yi + 1), d = h(xi + 1, yi + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
-  for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) { const i = y << 8 | x; DX[i] = Math.round((wrapN(x, y, 301, 8) - .5) * 9 + (hash2(x >> 1, y >> 1, 302) - .5) * 2.4); DY[i] = Math.round((wrapN(x, y, 303, 8) - .5) * 9 + (hash2(x >> 1, y >> 1, 304) - .5) * 2.4); }
+  const { DX, DY } = edgeNoise();
   const SW = PW >> 2, SHN = new Float32Array(SW * (PH >> 2)); for (let y = 0; y < PH >> 2; y++) for (let x = 0; x < SW; x++) SHN[y * SW + x] = vnoise(x * .06, y * .06, 401) * .7 + vnoise(x * .17, y * .17, 402) * .3;
 
   // a) bahan per pixel: pilih bahan berbobot terbesar dari 4 petak terdekat
@@ -652,39 +661,139 @@ function bakeOver(W) {
   }
 
   // d) bayangan benda & dekorasi datar
-  const SHD = { tree: [21, 8, -5], deadtree: [11, 4, -3], house: [30, 7, -3], rock: [11, 4, -2], crystal: [13, 4, -2], kiosk: [11, 4, -2], pillar: [12, 4, -2], fountain: [22, 6, -2], sign: [7, 3, -2] };
+  const SHD = { tree: [21, 8, -5], deadtree: [11, 4, -3], house: [30, 7, -3], rock: [11, 4, -2], crystal: [13, 4, -2], kiosk: [11, 4, -2], pillar: [12, 4, -2], fountain: [22, 6, -2], sign: [7, 3, -2], dhole: [28, 5, -3] };
   for (const o of W.objects) { const s = SHD[o.type]; if (s) pxEllipse(c, o.x * TS + o.fw * 8 + 2, (o.y + o.fh) * TS + s[2] + 1, s[0], s[1], 'rgba(10,10,36,.26)'); }
   for (const d of W.decos) {
     const img = SPR.deco[d.k][d.v], cc = d.k === 'lily' ? ec : c;
-    if (DECO_FLAT.has(d.k)) cc.drawImage(img, Math.round(d.x - img.width / 2), d.y - img.height); else pxEllipse(c, d.x + 1, d.y - 1, Math.round(img.width * .42), 3, 'rgba(10,10,36,.24)');
+    if (DECO_FLAT.has(d.k)) cc.drawImage(img, Math.round(d.x - img.width / 2), d.y - img.height); else if (!DECO_CUT[d.k]) pxEllipse(c, d.x + 1, d.y - 1, Math.round(img.width * .42), 3, 'rgba(10,10,36,.24)');
   }
   W.ground = g; W.edge = e;
 }
 
+// ============================================================
+//  TANAH DUNGEON & ARENA
+//  5 tema: 0 terowongan kabel, 1 tambang hash, 2 saluran database, 3 inti kernel, 4 Ruang Root.
+//  Lantai ruangan, lorong, muka dinding, jurang, dan cairan punya tekstur sendiri; dinding jauh memudar ke gelap.
+// ============================================================
+const DTEX = {};
+function dunTex(v) {
+  if (DTEX[v]) return DTEX[v];
+  const blob = (R, x, y, w, h, c) => { R(x + 2, y, w - 4, h, c); R(x, y + 1, w, h - 2, c); };
+  const spots = (R, r, n, cs, w = 12) => { for (let i = 0; i < n; i++) blob(R, r() * 128, r() * 128, 7 + r() * w | 0, 3 + r() * 5 | 0, cs[i % cs.length]); };
+  const peb = (R, r, n, d, m, l) => { for (let i = 0; i < n; i++) { const x = r() * 128 | 0, y = r() * 128 | 0, w = 2 + (r() * 3 | 0); R(x, y, w, 2, m); R(x, y, w - 1, 1, l); R(x, y + 2, w, 1, d); } };
+  const slabs = (R, r, s, m, l, d, alt) => { for (let y = 0; y < 128; y += s) for (let x = 0; x < 128; x += s) { R(x, y, s, s, d); R(x, y, s - 1, s - 1, l); R(x + 1, y + 1, s - 2, s - 2, r() < .35 ? alt : m); } };
+  const bricks = (R, r, bw, bh, m, l, d, alt) => { for (let y = 0; y < 128; y += bh) for (let x = 0; x < 128; x += bw) { const o = (y / bh % 2) * (bw >> 1); R(x + o, y, bw, bh, d); R(x + o + 1, y, bw - 1, bh - 1, r() < .3 ? alt : m); R(x + o + 1, y, bw - 1, 1, l); } };
+  const S = 700 + v * 10;
+  const T5 = [
+    () => ({ floor: wrapTex(S, '#57463a', (R, r) => { slabs(R, r, 32, '#57463a', '#66543f', '#3f322a', '#524136'); spots(R, r, 16, ['#4f3f34', '#604e3f']); peb(R, r, 18, '#382c25', '#6f5b48', '#86705a'); }),
+      path: wrapTex(S + 1, '#3a4252', (R, r) => { slabs(R, r, 16, '#3b4454', '#4d586b', '#262c39', '#384050'); for (let y = 0; y < 128; y += 16) for (let x = 0; x < 128; x += 16) for (let k = 0; k < 4; k++) R(x + 4, y + 3 + k * 3, 8, 1, '#2a303e'); }),
+      face: wrapTex(S + 2, '#6e5744', (R, r) => bricks(R, r, 16, 8, '#705945', '#8a7058', '#4a392d', '#665040')), top: '#241b17', lip: '#a08466', amp: 0 }),
+    () => ({ floor: wrapTex(S, '#272040', (R, r) => { spots(R, r, 34, ['#221b38', '#2e264b'], 16); peb(R, r, 26, '#181228', '#40345e', '#5c4c80'); for (let i = 0; i < 9; i++) { let x = r() * 128 | 0, y = r() * 128 | 0; for (let k = 0; k < 7; k++) { R(x, y, 1, 1, k % 3 ? '#5a3a92' : C.vio); x++; y += (r() * 3 | 0) - 1; } } }),
+      path: wrapTex(S + 1, '#5a4236', (R, r) => { for (let y = 0; y < 128; y += 8) { R(0, y, 128, 8, y % 16 ? '#574034' : '#614839'); R(0, y, 128, 1, '#7a5c48'); R(0, y + 7, 128, 1, '#2a1d20'); for (let k = 0; k < 6; k++) R(r() * 120, y + 2 + r() * 4, 6, 1, '#4a352c'); R(r() * 128, y, 1, 8, '#2a1d20'); } }),
+      face: wrapTex(S + 2, '#4a3870', (R, r) => { spots(R, r, 60, ['#54407e', '#3f2f62', '#5e498c'], 9); for (let i = 0; i < 16; i++) { const x = r() * 128, y = r() * 128; R(x, y, 2, 4, C.vio); R(x, y, 1, 2, C.lvio); } }), top: '#130d1f', lip: '#7f66ae', amp: 1 }),
+    () => ({ floor: stoneTex(S, 16, ['#1f2b25', '#2c3b33', '#36483e', '#3a4d42', '#33443a', '#4a6052']), path: stoneTex(S + 1, 8, ['#26332c', '#3a4d42', '#4a6052', '#4f6658', '#455a4d', '#668070']),
+      face: wrapTex(S + 2, '#41554a', (R, r) => { bricks(R, r, 16, 6, '#435749', '#587062', '#26342c', '#3b4e42'); spots(R, r, 18, ['#3f6a44', '#4d7f4c'], 8); }), top: '#111a16', lip: '#78967e', amp: .45 }),
+    () => ({ floor: wrapTex(S, '#282b3b', (R, r) => { slabs(R, r, 32, '#282c3c', '#383d52', '#151722', '#2c3042'); for (let y = 0; y < 128; y += 32) for (let x = 0; x < 128; x += 32) { for (const [a, b] of [[3, 3], [27, 3], [3, 27], [27, 27]]) R(x + a, y + b, 1, 1, '#6a728c'); if (r() < .4) { R(x + 6, y + 15, 14, 1, '#6e2230'); R(x + 19, y + 15, 1, 9, '#6e2230'); R(x + 18, y + 23, 3, 2, C.o); } } }),
+      path: wrapTex(S + 1, '#424860', (R, r) => { slabs(R, r, 32, '#434961', '#5a617c', '#262a3a', '#3e445b'); for (let y = 0; y < 128; y += 16) R(0, y + 8, 128, 1, '#373c50'); for (let x = 0; x < 128; x += 32) R(x, 0, 1, 128, '#8a3a34'); }),
+      face: wrapTex(S + 2, '#3a3f56', (R, r) => { bricks(R, r, 32, 8, '#3b4058', '#565d7a', '#1d202e', '#343950'); for (let i = 0; i < 14; i++) { const x = r() * 128, y = r() * 128; R(x, y, 5, 1, C.r); R(x + 1, y, 2, 1, C.o); } }), top: '#10111b', lip: '#7780a0', amp: 0 }),
+    () => ({ floor: wrapTex(S, '#241838', (R, r) => { slabs(R, r, 32, '#24183a', '#38285a', '#120a20', '#2a1c42'); for (let y = 0; y < 128; y += 32) for (let x = 0; x < 128; x += 32) for (let k = 0; k < 4; k++) { R(x + 12 + k, y + 15 - k, 8 - k * 2, 1, k === 3 ? C.lvio : '#4a3474'); R(x + 12 + k, y + 16 + k, 8 - k * 2, 1, '#3a285e'); } }),
+      path: wrapTex(S + 1, '#5a1f5c', (R, r) => { for (let i = 0; i < 128; i += 8) for (let k = 0; k < 128; k += 8) { R(i + 3, k + 3, 2, 2, (i + k) % 16 ? '#7a2f78' : '#c89a40'); R(i + (k % 16 ? 4 : 0), k, 1, 8, '#521a54'); } }),
+      face: wrapTex(S + 2, '#3a2560', (R, r) => { bricks(R, r, 16, 8, '#3c2764', '#5a4090', '#1c1034', '#33205a'); for (let i = 0; i < 18; i++) R(r() * 128, r() * 128, 3, 1, '#c89a40'); }), top: '#0c0716', lip: '#c89a40', amp: 0 }),
+  ][v]();
+  return (DTEX[v] = T5);
+}
+function bakeDun(W) {
+  const v = W.arena ? 4 : W.dun.theme, X = dunTex(v), PW = MW * TS, PH = MH * TS, WALL = v === 4 ? T.DWALL1 : T.DWALL0 + v, { DX, DY } = edgeNoise(), A = X.amp;
+  const M = new Uint8Array(MW * MH); for (let i = 0; i < M.length; i++) { const t = W.tile[i]; M[i] = t === WALL ? 7 : t === T.DPIT ? 8 : t === T.STREAM || t === T.SWATER || t === T.FIRE ? 9 : W.pathM[i] ? 2 : 1; }
+  const mat = new Uint8Array(PW * PH), q = [0, 0, 0, 0], wd = [0, 0, 0, 0];
+  for (let y = 0; y < PH; y++) for (let x = 0; x < PW; x++) {
+    let m = M[(y >> 4) * MW + (x >> 4)];
+    if (x > 16 && y > 16 && x < PW - 16 && y < PH - 16 && (A || m > 7)) { // tepi melengkung (cairan & jurang selalu; dinding hanya di tema alami)
+      const n = (y & 255) << 8 | (x & 255), k = A || .6, fx = x + Math.round(DX[n] * k) - 8, fy = y + Math.round(DY[n] * k) - 8, i = (fy >> 4) * MW + (fx >> 4), u = fx & 15, w = fy & 15;
+      q[0] = M[i]; q[1] = M[i + 1]; q[2] = M[i + MW]; q[3] = M[i + MW + 1]; wd[0] = (16 - u) * (16 - w); wd[1] = u * (16 - w); wd[2] = (16 - u) * w; wd[3] = u * w;
+      let best = -1; for (let a = 0; a < 4; a++) { let s = 0; for (let b = 0; b < 4; b++) if (q[b] === q[a]) s += wd[b]; if (s > best) { best = s; m = q[a]; } }
+    }
+    mat[y * PW + x] = m;
+  }
+  const fd = new Uint8Array(PW * PH), ds = new Uint8Array(PW * PH).fill(60); // fd: tinggi di atas lantai (muka dinding), ds: jarak ke ruang terbuka
+  for (let y = PH - 2; y >= 0; y--) for (let x = 0; x < PW; x++) { const i = y * PW + x; if (mat[i] === 7) fd[i] = mat[i + PW] !== 7 ? 1 : fd[i + PW] ? Math.min(40, fd[i + PW] + 1) : 0; }
+  for (let i = 0; i < ds.length; i++) if (mat[i] !== 7) ds[i] = 0;
+  for (let y = 1; y < PH; y++) for (let x = 1; x < PW - 1; x++) { const i = y * PW + x; ds[i] = Math.min(ds[i], ds[i - 1] + 1, ds[i - PW] + 1, ds[i - PW - 1] + 1, ds[i - PW + 1] + 1); }
+  for (let y = PH - 2; y >= 0; y--) for (let x = PW - 2; x > 0; x--) { const i = y * PW + x; ds[i] = Math.min(ds[i], ds[i + 1] + 1, ds[i + PW] + 1, ds[i + PW - 1] + 1, ds[i + PW + 1] + 1); }
+
+  const g = mkCanvas(PW, PH), c = g.getContext('2d'), e = mkCanvas(PW, PH), ec = e.getContext('2d'), im = c.createImageData(PW, PH), o = new Uint32Array(im.data.buffer), em = ec.createImageData(PW, PH), eo = new Uint32Array(em.data.buffer);
+  const top = abgr(X.top), lip = abgr(X.lip), voidC = abgr('#07050c'), hz = W.arena ? 0 : W.theme.hazard, lava = hz === T.FIRE, [b1, b2, fo] = (lava ? ['#5a2420', '#2a0e14', C.y] : hz === T.STREAM ? ['#3f3028', '#241a18', '#a8e4f4'] : ['#26362c', '#141f1a', '#7fb890']).map(abgr);
+  const pitR = ['#4a3868', '#33264c', '#211832', '#130d20', '#0a0612'].map(abgr), pitS = abgr(C.vio), liq = lava ? WATER.lava : WATER[hz], lq = liq && new Uint32Array(liq[0].getContext('2d').getImageData(0, 0, 64, 64).data.buffer);
+  const wl = new Uint8Array(PW).fill(99), ws = new Uint8Array(PW);
+  for (let y = 0; y < PH; y++) for (let x = 0; x < PW; x++) {
+    const i = y * PW + x, m = mat[i], ti = (y & 127) << 7 | (x & 127), own = M[(y >> 4) * MW + (x >> 4)]; let col;
+    wl[x] = m === 7 ? 0 : wl[x] < 99 ? wl[x] + 1 : 99; ws[x] = m === 8 || m === 9 ? Math.min(99, ws[x] + 1) : 0;
+    if (m === 7) {
+      const d = fd[i];
+      if (d && d <= 17) col = d >= 16 ? lip : d === 15 ? mulC(lip, .6) : mulC(X.face[ti], d <= 2 ? .45 : .6 + d * .034);
+      else { const k = 1 - ds[i] / 24; col = ds[i] <= 1 ? mulC(lip, .55) : k <= 0 ? voidC : mulC(top, .35 + k * .8); }
+    } else if (m === 8) { const d = ws[x]; col = d <= 1 ? lip : d < 14 ? mulC(X.face[ti], .85 - d * .055) : hash2(x, y, 9) < .004 ? pitS : pitR[4]; if (mat[i - 1] !== 8 || mat[i + 1] !== 8 || mat[i + PW] !== 8) col = pitR[1]; }
+    else if (m === 9) {
+      const d = ws[x], side = mat[i - 1] !== 9 || mat[i + 1] !== 9 || mat[i + PW] !== 9; col = d <= 2 ? b1 : d <= 4 ? b2 : d === 5 || side ? fo : lq[(y & 63) << 6 | (x & 63)];
+      if (own === 9 && (d <= 5 || side)) eo[i] = col;
+    } else {
+      col = (m === 2 ? X.path : X.floor)[ti];
+      const s = vnoise(x * .035, y * .035, 77); col = mulC(col, s < .35 ? .9 : s < .65 ? 1 : 1.08);
+      if (wl[x] <= 6) col = mulC(col, wl[x] <= 2 ? .45 : wl[x] <= 4 ? .62 : .8); else if (mat[i - 3] === 7 || mat[i + 3] === 7 || mat[i + PW * 2] === 7) col = mulC(col, .72);
+      if (m === 1 && (mat[i - 1] === 2 || mat[i + 1] === 2 || mat[i - PW] === 2 || mat[i + PW] === 2)) col = mulC(col, .6);
+      if (lava && (mat[i - 2] === 9 || mat[i + 2] === 9 || mat[i - PW * 2] === 9 || mat[i + PW * 2] === 9)) col = b1;
+      if (own === 9) eo[i] = col;
+    }
+    o[i] = col;
+  }
+  c.putImageData(im, 0, 0); ec.putImageData(em, 0, 0);
+
+  // lambang bercahaya di lantai: besar di ruang boss, kecil di depan tangga keluar
+  const col = W.arena ? '#c38cff' : W.theme.col;
+  const sigil = (x0, y0, R, al) => { const rgb = hexRGB(col).join(','); for (let y = -R; y <= R; y++) for (let x = -R; x <= R; x++) {
+    const px = x0 + x, py = y0 + y, mm = mat[py * PW + px]; if (mm !== 1 && mm !== 2) continue;
+    const r = Math.hypot(x + .5, y + .5) / R, a = Math.atan2(y, x), tick = Math.abs(((a / Math.PI * 12) % 1 + 1) % 1 - .5) < .12, hex = Math.max(...[0, 1, 2].map(j => Math.abs(Math.cos(a - Math.PI / 3 * j)))) * r, sp = r * Math.abs(Math.sin(((a / (Math.PI / 3) % 1) + 1.5) % 1 * (Math.PI / 3) - Math.PI / 6)); // heksagon + jalur sirkuit
+    const on = (r > .95 && r < 1) || (r > .78 && r < .81) || (r > .83 && r < .92 && tick) || Math.abs(hex - .56) < .02 || Math.abs(hex - .3) < .016 || (hex > .3 && hex < .56 && sp < 1.1 / R) || (r > .64 && r < .79 && sp < 1.1 / R) || r < .07 || (r > .13 && r < .17);
+    if (on) { c.fillStyle = `rgba(${rgb},${al})`; c.fillRect(px, py, 1, 1); } } };
+  const bs = W.bossRoom, st = W.rooms.find(r => r.start); sigil(Math.round((bs.x + bs.w / 2) * TS), Math.round((bs.y + bs.h / 2 + .5) * TS), W.arena ? 100 : 62, .34); sigil(W.start[0] * TS + 8, W.start[1] * TS + 6, 22, .4);
+  // hiasan muka dinding (tidak di belakang obor / tangga)
+  const under = new Set(W.objects.map(q => idx(q.x, q.y)));
+  for (let y = 1; y < MH - 1; y++) for (let x = 1; x < MW - 1; x++) if (M[idx(x, y)] === 7 && M[idx(x, y + 1)] < 7 && !under.has(idx(x, y + 1)) && hash2(x, y, 44) < .3) { const L = SPR.wall[v === 4 ? 1 : v]; c.drawImage(L[(hash2(x, y, 45) * L.length) | 0], x * TS, y * TS + 1); }
+  const SHD = { rock: [11, 4], crystal: [13, 4], pillar: [12, 4], barrel: [10, 4], spool: [11, 4], torch: [6, 2], deadtree: [11, 4], stairup: [18, 4] };
+  for (const q of W.objects) { const s = SHD[q.type]; if (s) pxEllipse(c, q.x * TS + 9, (q.y + 1) * TS - 1, s[0], s[1], 'rgba(4,3,14,.38)'); }
+  for (const d of W.decos) { const S0 = SPR.deco[d.k], img = S0[d.v % S0.length]; if (DECO_FLAT.has(d.k)) (d.k === 'lily' ? ec : c).drawImage(img, Math.round(d.x - img.width / 2), d.y - img.height); else if (!DECO_CUT[d.k]) pxEllipse(c, d.x + 1, d.y - 1, Math.round(img.width * .42), 3, 'rgba(4,3,14,.34)'); }
+  W.ground = g; W.edge = e;
+}
+// Dekorasi dungeon. Semua bisa dilewati, kecuali peti kayu di tepi dinding (padat sampai dihancurkan). Memakai hash2, jadi isi dungeon (rnd) tidak bergeser.
+function dunDecos(o, v) {
+  const decos = [], flat = [], WALL = v === 4 ? T.DWALL1 : T.DWALL0 + v, FLOOR = v === 4 ? T.DFLOOR1 : T.DFLOOR0 + v, sd = o.dun ? o.dun.seed : 5, near = new Set();
+  for (const q of [...o.chests, ...o.boxes, { x: o.stair[0], y: o.stair[1] }, { x: o.start[0], y: o.start[1] }, ...o.pickups.map(p => ({ x: p.x / TS | 0, y: p.y / TS | 0 })), ...o.mons.map(m => ({ x: m.hx / TS | 0, y: m.hy / TS | 0 }))]) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) near.add(idx(q.x + dx, q.y + dy));
+  const free = (x, y) => o.tile[idx(x, y)] === FLOOR && !o.solid[idx(x, y)] && !o.pathM[idx(x, y)];
+  const put = (k, x, y, vv, still) => decos.push({ k, v: vv == null ? hash2(x, y, sd + 3) * 1000 | 0 : vv, x: x * TS + 8 + (still ? 0 : Math.round((hash2(x, y, sd + 1) - .5) * 8)), y: (y + 1) * TS - 1 - (still ? 1 : Math.round(hash2(x, y, sd + 2) * 6)), tx: x, ty: y, sw: 0 });
+  const EDGE = [['router', 'cable', 'rubble'], ['stalag', 'shard', 'gmush'], ['smush', 'sreed', 'smush'], ['rubble', 'panel', 'rubble'], ['shard']][v], OPEN = [['router', 'cable'], ['shard', 'gmush'], ['smush', 'sreed'], ['rubble', 'panel'], []][v];
+  const FLAT = [['wire', 'puddle', 'grate', 'pebble', 'wire'], ['crack', 'pebble', 'bone', 'pebble'], ['puddle', 'root', 'grate', 'bone', 'pebble'], ['crack', 'vent', 'wire', 'grate', 'bone'], ['crack', 'wire']][v], tv = v === 4 ? 1 : v;
+  for (let y = 1; y < MH - 1; y++) for (let x = 1; x < MW - 1; x++) {
+    const i = idx(x, y), h = hash2(x, y, sd + 4), p = hash2(x, y, sd + 5);
+    if (o.tile[i] === T.SWATER) { if (h < .3) put('lily', x, y); continue; }
+    if (o.tile[i] !== FLOOR || o.solid[i]) continue;
+    if (o.pathM[i]) { if (h < .05) put('pebble', x, y, [0, 1, 2, 3, 1][v]); continue; }
+    const n = near.has(i), wall = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => o.tile[idx(x + a, y + b)] === WALL), wet = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => o.tile[idx(x + a, y + b)] === T.SWATER);
+    if (!n && (v === 0 || v === 3) && h < .3 && o.tile[idx(x, y - 1)] === WALL && free(x - 1, y) && free(x + 1, y) && free(x - 1, y + 1) && free(x, y + 1) && free(x + 1, y + 1)) { put('crate', x, y, null, true); o.solid[i] = 1; continue; }
+    if (!n && wet && h < .4) put('sreed', x, y);
+    else if (!n && wall && h < .2) put(EDGE[p * EDGE.length | 0], x, y);
+    else if (!n && !wall && OPEN.length && h < .035) put(OPEN[p * OPEN.length | 0], x, y);
+    else if (h > (v === 4 ? .975 : .9)) { let k = FLAT[p * FLAT.length | 0]; if (k !== 'pebble' && k !== 'bone') { if (flat.some(f => Math.abs(f[0] - x) < 4 && Math.abs(f[1] - y) < 2)) k = 'pebble'; else flat.push([x, y]); } put(k, x, y, k === 'pebble' || k === 'puddle' || k === 'grate' || k === 'crack' ? tv : null); }
+  }
+  o.decos = decos; o.decoAt = decoIndex(decos); return o;
+}
+function decoIndex(decos) { // indeks per petak supaya render hanya memeriksa yang ada di layar
+  const M = new Map(); for (const d of decos) { if (DECO_FLAT.has(d.k)) continue; const i = idx(d.tx, d.ty); if (M.has(i)) M.get(i).push(d); else M.set(i, [d]); } return M;
+}
+
 // Gambar tanah dunia ke satu kanvas besar (sekali saja)
 function bakeWorld(W) {
-  if (W.decos) bakeOver(W); else bakeTiles(W);
+  if (W.dun || W.arena) bakeDun(W); else bakeOver(W);
   bakeMini(W);
-}
-function bakeTiles(W) { // dungeon & arena
-  const g = mkCanvas(MW * TS, MH * TS), c = g.getContext('2d');
-  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
-    const t = W.tile[idx(x, y)], v = (hash2(x, y, 1) * 4) | 0;
-    let img;
-    if (WALL_F[t]) {
-      const below = y + 1 < MH ? W.tile[idx(x, y + 1)] : t;
-      const front = below !== t && below !== T.GATE;
-      img = front ? TIMG[WALL_F[t]][v] : TIMG[t][v];
-      if (!front && t >= T.DWALL0) { // dinding dungeon yang jauh dari lantai: kegelapan pekat
-        let deep = true;
-        for (let dy = -1; dy <= 1 && deep; dy++) for (let dx = -1; dx <= 1 && deep; dx++) { const xx = x + dx, yy = y + dy; if (inb(xx, yy) && !WALL_F[W.tile[idx(xx, yy)]]) deep = false; }
-        if (deep) img = TIMG.DVOID[v];
-      }
-    } else if (ANIM_T[t]) img = TIMG[t][0];
-    else img = TIMG[t][v];
-    c.drawImage(img, x * TS, y * TS);
-  }
-  W.ground = g;
 }
 function bakeMini(W) {
   const m = mkCanvas(MW, MH), mc = m.getContext('2d');
@@ -825,8 +934,8 @@ function genDungeon(D) {
   const boss = monAt(th.boss, bs.cx, bs.cy + 2, D.lv[1] + 1, { room: { x0: bs.x * TS, y0: bs.y * TS, x1: (bs.x + bs.w) * TS, y1: (bs.y + bs.h) * TS }, next: 1.5 });
 
   const reach = new Uint8Array(N); reach.set(flood()[0]);
-  return { w: MW, h: MH, dun: D, theme: th, tile, reg, solid, pathM, occ, reach, objects, npcs: [], boxes, signs: [], kiosks: [], doors: [], mons, centers: [],
-    chests, pickups, epic, boss, start, stair: [sx, sy], bossRoom: bs, rooms };
+  return dunDecos({ w: MW, h: MH, dun: D, theme: th, tile, reg, solid, pathM, occ, reach, objects, npcs: [], boxes, signs: [], kiosks: [], doors: [], mons, centers: [],
+    chests, pickups, epic, boss, start, stair: [sx, sy], bossRoom: bs, rooms }, D.theme);
 }
 
 // ============================================================
@@ -857,6 +966,6 @@ function genArena() {
     room: { x0: bs.x * TS, y0: bs.y * TS, x1: (bs.x + bs.w) * TS, y1: (bs.y + bs.h) * TS } };
   mons.push(boss);
   const reach = new Uint8Array(N); for (let i = 0; i < N; i++) reach[i] = tile[i] === FLOOR ? 1 : 0;
-  return { w: MW, h: MH, arena: true, theme: ATHEME, tile, reg, solid, pathM, occ, reach, objects, npcs: [], boxes: [], signs: [], kiosks: [], doors: [], mons, centers: [],
-    chests: [], pickups: [], epic: null, boss, start, stair: [sx, sy], bossRoom: bs, rooms: [st, bs] };
+  return dunDecos({ w: MW, h: MH, arena: true, theme: ATHEME, tile, reg, solid, pathM, occ, reach, objects, npcs: [], boxes: [], signs: [], kiosks: [], doors: [], mons, centers: [],
+    chests: [], pickups: [], epic: null, boss, start, stair: [sx, sy], bossRoom: bs, rooms: [st, bs] }, 4);
 }

@@ -622,6 +622,7 @@ function johnStrike(m) {
   JF.cd = g.cd; JF.swing = { t: 0, dur: .22, a: Math.atan2(dy, dx) }; JF.face = dx < 0 ? -1 : 1;
   const tier = g.tier || 'common', big = tier === 'epic' || tier === 'mythic';
   G.fx.push({ k: 'arc', x: ox, y: oy, a: Math.atan2(dy, dx), r: g.name ? 0 : 17, col: g.col, t: 0, dur: .26, tier, el: g.pas, seed: Math.random() * 999 | 0 });
+  if (g.name) cutDecos(cx, cy, 20, dx, dy);
   const crit = g.crit && Math.random() < g.crit;
   let hits = 0;
   for (const mm of liveMons()) if (Math.hypot(mm.x - cx, mm.y - 7 - cy) < g.rad && hurt(mm, g.dmg, g.name || 'john-fist', crit, false, JF)) hits++;
@@ -1216,7 +1217,7 @@ function buildInter() {
     for (const c of W.chests) INTER.push({ kind: 'chest', ref: c, x: c.x * TS + 8, y: c.y * TS + 12, get label() { return c.epic ? (c.opened ? 'Periksa' : c.locked ? 'Terkunci' : 'Buka Epic') : 'Buka'; } });
   }
   for (const m of W.mons) if (m.type === 'trojan') INTER.push({ kind: 'trojan', ref: m, x: m.x, y: m.y, label: 'Buka' });
-  if (W === OW && VK) INTER.push({ kind: 'kaliv', get x() { return VK.x; }, get y() { return VK.y + 26; }, label: 'Bicara', r: 30 });
+  if (W === OW && VK) INTER.push({ kind: 'kaliv', get x() { return VK.x; }, get y() { return VK.y + 40; }, label: 'Bicara', r: 36 });
 }
 buildInter();
 
@@ -1542,7 +1543,7 @@ function useGear(n) {
       const tier = s.tier || 'common', big = tier === 'epic' || tier === 'mythic';
       addFx({ k: 'arc', x: ox, y: oy, a: Math.atan2(dy, dx), col: s.col, dur: big ? .32 : .26, tier, el: s.pas });
       const crit = s.crit && Math.random() < s.crit;
-      let hits = 0;
+      let hits = 0; cutDecos(cx, cy, s.rad * .8, dx, dy);
       for (const m of liveMons()) if (Math.hypot(m.x - cx, m.y - 7 - cy) < s.rad && hurt(m, s.dmg, n, crit)) hits++;
       if (crit && hits) { G.shake = Math.max(G.shake, .12); floatText(p.x, p.y - 44, 'CRITICAL!', TIERS[tier].col); }
       if (s.cpuHit && hits) { G.cpu = Math.min(maxCPU(), G.cpu + s.cpuHit * hits); floatText(p.x + 10, p.y - 30, `+${s.cpuHit * hits} CPU`, C.c); }
@@ -2115,6 +2116,7 @@ function switchWorld(nw) {
   KD = null;
   G.shots = []; G.bombs = []; G.anims = []; G.eshots = []; G.fx = []; G.parts = []; G.lock = null; G.scanned = []; G.bossM = null;
   clearHz(); G.cine = null; G.zt = 1; G.zf = null;
+  DEBRIS.length = 0; CUTS.length = 0; G.iris = performance.now();
   W = nw; MW = nw.w; MH = nw.h; buildInter();
 }
 function enterDungeon(D) {
@@ -2675,40 +2677,42 @@ const KALI_CD = 2.4, KALI_K = .6; // jeda antar skill (detik) & pengali damage
 let KD = null;
 function kaliSpawn() {
   if (KD || !G.flags.kali) return;
-  KD = { x: G.p.x - 28, y: G.p.y - 30, face: 1, cd: 1.5, i: 0, anim: 0 };
-  burst(KD.x, KD.y, [C.b, C.lb, C.c, C.w], 34, 100); G.shake = .3; flash();
+  KD = { x: G.p.x - 32, y: G.p.y - 50, face: 1, cd: 1.5, i: 0, anim: 0 };
+  burst(KD.x, KD.y, [C.b, C.lb, C.c, C.y, C.w], 60, 150); G.shake = .5; flash(); kaliRise(KD);
   beep(300, .3, 'sawtooth', .04); setTimeout(chime, 200);
   setTimeout(() => banner('LENCANA KALI BANGKIT!', 'Naga Kali bertarung di sisimu dengan semua tools', '#41a6f6'), 400);
 }
 function kaliLeave() { if (!KD) return; burst(KD.x, KD.y, [C.b, C.lb, C.w], 24, 70); KD = null; }
-const kAng = B => Math.atan2(B.y - 16 - (KD.y + 4), B.x - KD.x);
+const kMouth = K => K.mo ? [K.x + K.mo[0], K.y + K.mo[1]] : [K.x + K.face * 33, K.y - 13]; // mulut naga: asal semua serangan
+const kAng = B => { const [x, y] = kMouth(KD); return Math.atan2(B.y - 16 - y, B.x - x); };
 function kaliHit(m, mult, stun) { if (!m || m.dead || m.dying) return; hurt(m, mult * KALI_K, 'kali', false, true, KD); if (stun) m.stun = Math.max(m.stun || 0, stun); }
 function kaliShot(a, sp, dmg, col, size = 3, pierce = 0) {
-  G.shots.push({ x: KD.x + KD.face * 12, y: KD.y + 4, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, left: 280, dmg: dmg * KALI_K, col, size, tool: 'kali', noKb: true, pierce, hits: [] });
+  const [mx, my] = kMouth(KD);
+  G.shots.push({ x: mx, y: my, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, left: 280, dmg: dmg * KALI_K, col, size, tool: 'kali', noKb: true, pierce, hits: [] });
 }
-const kaliPool = r => liveMons().filter(m => !m.disguised && m.type !== 'warden' && Math.hypot(m.x - KD.x, m.y - KD.y) < r);
+const kaliPool = r => liveMons().filter(m => !m.disguised && m.type !== 'warden' && Math.hypot(m.x - KD.x, m.y - KD.y - 18) < r);
 const KALI_FX = {
   ping(B) { anim(.45, a => { while ((a.n || 0) < Math.min(8, Math.floor(a.t / .05) + 1)) { a.n = (a.n || 0) + 1; if (KD) kaliShot(kAng(B) + (Math.random() - .5) * .5, 300, .6, C.c, 2); } }); },
   nmap(B) { B.scan = 10; G.fx.push({ k: 'wave', x: B.x, y: B.y - 16, max: 60, col: C.lg, t: 0, dur: .6 }); floatText(B.x, B.y - 52, 'SCAN +30%', C.lg); },
-  netcat(B) { G.fx.push({ k: 'line', x0: KD.x, y0: KD.y + 4, x1: B.x, y1: B.y - 16, col: C.lb, t: 0, dur: .35 }); kaliHit(B, 2.2); },
+  netcat(B) { const [mx, my] = kMouth(KD); G.fx.push({ k: 'line', x0: mx, y0: my, x1: B.x, y1: B.y - 16, col: C.lb, t: 0, dur: .35 }); kaliHit(B, 2.2); },
   hydra(B) { const a0 = kAng(B); for (let i = 0; i < 7; i++) kaliShot(a0 + (i - 3) * .12, 220, 1, C.y, 3); },
   john(B) { anim(.6, a => { for (const [t, k] of [[.1, 'a'], [.3, 'b'], [.5, 'c']]) if (once(a, t, k)) { G.fx.push({ k: 'arc', x: B.x, y: B.y - 16, max: 18, a: Math.random() * 6.28, col: C.r, t: 0, dur: .25 }); kaliHit(B, 1.5); } }); },
   wireshark(B) { kaliShot(kAng(B), 170, 2.6, C.lb, 5, 3); },
   hashcat(B) {
-    const tg = [B, ...kaliPool(200).filter(m => m !== B)].slice(0, 5); let px = KD.x, py = KD.y + 4;
+    const tg = [B, ...kaliPool(200).filter(m => m !== B)].slice(0, 5); let [px, py] = kMouth(KD);
     for (const m of tg) { G.fx.push({ k: 'line', x0: px, y0: py, x1: m.x, y1: m.y - 10, col: C.o, t: 0, dur: .4 }); kaliHit(m, 3); px = m.x; py = m.y - 10; }
   },
   sqlmap(B) { G.fx.push({ k: 'wave', x: B.x, y: B.y - 8, max: 40, col: C.lg, t: 0, dur: .4 }); burst(B.x, B.y - 30, [C.lg, C.w], 18, 60); for (const m of kaliPool(400)) if (Math.hypot(m.x - B.x, m.y - B.y) < 40) kaliHit(m, 4.5, 1.5); },
   'aircrack-ng'(B) { G.fx.push({ k: 'wave', x: KD.x, y: KD.y, max: 130, col: C.c, t: 0, dur: .5 }); for (const m of kaliPool(130)) kaliHit(m, 2.5, 2); },
   metasploit(B) {
-    anim(1, a => { if (once(a, .6, 'f') && KD && !B.dead && !B.dying) { G.fx.push({ k: 'beam', x0: KD.x, y0: KD.y + 4, x1: B.x, y1: B.y - 16, col: C.r, t: 0, dur: .45 }); kaliHit(B, 9); G.shake = .3; beep(90, .3, 'sawtooth', .05); } },
-      (b, cx, cy, a) => { if (!KD || a.t > .6) return; b.globalAlpha = .8; ring(b, KD.x - cx, KD.y + 4 - cy, 14 * (1 - a.t / .6) + 2, C.r, 2); b.globalAlpha = 1; });
+    anim(1, a => { if (once(a, .6, 'f') && KD && !B.dead && !B.dying) { const [mx, my] = kMouth(KD); G.fx.push({ k: 'beam', x0: mx, y0: my, x1: B.x, y1: B.y - 16, col: C.r, t: 0, dur: .45 }); kaliHit(B, 9); G.shake = .3; beep(90, .3, 'sawtooth', .05); } },
+      (b, cx, cy, a) => { if (!KD || a.t > .6) return; b.globalAlpha = .8; const [mx, my] = kMouth(KD); ring(b, mx - cx, my - cy, 14 * (1 - a.t / .6) + 2, C.r, 2); b.globalAlpha = 1; });
   },
 };
 function updKali(dt) {
   if (!KD) return;
   if (KD.arrive) { // terbang menghampiri pemain, lalu bicara
-    const p = G.p, tx = p.x + 30, ty = p.y - 26, dx = tx - KD.x, dy = ty - KD.y, d = Math.hypot(dx, dy);
+    const p = G.p, tx = p.x + 50, ty = p.y - 28, dx = tx - KD.x, dy = ty - KD.y, d = Math.hypot(dx, dy);
     KD.anim += dt; KD.face = dx < 0 ? -1 : 1;
     const sp = Math.min(d, 150 * dt); KD.x += dx / (d || 1) * sp; KD.y += dy / (d || 1) * sp;
     if (Math.random() < .4) G.parts.push({ x: KD.x + (Math.random() - .5) * 26, y: KD.y + 10, vx: 0, vy: 12, life: .5, max: .5, col: Math.random() < .5 ? C.lb : C.c });
@@ -2718,20 +2722,71 @@ function updKali(dt) {
   if (KD.talk) { KD.anim += dt; return; }
   const p = G.p, B = G.bossM && !G.bossM.dead && !G.bossM.dying ? G.bossM : null;
   KD.anim += dt; KD.face = B ? (B.x < p.x ? -1 : 1) : (p.dir === 'left' ? -1 : p.dir === 'right' ? 1 : KD.face);
-  const tx = p.x - KD.face * 26, ty = p.y - 32 + Math.sin(KD.anim * 3) * 3;
+  const tx = p.x - KD.face * 32 + Math.sin(KD.anim * 1.1) * 7, ty = p.y - 50 + Math.sin(KD.anim * 1.7) * 5;
   KD.x += (tx - KD.x) * Math.min(1, dt * 3); KD.y += (ty - KD.y) * Math.min(1, dt * 3);
   if (Math.random() < .35) G.parts.push({ x: KD.x + (Math.random() - .5) * 22, y: KD.y + 8, vx: 0, vy: 12, life: .5, max: .5, col: Math.random() < .5 ? C.lb : C.c });
   if (!B || (KD.cd -= dt) > 0) return;
-  KD.cd = KALI_CD;
+  KD.cd = KALI_CD; KD.cast = .45;
   const n = TOOLS[KD.i++ % TOOLS.length].n;
   KALI_FX[n](B);
-  floatText(KD.x, KD.y - 24, 'KALI · ' + SKILLS[n].name.toUpperCase(), SKILLS[n].col);
+  floatText(KD.x, KD.y - 46, 'KALI · ' + SKILLS[n].name.toUpperCase(), SKILLS[n].col);
   beep(500 + (KD.i % 10) * 60, .06, 'triangle', .03);
 }
+// kebangkitan: pilar cahaya, tiga gelombang, dan petir
+function kaliRise(K) {
+  for (const [t, r] of [[0, 60], [.12, 95], [.24, 130]]) setTimeout(() => addFx({ k: 'wave', x: K.x, y: K.y + 20, max: r, col: t === .12 ? C.y : C.lb, dur: .6 }), t * 1000);
+  anim(1.1, null, (b, cx, cy, a) => {
+    const k = a.t / a.dur, w = Math.round(26 * Math.sin(Math.min(1, k * 1.6) * Math.PI)), x = Math.round(K.x - cx), y = Math.round(K.y + 60 - cy); if (w < 1) return;
+    for (const [q, al, c] of [[1, .25, C.b], [.62, .4, C.lb], [.3, .75, C.w]]) { b.globalAlpha = al * (1 - k * .5); b.fillStyle = c; const ww = Math.max(1, Math.round(w * q)); b.fillRect(x - ww, 0, ww * 2, y); } b.globalAlpha = 1;
+    for (let i = 0; i < 2; i++) bolt(b, x + (Math.random() - .5) * 70, y - 120, x + (Math.random() - .5) * 90, y, i ? C.y : C.c, 7);
+  });
+}
+// gambar sprite miring tanpa merusak grid pixel: kolom-kolomnya digeser naik / turun. sx < 1 = sedang berbalik badan
+function drawTilt(b, img, x, y, t, sx = 1) {
+  const w = img.width, h = img.height, mid = w / 2;
+  if (sx < .96) { const ww = Math.max(4, Math.round(w * sx)); b.drawImage(img, Math.round(x + mid - ww / 2), y, ww, h); return; }
+  for (let i = 0; i < w;) { const o = Math.round((i - mid) * t); let j = i + 1; while (j < w && Math.round((j - mid) * t) === o) j++; b.drawImage(img, i, 0, j - i, h, x + i, y + o, j - i, h); i = j; }
+}
+// gerak badan naga: irama kepakan, naik turun, condong, dan berbalik badan mengikuti kecepatannya
+function kaliMotion(K, fight) {
+  const dt = Math.max(0, Math.min(.05, G.t - (K.ct == null ? G.t : K.ct))); K.ct = G.t; if (!dt && K.fp != null) return;
+  if (K.fp == null) { K.fp = 0; K.vx = K.vy = K.tilt = 0; K.ox = K.x; K.oy = K.y; K.turn = K.face; K.rib = []; }
+  const e = Math.min(1, dt * 7); if (dt) { K.vx += ((K.x - K.ox) / dt - K.vx) * e; K.vy += ((K.y - K.oy) / dt - K.vy) * e; } K.ox = K.x; K.oy = K.y;
+  if (K.cast > 0) K.cast -= dt;
+  const sp = Math.min(1, Math.hypot(K.vx, K.vy) / 130), f0 = K.fp;
+  K.fp += dt * (.78 + sp * .6 + (fight ? .18 : 0) + (K.vy < -20 ? .3 : K.vy > 25 ? -.25 : 0)); // menanjak = mengepak lebih cepat, menukik = melayang
+  const u = K.fp % 1, crossed = Math.floor(K.fp - .2) !== Math.floor(f0 - .2);
+  K.tilt += (Math.max(-.2, Math.min(.2, K.vx * K.face * .0011 + K.vy * .0016)) - K.tilt) * e;
+  K.turn += Math.max(-dt * 7, Math.min(dt * 7, K.face - K.turn));
+  K.bob = -Math.cos((u - .45) * Math.PI * 2) * 3.4;
+  if (crossed) for (let i = 0; i < 7; i++) addPart({ x: K.x - K.face * (4 + Math.random() * 30), y: K.y + 14 + Math.random() * 14, vx: (Math.random() - .5) * 34, vy: 26 + Math.random() * 26, life: .45, col: [C.lb, C.c, C.w][i % 3], drag: true }); // hembusan angin tiap kepakan
+}
 function drawKali(L, lights, b, cx, cy, K = KD) {
-  const img = (K.face < 0 ? SPR.kali.l : SPR.kali.r)[Math.floor(K.anim * 8) % 4], bob = K === VK ? Math.round(Math.sin(K.anim * 2) * 2) : 0;
-  L.push({ y: K.y + 44, f: () => { shadow(Math.round(K.x - cx), Math.round(K.y + 34 - cy), 22); drawSpr(b, img, K.x - LW(img) / 2 - cx, K.y - LH(img) / 2 + bob - cy); } });
-  lights.push([K.x, K.y, 'blue']);
+  const fight = K !== VK || !!K.hunt; kaliMotion(K, fight);
+  const dir = K.turn < 0 ? -1 : 1, sx = Math.max(.12, Math.abs(K.turn)), roar = K.cast > 0, side = dir < 0 ? (roar ? 'L' : 'l') : roar ? 'R' : 'r', fr = Math.floor(K.fp % 1 * KALI_N) % KALI_N, img = kaliSpr(side, fr), gh = kaliSpr(side, fr, true), M = kaliSpr(roar ? 'R' : 'r', fr), W2 = LW(img) / 2, H2 = LH(img) / 2;
+  const lunge = roar ? Math.round(Math.sin(Math.min(1, K.cast / .45) * Math.PI) * 9) * dir : 0, bob = Math.round(K.bob), T = K.tilt * dir, pt = ([x, y]) => [lunge + x * dir * sx, bob + y + x * K.tilt]; // titik di badan -> dunia
+  K.mo = pt(M.mouth);
+  // jejak bayangan susulan & pita cahaya dari api ekor
+  K.tr = K.tr || []; if (!(K.trT > G.t)) { K.trT = G.t + .06; K.tr.push([K.x + lunge, K.y + bob, fr, side, T]); if (K.tr.length > 5) K.tr.shift(); } if (K.trT > G.t + .1) K.trT = 0;
+  if (!(K.ribT > G.t)) { const [x, y] = pt(M.tip); K.ribT = G.t + .035; K.rib.push([K.x + x, K.y + y, G.t]); if (K.rib.length > 16) K.rib.shift(); } if (K.ribT > G.t + .1) K.ribT = 0;
+  const p = G.p, over = K === VK && Math.abs(p.x - K.x) < 38 && p.y - 14 > K.y - 36 && p.y - 14 < K.y + 42, al = over ? .45 : 1; // naga desa tidak menutupi pemain
+  // cincin biner emas & biru yang mengorbit badan: separuh di belakang, separuh di depan
+  const orbit = front => { const n = fight ? 16 : 10; for (let i = 0; i < n; i++) { const a = G.t * (fight ? 1.5 : .8) + i / n * Math.PI * 2, s = Math.sin(a); if (s > 0 !== front) continue; b.globalAlpha = (front ? .95 : .4) * al; glyph(b, i * 7 % 3 ? 1 : 0, K.x + Math.cos(a) * 43 - 1 - cx, K.y + 9 + s * 12 + Math.cos(a) * 5 - cy, i % 4 === 0 ? C.y : i % 2 ? C.c : C.lb); } b.globalAlpha = 1; };
+  L.push({ y: K.y + 80, f: () => {
+    const x = Math.round(K.x - cx) + lunge, y = Math.round(K.y + bob - cy), gy = Math.round(K.y + (K === VK ? 46 : 50) - cy), X = x - W2, Y = Math.round(y - H2);
+    const sh = 1 + K.bob * .035; pxEllipse(b, x, gy, Math.round(23 * sh), 4, 'rgba(10,6,20,.26)'); pxEllipse(b, x, gy, Math.round(13 * sh), 2, 'rgba(65,166,246,.18)');
+    for (let i = 0; i < K.tr.length - 1; i++) { const [tx, ty, tf, ts, tt] = K.tr[i]; if (Math.hypot(tx - K.x, ty - K.y) < 5) continue; b.globalAlpha = (.05 + i * .045) * al; drawTilt(b, kaliSpr(ts, tf, true), Math.round(tx - W2 - cx), Math.round(ty - H2 - cy), tt); }
+    for (let i = 1; i < K.rib.length; i++) { const [ax, ay, at] = K.rib[i - 1], [bx, by, bt] = K.rib[i], k = i / K.rib.length, q = t => [-dir * (G.t - t) * 26, -(G.t - t) * 9 + Math.sin(t * 9) * 1.5]; const [ox, oy] = q(at), [ux, uy] = q(bt); if (Math.hypot(ax - bx, ay - by) > 26) continue; b.globalAlpha = k * .6 * al; pbar(b, ax + ox - cx, ay + oy - cy, bx + ux - cx, by + uy - cy, k > .75 ? 3 : k > .4 ? 2 : 1, k > .8 ? C.w : k > .45 ? C.c : C.lb); }
+    b.globalAlpha = 1; orbit(false);
+    const pu = .10 + Math.sin(G.t * 4) * .05 + (roar ? .2 : 0); b.globalAlpha = pu * al; for (const [ox, oy] of [[-2, 0], [2, 0], [0, -2], [0, 2]]) drawTilt(b, gh, X + ox, Y + oy, T, sx); // aura
+    b.globalAlpha = al; drawTilt(b, img, X, Y, T, sx); b.globalAlpha = 1;
+    const gm = pt(M.gem), chest = [Math.round(K.x + gm[0] - cx), Math.round(K.y + gm[1] - cy)]; b.globalAlpha = (.5 + .5 * Math.sin(G.t * 5)) * al; px1(b, chest[0] - 1, chest[1], 3, 1, C.w); px1(b, chest[0], chest[1] - 1, 1, 3, C.w); b.globalAlpha = 1; // denyut inti
+    if (fight && Math.sin(G.t * 7.3) > .82) bolt(b, x - dir * (13 + Math.random() * 20), y - 22 + Math.random() * 20, x - dir * (6 + Math.random() * 14), y - 13 + Math.random() * 26, Math.random() < .3 ? C.y : C.c, 4);
+    if (roar) { const k = K.cast / .45, qx = K.x + K.mo[0] - cx, qy = K.y + K.mo[1] - cy; pdisc(b, qx, qy, 2 + k * 4, C.lb); pdisc(b, qx, qy, 1 + k * 3, C.c); pdisc(b, qx, qy, 1 + k * 2, C.w); pring(b, qx, qy, 6 + (1 - k) * 14, 1, C.y); }
+    orbit(true);
+  } });
+  if (G.mode !== 'title' && Math.random() < .2) addPart({ x: K.x - K.face * (6 + Math.random() * 28), y: K.y - 14 + Math.random() * 28, vx: -K.face * 10, vy: -6 - Math.random() * 10, life: .9, col: [C.y, C.c, C.w][Math.random() * 3 | 0], blink: true });
+  lights.push([K.x, K.y, 'dragon']); if (roar) lights.push([...kMouth(K), 'big']);
 }
 
 // ---------------- NAGA KALI PENJAGA DESA (setelah Bob kalah) ----------------
@@ -2758,19 +2813,19 @@ function updVK(dt) {
   if (!H0 || H0.dead || H0.dying || !inVillage(H0.x, H0.y))
     VK.hunt = W.mons.find(m => !m.dead && !m.dying && !m.disguised && m.type !== 'warden' && inVillage(m.x, m.y)) || null;
   const H = VK.hunt;
-  if (H && H !== H0) { floatText(VK.x, VK.y - 30, 'MALWARE MASUK DESA!', C.lb); beep(300, .15, 'sawtooth', .03); }
+  if (H && H !== H0) { floatText(VK.x, VK.y - 46, 'MALWARE MASUK DESA!', C.lb); beep(300, .15, 'sawtooth', .03); }
   let tx = VK.tx, ty = VK.ty, sp = 38;
-  if (H) { tx = H.x + (VK.x < H.x ? -38 : 38); ty = H.y - 30; sp = 120; }
+  if (H) { tx = H.x + (VK.x < H.x ? -44 : 44); ty = H.y - 38; sp = 120; }
   else if (Math.hypot(tx - VK.x, ty - VK.y) < 2 && (VK.wait -= dt) <= 0) { vkPickSpot(); VK.wait = 2 + Math.random() * 4; }
   const dx = tx - VK.x, dy = ty - VK.y, d = Math.hypot(dx, dy);
   if (d > .5) { const st = Math.min(d, sp * dt); VK.x += dx / d * st; VK.y += dy / d * st; }
   if (H) VK.face = H.x < VK.x ? -1 : 1; else if (Math.abs(dx) > 1) VK.face = dx < 0 ? -1 : 1;
   if (Math.random() < .2) G.parts.push({ x: VK.x + (Math.random() - .5) * 22, y: VK.y + 8, vx: 0, vy: 12, life: .5, max: .5, col: Math.random() < .5 ? C.lb : C.c });
   if (!H || Math.hypot(H.x - VK.x, H.y - VK.y) > 90 || (VK.cd -= dt) > 0) return;
-  VK.cd = 1.6;
+  VK.cd = 1.6; VK.cast = .45;
   const n = VK_TOOLS[VK.i++ % VK_TOOLS.length], prev = KD;
   KD = VK; KALI_FX[n](H); KD = prev; // efek skill memakai posisi naga desa
-  floatText(VK.x, VK.y - 24, 'KALI · ' + SKILLS[n].name.toUpperCase(), SKILLS[n].col);
+  floatText(VK.x, VK.y - 46, 'KALI · ' + SKILLS[n].name.toUpperCase(), SKILLS[n].col);
   beep(500 + (VK.i % 7) * 60, .06, 'triangle', .03);
 }
 const VK_LINES = [
@@ -2927,7 +2982,7 @@ function combat(dt) {
   for (const bm of G.bombs) {
     bm.t += dt; if (bm.t < bm.dur) continue;
     bm.done = true; const s = bm.s;
-    boom(bm.x1, bm.y1, s.rad, s.col);
+    boom(bm.x1, bm.y1, s.rad, s.col); cutDecos(bm.x1, bm.y1, s.rad, 0, 0);
     for (const m of liveMons()) if (Math.hypot(m.x - bm.x1, m.y - 7 - bm.y1) < s.rad) { if (s.scan) m.scan = s.scan; hurt(m, s.dmg, bm.n); }
     G.shake = .2; beep(120, .25, 'sawtooth', .05);
   }
@@ -2943,6 +2998,7 @@ function combat(dt) {
   for (const s of G.shots) {
     const step = Math.hypot(s.vx, s.vy) * dt;
     s.x += s.vx * dt; s.y += s.vy * dt; s.left -= step;
+    if (s.wave != null) cutDecos(s.x, s.y + 4, 14, s.vx / 260, s.vy / 260);
     if (blocked(s.x, s.y + 6)) { s.left = 0; burst(s.x, s.y, [s.col], 4, 30); continue; }
     for (const m of ms) {
       if (m.dead) continue;
@@ -3062,7 +3118,7 @@ function update(dt) {
   G.t += dt;
   if (G.mode !== 'title') G.playT += dt; // waktu main: dipakai timer 15 menit dungeon
   if (G.mode === 'play' && G.cine) updCine(dt); // intro boss: dunia berhenti sebentar
-  else if (G.mode === 'play') { movePlayer(dt); combat(dt); updAnims(dt); updMonsters(dt); updStatus(dt); updHazards(dt); updJohn(dt); updKali(dt); updVK(dt); updRegion(dt); if (G.dun) updDungeon(dt); }
+  else if (G.mode === 'play') { movePlayer(dt); combat(dt); updAnims(dt); updMonsters(dt); updStatus(dt); updHazards(dt); updJohn(dt); updKali(dt); updVK(dt); updDebris(dt); updRegion(dt); if (G.dun) updDungeon(dt); }
   else if (G.mode === 'dialog') updDialog(dt);
   else if (G.mode === 'clue') updClue(dt);
   else if (G.mode === 'crash') { G.crashT -= dt; if (G.crashT <= 0) respawnPlayer(); }
@@ -3140,11 +3196,58 @@ function fadeTree(o, cx, cy, rx, ry, by, hid) {
 }
 function pushTree(L, b, o, bx, by, cx, cy, hid) {
   const { trunk, crown } = SPR.tree[o.v]; fadeTree(o, bx, by - 40, 21, 21, by, hid);
-  const x = Math.round(bx - trunk.width / 2 - cx), y = Math.round(by - trunk.height - cy), sway = Math.sin(G.t * .9 + o.x * .7 + o.y * .4) > .55 ? 1 : 0;
+  const x = Math.round(bx - trunk.width / 2 - cx), y = Math.round(by - trunk.height - cy), sway = o.shk > G.t ? Math.round(Math.sin((o.shk - G.t) * 60) * 2) : Math.sin(G.t * .9 + o.x * .7 + o.y * .4) > .55 ? 1 : 0;
   L.push({ y: by, f: () => { b.drawImage(trunk, x, y); if (o.fade > .01) b.globalAlpha = 1 - .65 * o.fade; b.drawImage(crown, x + sway, y); b.globalAlpha = 1; } });
 }
 const DECO_SOFT = { bush: 1, bushf: 1, bushb: 1, tall: 1, reed: 1, sreed: 1, flower: 1 }, DECO_LIT = { gmush: ['cyan', 'vio'], lamp: ['yel'] };
+// ---- Fisika sederhana: semak & rumput terpotong pedang, peti kayu & pot pecah, lalu muncul lagi setelah 15 detik ----
+const REGROW = 15, DEBRIS = [], CUTS = [];
+const CHIP = { daun: [LEAF[0][1], LEAF[0][2], LEAF[0][3], LEAF[0][4]], kayu: PLANK.slice(1), pot: ['#8a4530', '#b5623e', '#d8845c', LEAF[0][3]] };
+function cutDecos(x, y, r, dx, dy) {
+  if (W.decoAt) for (let ty = Math.floor((y - r) / TS) - 1; ty <= Math.floor((y + r) / TS) + 1; ty++) for (let tx = Math.floor((x - r) / TS) - 1; tx <= Math.floor((x + r) / TS) + 1; tx++) {
+    if (!inb(tx, ty)) continue;
+    for (const d of W.decoAt.get(idx(tx, ty)) || []) if (DECO_CUT[d.k] && !(d.cut > G.t) && Math.hypot(d.x - x, d.y - 7 - y) < r) cutOne(d, dx, dy);
+  }
+  for (const o of W.objects) if (o.type === 'tree' && !(o.shk > G.t) && Math.hypot(o.x * TS + 8 - x, (o.y + 1) * TS - 12 - y) < r) { // batang pohon: bergetar & menjatuhkan daun
+    o.shk = G.t + .35; const bx = o.x * TS + 8, by = (o.y + 1) * TS; beep(150, .05, 'triangle', .03);
+    for (let i = 0; i < 7; i++) addPart({ x: bx + (Math.random() - .5) * 34, y: by - 26 - Math.random() * 24, vx: (Math.random() - .5) * 18, vy: 0, g: 60, fl: by - 2 + Math.random() * 6, life: 1.1, col: LEAF[o.v][1 + (Math.random() * 4 | 0)], s: 2 });
+  }
+}
+function cutOne(d, dx, dy) {
+  const kind = DECO_CUT[d.k], S0 = SPR.deco[d.k], img = S0[d.v % S0.length], w = img.width, h = img.height, cut = Math.round(h * .55), hw = w >> 1;
+  d.cut = G.t + REGROW; CUTS.push(d); if (d.k === 'crate') W.solid[idx(d.tx, d.ty)] = 0;
+  const piece = (sx, sy, sw, sh, vx, vy, vz) => { if (DEBRIS.length < 70) DEBRIS.push({ img, sx, sy, sw, sh, x: d.x - w / 2 + sx + sw / 2, y: d.y, z: h - sy - sh / 2, vx, vy, vz, a: 0, va: (Math.random() - .5) * 14 + dx * 5, t: 0 }); };
+  const f = () => 34 + Math.random() * 34, n = () => (Math.random() - .5) * 34;
+  piece(0, 0, hw, cut, dx * f() - 16 + n() * .4, dy * f() * .7 + n() * .3, 75 + Math.random() * 45); piece(hw, 0, w - hw, cut, dx * f() + 16 + n() * .4, dy * f() * .7 + n() * .3, 75 + Math.random() * 45);
+  if (kind === 'daun') DEBRIS.push({ img, sx: 0, sy: cut, sw: w, sh: h - cut, x: d.x, y: d.y, stub: true, t: 0 }); // pangkal layu di tempat
+  else { piece(0, cut, hw, h - cut, dx * f() * .5 - 20, n(), 40 + Math.random() * 30); piece(hw, cut, w - hw, h - cut, dx * f() * .5 + 20, n(), 40 + Math.random() * 30); }
+  const cs = kind === 'daun' ? CHIP.daun : CHIP[kind], N = w > 26 ? 14 : 9;
+  for (let i = 0; i < N; i++) addPart({ x: d.x + (Math.random() - .5) * w * .8, y: d.y - 4 - Math.random() * h * .7, vx: dx * 40 + (Math.random() - .5) * 70, vy: dy * 20 - 30 - Math.random() * 50, g: 210, fl: d.y + Math.random() * 6, life: .6 + Math.random() * .5, col: cs[Math.random() * cs.length | 0], s: Math.random() < .5 ? 2 : 1 });
+  beep(kind === 'daun' ? 320 + Math.random() * 120 : 130, .05, kind === 'daun' ? 'sawtooth' : 'square', .02);
+}
+function updDebris(dt) {
+  for (const q of DEBRIS) {
+    q.t += dt; if (q.stub) continue;
+    q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.vz -= 330 * dt; q.a += q.va * dt;
+    const fl = Math.min(q.sw, q.sh) * .4; if (q.z < fl) { q.z = fl; q.vz = q.vz < -40 ? -q.vz * .35 : 0; q.vx *= .55; q.vy *= .55; q.va *= .4; }
+  }
+  for (let i = DEBRIS.length - 1; i >= 0; i--) if (DEBRIS[i].t > (DEBRIS[i].stub ? .4 : 1.2)) DEBRIS.splice(i, 1);
+  for (let i = CUTS.length - 1; i >= 0; i--) { // tumbuh lagi; peti kayu menunggu petaknya kosong
+    const d = CUTS[i]; if (d.cut > G.t) continue;
+    if (d.k === 'crate') { const on = e => e && !e.dead && Math.abs(e.x - d.tx * TS - 8) < 16 && Math.abs(e.y - d.ty * TS - 10) < 16; if (on(G.p) || on(JF) || W.mons.some(on)) { d.cut = G.t + 1; continue; } W.solid[idx(d.tx, d.ty)] = 1; }
+    CUTS.splice(i, 1);
+  }
+}
+function drawDebris(L, b, cx, cy) {
+  for (const q of DEBRIS) L.push({ y: q.y + .2, f: () => {
+    const k = q.stub ? 1 - q.t / .4 : Math.min(1, (1.2 - q.t) / .35); b.globalAlpha = Math.max(0, k);
+    if (q.stub) { const h = Math.max(1, Math.round(q.sh * k)); b.drawImage(q.img, q.sx, q.sy, q.sw, q.sh, Math.round(q.x - q.sw / 2 - cx), Math.round(q.y - h - cy), q.sw, h); }
+    else { pxEllipse(b, q.x - cx, q.y - cy, Math.max(2, q.sw >> 1), 2, 'rgba(10,6,20,.2)'); b.save(); b.translate(Math.round(q.x - cx), Math.round(q.y - q.z - cy)); b.rotate(Math.round(q.a / .39) * .39); b.drawImage(q.img, q.sx, q.sy, q.sw, q.sh, -(q.sw >> 1), -(q.sh >> 1), q.sw, q.sh); b.restore(); }
+    b.globalAlpha = 1;
+  } });
+}
 function drawDecos(L, lights, b, cx, cy, x0, y0, x1, y1) {
+  drawDebris(L, b, cx, cy);
   if (!W.decoAt) return;
   const p = G.p, movers = [];
   if (p.moving) movers.push(p);
@@ -3152,7 +3255,9 @@ function drawDecos(L, lights, b, cx, cy, x0, y0, x1, y1) {
   for (let ty = Math.max(0, y0 - 1); ty <= Math.min(MH - 1, y1 + 3); ty++) for (let tx = Math.max(0, x0 - 2); tx <= Math.min(MW - 1, x1 + 2); tx++) {
     const A = W.decoAt.get(idx(tx, ty)); if (!A) continue;
     for (const d of A) {
-      const S0 = SPR.deco[d.k], soft = DECO_SOFT[d.k], img = S0[(d.k === 'panel' ? Math.floor(G.t * 2 + d.tx) : d.v) % S0.length], x = Math.round(d.x - img.width / 2 - cx), y = d.y - img.height - cy;
+      if (d.cut > G.t) continue; // sedang terpotong
+      const grow = d.cut ? (G.t - d.cut) / .55 : 1;
+      const S0 = SPR.deco[d.k], soft = DECO_SOFT[d.k], img = S0[(d.k === 'panel' || d.k === 'router' ? Math.floor(G.t * 2 + d.tx) : d.v) % S0.length], x = Math.round(d.x - img.width / 2 - cx), y = d.y - img.height - cy;
       let dx = 0;
       if (soft) {
         for (const m of movers) if (Math.abs(m.x - d.x) < 11 && Math.abs(m.y - d.y + 3) < 9) {
@@ -3162,6 +3267,8 @@ function drawDecos(L, lights, b, cx, cy, x0, y0, x1, y1) {
         const k = d.sw - G.t; dx = k > 0 ? Math.round(Math.sin(k * 28) * Math.min(1, k * 4) * 2) : Math.sin(G.t * 1.3 + d.x * .03 + d.y * .02) > .7 ? 1 : 0;
       }
       L.push({ y: d.y, f: () => {
+        if (DECO_CUT[d.k]) pxEllipse(b, d.x + 1 - cx, d.y - 1 - cy, Math.round(img.width * .42 * Math.min(1, grow)), 3, 'rgba(10,10,36,.24)');
+        if (grow < 1) { const e = 1 + Math.sin(grow * Math.PI * 1.5) * .18 * (1 - grow), hh = Math.max(1, Math.round(img.height * Math.min(1.15, easeOut(grow) * e))); b.drawImage(img, x, Math.round(d.y - hh - cy), img.width, hh); return; } // tumbuh lagi
         if (!dx) { b.drawImage(img, x, y); return; }
         const h = img.height, a = Math.round(h * .4), c = Math.round(h * .7); // atas bergeser penuh, tengah separuh, pangkal diam
         b.drawImage(img, 0, 0, img.width, a, x + dx, y, img.width, a); b.drawImage(img, 0, a, img.width, c - a, x + Math.trunc(dx / 2), y + a, img.width, c - a); b.drawImage(img, 0, c, img.width, h - c, x, y + c, img.width, h - c);
@@ -3184,7 +3291,8 @@ function render() {
   let wet = false;
   for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
     const t = W.tile[idx(tx, ty)], sp = ANIM_T[t];
-    if (sp && W.edge && WATER[t]) { wet = true; b.drawImage(WATER[t][Math.floor(G.t * (t === T.STREAM ? 8 : 4)) & 7], (tx & 3) * TS, (ty & 3) * TS, TS, TS, tx * TS - cx, ty * TS - cy, TS, TS); }
+    if (t === T.FIRE && W.dun) { wet = true; b.drawImage(WATER.lava[Math.floor(G.t * 3) & 7], (tx & 3) * TS, (ty & 3) * TS, TS, TS, tx * TS - cx, ty * TS - cy, TS, TS); if ((tx + ty) % 2 === 0) lights.push([tx * TS + 8, ty * TS + 8, 'lava']); }
+    else if (sp && W.edge && WATER[t]) { wet = true; b.drawImage(WATER[t][Math.floor(G.t * (t === T.STREAM ? 8 : 4)) & 7], (tx & 3) * TS, (ty & 3) * TS, TS, TS, tx * TS - cx, ty * TS - cy, TS, TS); }
     else if (sp) b.drawImage(TIMG[t][(Math.floor(G.t * sp) + tx + ty * 3) & 3], tx * TS - cx, ty * TS - cy);
   }
   if (wet) b.drawImage(W.edge, cx, cy, VW, VH, 0, 0, VW, VH); // tepi sungai, buih, dan teratai di atas air
@@ -3212,22 +3320,26 @@ function render() {
     if (!inView(bx, by, 64)) continue;
     if (o.type === 'tree') { pushTree(L, b, o, bx, by, cx, cy, hid); continue; }
     if (o.type === 'deadtree') fadeTree(o, bx, by - 30, 17, 20, by, hid);
-    const img = SPR.obj[o.type][(o.type === 'fountain' ? Math.floor(G.t * 7) : o.v) % SPR.obj[o.type].length];
+    if (o.type === 'dhole') {
+      fadeTree(o, bx, by - 36, 26, 28, by, hid);
+      if (Math.random() < .12) addPart({ x: bx + (Math.random() - .5) * 20, y: by - 8 - Math.random() * 20, vx: (Math.random() - .5) * 6, vy: -14 - Math.random() * 10, life: 1.1, col: DRAMP[o.v][2 + (Math.random() * 3 | 0)], blink: true });
+    }
+    const img = o.type === 'dhole' ? SPR.gate[o.v][Math.floor(G.t * 8) % 6] : o.type === 'torch' ? SPR.torch[W.theme ? W.arena ? 1 : W.dun.theme : o.v][Math.floor(G.t * 8 + o.x) & 3] : SPR.obj[o.type][(o.type === 'fountain' || o.type === 'stairup' ? Math.floor(G.t * 7) : o.v) % SPR.obj[o.type].length];
+    if (o.type === 'dhole') lights.push([bx, by - 30, DTHEME[o.v].light], [bx, by - 30, 'big']);
     if (o.fade > .01) { L.push({ y: by, f: () => { b.globalAlpha = 1 - .5 * o.fade; b.drawImage(img, Math.round(bx - img.width / 2 - cx), Math.round(by - img.height - cy)); b.globalAlpha = 1; } }); continue; }
     L.push({ y: by, f: () => b.drawImage(img, Math.round(bx - img.width / 2 - cx), Math.round(by - img.height - cy)) });
     if (o.type === 'crystal') lights.push([bx, by - 14, o.v ? 'blue' : 'vio']);
     else if (o.type === 'pillar') lights.push([bx, by - 18, 'red']);
     else if (o.type === 'kiosk') lights.push([bx, by - 16, 'green']);
     else if (o.type === 'fountain') lights.push([bx, by - 26, 'cyan']);
-    else if (o.type === 'torch') lights.push([bx, by - 12, W.theme ? W.theme.light : 'yel'], [bx, by - 12, 'yel']);
-    else if (o.type === 'stairup') lights.push([bx, by - 10, 'green']);
-    else if (o.type === 'dhole') lights.push([bx, by - 8, DTHEME[o.v].light]);
+    else if (o.type === 'torch') lights.push([bx, by - 24, W.theme ? W.theme.light : 'yel'], [bx, by - 24, 'yel']);
+    else if (o.type === 'stairup') lights.push([bx, by - 20, 'green'], [bx, by - 12, 'yel']);
   }
   if (W.chests) for (const ch of W.chests) {
     const x = ch.x * TS + 8, y = (ch.y + 1) * TS; if (!inView(x, y)) continue;
     const img = ch.epic ? SPR.epic[ch.opened ? 2 : ch.locked ? 0 : 1] : SPR.chest[ch.opened ? 1 : 0];
     const hop = ch.epic && !ch.opened && !ch.locked ? Math.round(Math.abs(Math.sin(G.t * 4)) * -2) : 0;
-    L.push({ y, f: () => { shadow(x - cx, y - 2 - cy, 12); b.drawImage(img, x - 8 - cx, y - 16 + hop - cy); } });
+    L.push({ y, f: () => { shadow(x - cx, y - 2 - cy, img.width - 4); b.drawImage(img, x - img.width / 2 - cx, y + 1 - img.height + hop - cy); } });
     if (!ch.opened) lights.push([x, y - 8, ch.epic ? (ch.locked ? 'red' : 'big') : 'yel']);
   }
   if (W.pickups) for (const q of W.pickups) {
@@ -3372,6 +3484,8 @@ function render() {
   } else sctx.drawImage(buf, 0, 0, VW * S, VH * S);
 
   if (z <= 1.02 && G.mode !== 'title' && G.mode !== 'hack' && G.mode !== 'map' && G.mode !== 'inv' && G.mode !== 'prof' && G.mode !== 'shop') drawLabels(cx, cy);
+  const ir = G.iris ? (performance.now() - G.iris) / 800 : 1;
+  if (ir < 1) { const R = Math.hypot(innerWidth, innerHeight) * .55 * ir * ir, qx = (G.p.x - cx) * S, qy = (G.p.y - 14 - cy) * S; sctx.fillStyle = '#05030a'; sctx.beginPath(); sctx.rect(0, 0, innerWidth, innerHeight); sctx.arc(qx, qy, R, 0, Math.PI * 2, true); sctx.fill(); }
   if (G.mode !== 'title') drawCineOverlay();
   const cineOn = !!G.cine || G.bars > 0; if (cineOn !== render.cine) { render.cine = cineOn; document.body.classList.toggle('cine', cineOn); } // HUD disembunyikan selama sinematik
   drawMini();
@@ -3400,8 +3514,9 @@ function drawLabels(cx, cy) {
     const x = ((tr ? r.tx : r.x) * TS + 8 - cx) * S, y = ((tr ? r.ty : r.y) * TS - 6 - cy) * S;
     txt(tr ? 'TROJAN!' : `${LOCK_NAME[r.lock]} · Lv${r.lv}`, x, y, tr ? C.r : C.lg, 8);
   }
-  if (KD) txt('KALI', (KD.x - cx) * S, (KD.y - 16 - cy) * S, C.lb, 8);
-  if (VK && W === OW && Math.hypot(VK.x - G.p.x, VK.y - G.p.y) < 150) txt('KALI · penjaga desa', (VK.x - cx) * S, (VK.y - 22 - cy) * S, C.lb, 8);
+  if (W === OW) for (const D of W.dungeons) { const d = Math.hypot(D.x * TS + 8 - p.x, D.y * TS - p.y); if (d < 85) { const x = (D.x * TS + 8 - cx) * S, y = (D.y * TS - 54 - cy) * S; txt(D.name.toUpperCase(), x, y, DTHEME[D.theme].col, 9); txt(`Dungeon · Lv ${D.lv[0]}–${D.lv[1]}`, x, y + 13, C.w, 7); } }
+  if (KD) txt('KALI', (KD.x - cx) * S, (KD.y - 44 - cy) * S, C.lb, 8);
+  if (VK && W === OW && Math.hypot(VK.x - G.p.x, VK.y - G.p.y) < 150) txt('KALI · penjaga desa', (VK.x - cx) * S, (VK.y - 44 - cy) * S, C.lb, 8);
   for (const t of G.texts) txt(t.s, (t.x - cx) * S, (t.y - cy) * S, t.col, Math.round((t.big ? 15 : 10) * (t.num ? 1 + Math.max(0, t.life - .78) * 7 : 1)));
   const bm = G.bossM; // HP bar besar mini boss di atas layar
   if (bm && !bm.dead && bm.fight) {
