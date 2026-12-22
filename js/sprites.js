@@ -52,208 +52,383 @@ function flipH(c) {
   g.translate(c.width, 0); g.scale(-1, 1); g.drawImage(c, 0, 0); return o;
 }
 
-// ---------------- PLAYER ----------------
-// look: palet armor yang dipakai { helm, body, legs } (lihat ARMOR_PAL). null = pakaian hacker biasa.
-function playerFrame(dir, step, look = {}) {
-  return spr(16, 16, R => {
-    const H = look.helm, B = look.body, Lg = look.legs;
-    const hood = H ? H.m : C.dgr, hoodL = H ? H.l : C.gr, coat = B ? B.m : C.db, coatL = B ? B.l : C.b, pants = Lg ? Lg.m : '#262b44', boot = Lg ? Lg.d : C.pu;
-    if (dir === 'side') {
-      if (step === 1) { R(4, 12, 3, 2, pants); R(9, 12, 3, 2, pants); R(3, 14, 3, 1, boot); R(10, 14, 3, 1, boot); }
-      else if (step === 2) { R(6, 12, 4, 2, pants); R(6, 14, 2, 1, boot); R(8, 14, 3, 1, boot); }
-      else { R(6, 12, 2, 2, pants); R(8, 12, 2, 2, pants); R(6, 14, 2, 1, boot); R(8, 14, 3, 1, boot); }
-      R(5, 8, 6, 4, coat); R(5, 8, 6, 1, coatL);
-      R(4, 2, 7, 6, hood); R(5, 1, 5, 1, hoodL); R(5, 2, 5, 1, hoodL); R(3, 3, 1, 4, hood);
-      R(8, 4, 4, 4, C.skin); R(8, 4, 4, 1, C.skinD); R(9, 5, 3, 1, C.g); R(10, 5, 1, 1, C.lg);
-      if (step === 1) { R(9, 9, 2, 2, coatL); R(10, 11, 1, 1, C.skin); }
-      else if (step === 2) { R(5, 9, 2, 2, coatL); R(5, 11, 1, 1, C.skin); }
-      else { R(7, 9, 2, 3, coatL); R(7, 12, 1, 1, C.skin); }
-      if (Lg) { R(6, 12, 4, 1, Lg.l); }
-      if (B) { R(5, 8, 3, 1, B.h); R(10, 9, 1, 2, B.d); R(5, 11, 6, 1, B.d); }
-      if (H) { // helm dari samping: dahi logam, visor bercahaya, jambul
-        R(8, 4, 4, 1, H.m); R(8, 5, 4, 1, H.d); R(10, 5, 2, 1, H.v); R(4, 2, 2, 1, H.h); R(11, 3, 1, 1, H.l); R(4, 7, 4, 1, H.d); R(3, 6, 1, 1, H.d);
-        if (H.plume) { R(5, 0, 3, 1, H.plume); R(4, 1, 2, 1, H.plume); }
+// ---------------- KANVAS PIXEL BER-SHADING (karakter & monster) ----------------
+// Tiap bagian badan (elips, poligon, anggota badan) diberi cahaya dari kiri atas lalu dikunci ke ramp warna (gelap → terang).
+// Bagian yang menimpa bagian lain otomatis diberi garis pemisah gelap, dan siluet luarnya diberi outline.
+const mix = (a, b, t) => { const p = hexRGB(a), q = hexRGB(b); return '#' + p.map((v, i) => Math.round(v + (q[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
+const ramp5 = c => [mix(c, '#150c28', .68), mix(c, '#22164a', .38), c, mix(c, '#ffe6a8', .3), mix(c, '#ffffff', .62)];
+const rampOf = P => [mix(P.d, '#120a20', .5), P.d, P.m, P.l, P.h];
+function art(w, h, fn, ol) {
+  const px = new Array(w * h).fill(null), seg = (x, y, a, b) => {
+    const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / l));
+    return [x - a[0] - dx * t, y - a[1] - dy * t, t];
+  };
+  const A = {
+    part(inside, lum, rp, o = {}) {
+      const M = new Uint8Array(w * h), n = rp.length;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (inside(x + .5, y + .5)) M[y * w + x] = 1;
+      const at = (x, y) => x >= 0 && y >= 0 && x < w && y < h && M[y * w + x];
+      if (o.sep !== false) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const i = y * w + x; if (!M[i] && px[i] && (at(x - 1, y) || at(x + 1, y) || at(x, y - 1) || at(x, y + 1))) px[i] = o.sep || rp[0];
       }
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        if (!M[y * w + x]) continue;
+        let L = lum(x + .5, y + .5) + (o.lum || 0);
+        if (!at(x, y + 1) || !at(x + 1, y)) L -= .16; if (!at(x, y - 1)) L += .12;
+        px[y * w + x] = rp[Math.max(0, Math.min(n - 1, Math.floor(L * n)))];
+      }
+    },
+    ell(cx, cy, rx, ry, rp, o = {}) {
+      const c = Math.cos(o.rot || 0), s = Math.sin(o.rot || 0), N = (x, y) => { const a = x - cx, b = y - cy; return [(a * c + b * s) / rx, (b * c - a * s) / ry]; };
+      A.part((x, y) => { const [a, b] = N(x, y); return a * a + b * b <= 1 && (!o.clip || o.clip(x, y)); }, (x, y) => {
+        const a = (x - cx) / Math.max(rx, 1), b = (y - cy) / Math.max(ry, 1); return .5 - a * .22 - b * .36 + Math.sqrt(Math.max(0, 1 - Math.min(1, a * a + b * b))) * .08;
+      }, rp, o);
+    },
+    poly(pts, rp, o) {
+      const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), W = Math.max(...xs) - x0 || 1, H = Math.max(...ys) - y0 || 1;
+      A.part((x, y) => { let q = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const [a, b] = pts[i], [c, d] = pts[j]; if ((b > y) !== (d > y) && x < (c - a) * (y - b) / (d - b) + a) q = !q; } return q; },
+        (x, y) => .82 - (x - x0) / W * .3 - (y - y0) / H * .4, rp, o);
+    },
+    box(x, y, ww, hh, rp, o) { A.poly([[x, y], [x + ww, y], [x + ww, y + hh], [x, y + hh]], rp, o); },
+    limb(pts, r0, r1, rp, o) { // anggota badan: garis patah dengan tebal r0 → r1
+      const n = pts.length - 1, near = (x, y) => { let best = null; for (let i = 0; i < n; i++) { const [a, b, t] = seg(x, y, pts[i], pts[i + 1]), r = r0 + (r1 - r0) * (i + t) / n, d = Math.hypot(a, b) / r; if (!best || d < best[0]) best = [d, a / r, b / r]; } return best; };
+      A.part((x, y) => near(x, y)[0] <= 1, (x, y) => { const [, a, b] = near(x, y); return .54 - a * .22 - b * .34; }, rp, o);
+    },
+    p(x, y, ww, hh, col) { x = Math.round(x); y = Math.round(y); for (let j = y; j < y + hh; j++) for (let i = x; i < x + ww; i++) if (i >= 0 && j >= 0 && i < w && j < h) px[j * w + i] = col; },
+    on(x, y, ww, hh, col) { x = Math.round(x); y = Math.round(y); for (let j = y; j < y + hh; j++) for (let i = x; i < x + ww; i++) if (i >= 0 && j >= 0 && i < w && j < h && px[j * w + i]) px[j * w + i] = col; }, // hanya di atas pixel yang sudah ada
+    ln(x0, y0, x1, y1, col) { const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) || 1; for (let i = 0; i <= n; i++) A.p(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, 1, 1, col); },
+  };
+  fn(A);
+  const c = mkCanvas(w, h), g = c.getContext('2d');
+  for (let i = 0; i < w * h; i++) if (px[i]) { g.fillStyle = px[i]; g.fillRect(i % w, i / w | 0, 1, 1); }
+  return addOutline(c, ol || '#14101f');
+}
+const RP = {
+  skin: ['#7a4030', '#b8704c', '#e8ae82', '#f8cfa4', '#ffe8cc'], hood: ['#141526', '#262b44', '#3a4466', '#566c86', '#94b0c2'],
+  coat: ['#10163a', '#1f2c66', '#2f4699', '#3b6bd0', '#73b8f7'], cape: ['#2a0d30', '#4a1c4e', '#7a2c64', '#a83c6a', '#e0607a'], pants: ['#101222', '#1c2036', '#2c3354', '#434d78', '#5f6ea0'],
+  boot: ['#1c0f28', '#3a1c48', '#5d2f6a', '#8a4f90', '#c090c0'], glove: ['#10121e', '#1e2234', '#333c57', '#566c86', '#94b0c2'], gold: ['#5c3410', '#a06a1c', '#e0a838', '#ffcd75', '#fff4c8'],
+  steel: ['#1c2234', '#3c4864', '#6a7f9c', '#a4bccc', '#f4f8ff'], wood: ['#2c1810', '#5c3a24', '#8a5a3a', '#b8824e', '#e0b47c'], red: ['#3a0c1c', '#7a1c34', '#b13e53', '#ea6a5e', '#ffb090'],
+};
+
+// ---------------- PEMAIN & NPC (24x30) ----------------
+// Satu rangka untuk semua manusia. dir: down/up/side. fr: indeks FRAMES. s: penampilan (jubah, rambut, topi, armor, ...).
+const FRAMES = [
+  { bob: 0, l: 0, r: 0, sw: 0, arm: 0 }, { bob: 1, l: 0, r: 0, sw: .5, arm: 0 }, // 0-1 diam (napas)
+  { bob: 0, l: 2, r: 0, sw: -1.2, arm: 1.6, st: 3 }, { bob: -1, l: 0, r: 0, sw: -.4, arm: 0, st: .6 }, { bob: 0, l: 0, r: 2, sw: 1.2, arm: -1.6, st: -3 }, { bob: -1, l: 0, r: 0, sw: .4, arm: 0, st: -.6 }, // 2-5 jalan
+  { bob: 0, l: 0, r: 0, sw: 1.6, arm: 0, st: 2.6, atk: 1 }, { bob: 1, l: 0, r: 0, sw: 2.6, arm: 0, st: 3.2, atk: 2 }, // 6-7 menyerang
+];
+const FR_WALK = 2, FR_ATK = 6;
+function human(dir, fr, s) {
+  const F = FRAMES[fr], side = dir === 'side', up = dir === 'up';
+  return art(24, 30, A => {
+    const y = F.bob, H = s.helm, B = s.body, Lg = s.legs, sk = s.skin ? ramp5(s.skin) : RP.skin;
+    const coat = B ? rampOf(B) : s.coat, leg = Lg ? rampOf(Lg) : s.pants, boot = Lg ? [mix(Lg.d, '#0c0818', .6), mix(Lg.d, '#0c0818', .25), Lg.d, Lg.m, Lg.l] : s.boot || RP.boot, glove = B ? rampOf(B) : s.glove || sk;
+    const cape = B ? B.cape : s.cape;
+    const drawCape = () => {
+      if (!cape) return;
+      if (side) A.poly([[8, 16 + y], [12, 16 + y], [11, 25], [5 - F.sw, 27], [2 - Math.abs(F.sw) * 1.3, 25 - Math.abs(F.sw) * .7]], cape);
+      else {
+        A.poly([[6, 16 + y], [18, 16 + y], [20.5 + F.sw * .7, 25.5], [16 + F.sw, 27.4], [12 + F.sw, 26], [8 + F.sw, 27.4], [3.5 + F.sw * .7, 25.5]], cape);
+        if (up) { A.ln(9, 18 + y, 8 + F.sw, 25, cape[1]); A.ln(15, 18 + y, 16 + F.sw, 25, cape[1]); A.on(4, 25, 17, 1, B ? B.a : s.capeTrim || cape[3]); }
+      }
+    };
+    const legs = () => {
+      if (s.robe) return;
+      if (side) for (const k of [-1, 1]) { const f = (F.st || 0) * k, lift = k * (F.st || 0) < 0 && !F.atk ? 1 : 0;
+        A.limb([[12, 22 + y], [12 + f, 26 - lift]], 2, 1.7, leg, { lum: k < 0 ? -.2 : 0 }); A.poly([[10 + f, 25.2 - lift], [13.6 + f, 25.2 - lift], [15.6 + f, 27 - lift], [15.6 + f, 29 - lift], [10 + f, 29 - lift]], boot, { lum: k < 0 ? -.15 : 0 }); }
+      else for (const [x, l] of [[9, F.l], [15, F.r]]) {
+        A.box(x - 2, 22 + y, 4, 5 - l - y, leg); A.box(x - 2, 26 - l, 4, 3, boot);
+        if (Lg) { A.p(x - 1, 23 - (l >> 1), 2, 2, Lg.l); A.p(x - 1, 23 - (l >> 1), 1, 1, Lg.h); }
+      }
+      if (Lg && Lg.id === 'hon' || Lg && Lg.id === 'enc') { if (side) A.poly([[8, 21 + y], [16, 21 + y], [17, 25 + y], [7, 25 + y]], leg); else { A.poly([[6.4, 21 + y], [11, 21 + y], [10.5, 25.4 + y], [5, 24.6 + y]], leg); A.poly([[13, 21 + y], [17.6, 21 + y], [19, 24.6 + y], [13.5, 25.4 + y]], leg); } } // pelindung paha
+    };
+    const arm = (x0, x1, yy, far) => { A.limb([[x0, 18 + y], [x1, yy + y]], 1.9, 1.5, coat, { lum: far ? -.2 : .04 }); A.ell(x1, yy + 1.2 + y, 1.7, 1.6, glove, { lum: far ? -.15 : .05 }); };
+    const pauldron = (x, dirx) => {
+      if (!B) return; const rp = rampOf(B), yy = 17 + y;
+      if (B.id === 'av') A.ell(x, yy, 2.6, 2.1, rp, { lum: .1 });
+      if (B.id === 'enc') { A.box(x - 2.8, yy - 2.6, 5.6, 5, rp, { lum: .06 }); A.p(x - 1, yy - 1, 1, 1, B.a); }
+      if (B.id === 'hon') { A.poly([[x - 2.8, yy - 2], [x + 2.8, yy - 2], [x + 3 + dirx, yy + 1], [x - 3 + dirx, yy + 1]], rp, { lum: .1 }); A.poly([[x - 2.4 + dirx, yy + .6], [x + 2.4 + dirx, yy + .6], [x + 2 + dirx, yy + 3], [x - 2 + dirx, yy + 3]], ramp5(C.r)); }
+      if (B.id === 'qt') { A.poly([[x - 2.4, yy + 2], [x + 2.4, yy + 2], [x + dirx * 4, yy - 5]], rp, { lum: .12 }); A.p(x, yy, 1, 1, B.v); }
+    };
+    // ---- belakang badan ----
+    if (!up) drawCape();
+    if (side) arm(13, 14 - F.arm * 1.8 + (F.atk ? 4 : 0), F.atk ? 19 : 21.5, true);
+    legs();
+    // ---- badan ----
+    if (s.robe) {
+      const sw = F.sw * .5;
+      A.poly([[7, 16 + y], [17, 16 + y], [19.4 + sw, 28.6], [4.6 + sw, 28.6]], coat);
+      A.ln(8, 21 + y, 7 + sw, 27, coat[1]); A.ln(16, 21 + y, 17 + sw, 27, coat[1]); A.on(4, 27, 16, 1, s.trim); A.on(4, 28, 16, 1, mix(s.trim, '#201020', .4)); A.p(11, 17 + y, 2, 10 - y, s.trim); A.p(12, 17 + y, 1, 10 - y, mix(s.trim, '#201020', .3));
+      A.on(7, 21 + y, 10, 1, mix(s.trim, '#201020', .5));
+    } else if (side) {
+      A.poly([[8.4, 16 + y], [15.4, 16 + y], [16, 23.6 + y], [7.8, 23.6 + y]], coat, { lum: .12 }); A.on(8, 21 + y, 8, 1, B ? B.a : coat[0]); A.on(14, 21 + y, 2, 1, B ? C.w : C.c);
+      if (!B && s.glow) A.p(14, 17 + y, 1, 4, s.glow);
     } else {
-      const la = step === 1 ? 1 : 0, lb = step === 2 ? 1 : 0;
-      R(5, 12, 2, 2 - la, pants); R(5, 14 - la, 2, 1, boot);
-      R(9, 12, 2, 2 - lb, pants); R(9, 14 - lb, 2, 1, boot);
-      R(4, 8, 8, 4, coat); R(5, 8, 6, 1, coatL);
-      R(3, 9, 1, 3, coat); R(12, 9, 1, 3, coat); R(3, 12, 1, 1, C.skin); R(12, 12, 1, 1, C.skin);
-      R(4, 2, 8, 6, hood); R(5, 1, 6, 1, hoodL); R(3, 3, 1, 4, hood); R(12, 3, 1, 4, hood); R(5, 2, 6, 1, hoodL);
-      if (dir === 'down') {
-        R(5, 4, 6, 4, C.skin); R(5, 4, 6, 1, C.skinD); R(5, 5, 6, 1, C.g); R(6, 5, 2, 1, C.lg);
-        if (B) { R(4, 8, 2, 1, B.h); R(10, 8, 2, 1, B.h); R(4, 11, 8, 1, B.d); B.emb(R, 7, 9); } // bahu, sabuk, lambang dada
-        else { R(6, 8, 1, 2, C.w); R(9, 8, 1, 2, C.w); R(8, 9, 1, 3, C.c); }
-        if (H) { R(5, 4, 6, 1, H.m); R(5, 5, 6, 1, H.d); R(6, 5, 1, 1, H.v); R(9, 5, 1, 1, H.v); R(7, 1, 2, 2, H.h); R(4, 3, 1, 3, H.l); R(4, 7, 1, 1, H.d); R(11, 7, 1, 1, H.d); R(3, 6, 1, 1, H.d); R(12, 6, 1, 1, H.d); }
-      } else {
-        R(5, 7, 6, 1, hood); R(6, 3, 4, 1, hoodL);
-        if (B) { R(4, 8, 2, 1, B.h); R(10, 8, 2, 1, B.h); R(7, 8, 2, 3, B.d); } else R(7, 9, 2, 2, C.lg);
-        if (H) { R(7, 2, 2, 5, H.l); R(7, 1, 2, 1, H.h); R(4, 7, 8, 1, H.d); }
+      A.poly([[6.6, 16 + y], [17.4, 16 + y], [17.8, 24 + y], [6.2, 24 + y]], coat, { lum: .14 });
+      if (B) {
+        A.on(6, 21 + y, 12, 1, B.d); A.p(11, 21 + y, 2, 1, B.a); if (B.id !== 'hon') { A.ln(8, 18 + y, 8, 20 + y, B.d); A.ln(15, 18 + y, 15, 20 + y, B.d); }
+        if (!up) ARMOR_EMB_BIG[B.id]((x, yy, w, h, c) => A.p(x, yy, w, h, c), 10, 17 + y);
+      } else if (!up) {
+        if (s.glow) { A.poly([[10, 16 + y], [14, 16 + y], [12, 20 + y]], RP.steel, { sep: false }); A.p(11, 18 + y, 2, 6, coat[0]); A.p(12, 18 + y, 1, 6, s.glow); A.p(8, 19 + y, 1, 1, C.lg); A.p(8, 22 + y, 2, 1, coat[3]); A.p(14, 22 + y, 2, 1, coat[3]); }
+        else { A.p(11, 17 + y, 1, 6, coat[1]); A.p(12, 18 + y, 1, 1, coat[4]); A.p(12, 20 + y, 1, 1, coat[4]); }
+        A.on(6, 21 + y, 12, 1, s.belt || coat[0]); A.p(11, 21 + y, 2, 1, C.y);
       }
-      if (Lg) { R(5, 12, 2, 1, Lg.l); R(9, 12, 2, 1, Lg.l); }
-      if (H && H.plume) { R(7, 0, 2, 1, H.plume); }
     }
+    if (up) drawCape();
+    // ---- lengan ----
+    if (side) { if (F.atk) arm(11, F.atk === 1 ? 15 : 18, F.atk === 1 ? 16 : 19); else arm(11, 11 + F.arm * 1.8, 21.8); pauldron(11, -1); }
+    else {
+      const a = F.atk;
+      if (a) { arm(6, a === 1 ? 4 : 7, a === 1 ? 19 : 21); arm(18, a === 1 ? 20.4 : 18, a === 1 ? 16 : 21.6); } else { arm(6, 4.8, 21.6 + F.arm * .5); arm(18, 19.2, 21.6 - F.arm * .5); }
+      pauldron(5.6, -1); pauldron(18.4, 1);
+    }
+    if (s.scarf) { A.poly([[6.5, 15.4 + y], [17.5, 15.4 + y], [16.5, 18.4 + y], [7.5, 18.4 + y]], s.scarf); if (!up) A.poly([[14, 17.6 + y], [17, 17.6 + y], [18 + F.sw, 23 + y], [15 + F.sw, 23.6 + y]], s.scarf); }
+    // ---- kepala ----
+    if (H) return helm(A, dir, H, y, F);
+    if (s.hood) {
+      A.ell(12, 9.6 + y, side ? 7 : 7.4, 7.3, s.hood);
+      A.poly(side ? [[5, 6 + y], [8, 5 + y], [8, 14 + y], [2.6, 13 + y]] : [[9, 3.4 + y], [12, .8 + y], [15, 3.4 + y]], s.hood, { sep: false });
+      if (up) { A.ln(12, 4 + y, 12, 14 + y, s.hood[1]); A.p(10, 9 + y, 4, 1, s.glow); A.p(9, 10 + y, 1, 2, s.glow); A.p(14, 10 + y, 1, 2, s.glow); A.p(11, 11 + y, 2, 2, C.lg); }
+      else {
+        const x = side ? 15.4 : 12, rx = side ? 4 : 5.3;
+        A.ell(x, 11.2 + y, rx, 4.8, ['#0a0a14', '#0a0a14', '#12121f', '#1c1c30', '#1c1c30'], { sep: s.hood[3] });
+        A.ell(x + (side ? .4 : 0), 12.4 + y, rx - .9, 3.4, [sk[1], sk[2], sk[2], sk[3], sk[3]], { sep: false, lum: .12 });
+        const v0 = side ? 13 : 7, vw = side ? 6 : 10; // visor
+        A.p(v0, 10 + y, vw, 1, '#1f5a3a'); A.p(v0, 11 + y, vw, 2, C.g); A.p(v0 + 1, 11 + y, 3, 1, C.lg); A.p(side ? v0 + 4 : 13, 11 + y, 2, 1, C.lg); A.p(v0 + 1, 11 + y, 1, 1, C.w);
+        if (side) A.p(16, 15 + y, 2, 1, sk[1]); else A.p(11, 15 + y, 2, 1, sk[0]);
+        A.p(side ? 9 : 4, 10 + y, 1, 3, C.c); if (!side) A.p(19, 10 + y, 1, 3, C.lb);
+      }
+      return;
+    }
+    if (s.long) A.poly([[5, 8 + y], [19, 8 + y], [19.6, 20 + y], [16, 19 + y], [8, 19 + y], [4.4, 20 + y]], s.hair);
+    A.ell(12, 10.4 + y, 6, 6.2, [mix(sk[1], sk[2], .55), sk[2], sk[2], sk[3], sk[4]], { lum: .14, sep: sk[0] }); A.p(5, 11 + y, 1, 2, sk[2]); A.p(18, 11 + y, 1, 2, sk[1]);
+    for (const x of [8, 14]) { A.p(x, 10 + y, 2, 3, C.w); A.p(x + (x === 8 ? 1 : 0), 10 + y, 1, 3, s.eye || '#24304e'); A.p(x, 9 + y, 2, 1, s.brow || (s.hair ? s.hair[1] : '#a0a0b0')); }
+    A.p(11, 13 + y, 2, 1, sk[1]); A.p(7, 13 + y, 1, 1, '#f09a86'); A.p(16, 13 + y, 1, 1, '#f09a86'); if (!s.beard) A.p(11, 15 + y, 2, 1, sk[0]);
+    if (s.hair) { A.ell(12, 7.4 + y, 7, 5.4, s.hair, { clip: (x, yy) => yy < 7.6 + y || x < 6.6 && yy < 12 + y || x > 17.4 && yy < 12 + y }); A.p(8, 7 + y, 2, 2, s.hair[2]); A.p(12, 7 + y, 3, 1, s.hair[2]); A.p(8, 4 + y, 4, 1, s.hair[4]); }
+    if (s.bald) { A.p(5, 8 + y, 1, 5, s.bald[3]); A.p(18, 8 + y, 1, 5, s.bald[2]); A.p(9, 5 + y, 2, 1, sk[4]); }
+    if (s.band) { A.on(5, 7 + y, 14, 2, s.band); A.on(5, 8 + y, 14, 1, mix(s.band, '#200818', .4)); A.p(11, 7 + y, 2, 2, C.y); }
+    if (s.beard) { A.poly([[6, 13 + y], [18, 13 + y], [16, 20 + y], [12, 24 + y], [8, 20 + y]], s.beard); A.p(9, 14 + y, 6, 1, s.beard[4]); A.p(11, 15 + y, 2, 1, '#7a3a3a'); A.ln(10, 17 + y, 11, 21 + y, s.beard[2]); A.ln(14, 17 + y, 13, 21 + y, s.beard[2]); }
+    if (s.mustache) { A.p(8, 14 + y, 8, 1, s.mustache); A.p(7, 13 + y, 2, 1, s.mustache); A.p(15, 13 + y, 2, 1, s.mustache); }
+    if (s.glasses) { A.p(7, 10 + y, 4, 3, C.c); A.p(13, 10 + y, 4, 3, C.c); A.p(11, 10 + y, 2, 1, C.k); A.p(7, 10 + y, 2, 1, C.w); A.p(13, 10 + y, 2, 1, C.w); A.p(9, 12 + y, 1, 1, C.db); A.p(14, 12 + y, 1, 1, C.db); }
+    if (s.monocle) { A.p(13, 9 + y, 4, 1, C.y); A.p(13, 13 + y, 4, 1, C.y); A.p(17, 10 + y, 1, 7, C.y); A.p(14, 10 + y, 2, 2, C.c); }
+    if (s.hat) { A.ell(12, 5.6 + y, 6.4, 4.4, s.hat, { clip: (x, yy) => yy < 7 + y }); A.ell(12, 7.2 + y, 9.8, 1.7, s.hat); A.on(6, 5 + y, 12, 1, C.y); }
+    if (s.tophat) { A.box(7, 1 + y, 10, 6.4, s.tophat); A.on(7, 5 + y, 10, 1, C.r); A.on(7, 4 + y, 10, 1, '#ea6a5e'); A.ell(12, 7.2 + y, 8.6, 1.5, s.tophat); }
+    if (s.staff) { A.limb([[21, 7], [21, 28]], .9, .9, RP.wood); A.ell(21, 5, 2.6, 2.8, ['#12507a', '#2a8ac8', '#41a6f6', '#73eff7', '#ffffff']); A.p(18, 8, 1, 2, C.y); A.p(23, 8, 1, 2, C.y); }
   });
 }
-
-// ---------------- NPC ----------------
-function person(o) {
-  return spr(16, 16, R => {
-    const sk = o.skin || C.skin;
-    if (o.robe) {
-      R(4, 8, 8, 7, o.shirt); R(3, 9, 1, 4, o.shirt); R(12, 9, 1, 4, o.shirt);
-      R(4, 14, 8, 1, o.trim || C.y); R(7, 8, 2, 7, o.trim || C.y);
-      R(3, 13, 1, 1, sk); R(12, 13, 1, 1, sk);
-    } else {
-      R(5, 13, 2, 2, o.pants); R(9, 13, 2, 2, o.pants);
-      R(4, 8, 8, 5, o.shirt); R(3, 9, 1, 3, o.shirt); R(12, 9, 1, 3, o.shirt);
-      R(5, 8, 6, 1, o.shirtL || o.shirt);
-      R(3, 12, 1, 1, sk); R(12, 12, 1, 1, sk);
+// helm tiap set punya siluet sendiri
+function helm(A, dir, H, y, F) {
+  const rp = rampOf(H), side = dir === 'side', up = dir === 'up', v = H.v, dark = '#0c0a18';
+  const slit = (x, yy, w) => { A.p(x, yy, w, 2, dark); A.p(x + 1, yy, w - 2, 1, v); };
+  if (H.id === 'av') { // Antivirus: helm bulat aerodinamis, sirip telinga & centang hijau
+    A.poly(side ? [[8, 9 + y], [11, 9 + y], [6, 1 + y]] : [[3, 10 + y], [6, 9 + y], [3, 2 + y]], rp); if (!side) A.poly([[18, 9 + y], [21, 10 + y], [21, 2 + y]], rp);
+    A.ell(12, 9.8 + y, 7.2, 7.2, rp);
+    if (up) { A.p(11, 4 + y, 2, 11, H.d); A.p(9, 8 + y, 1, 4, C.g); A.p(14, 8 + y, 1, 4, C.g); }
+    else if (side) { A.poly([[12, 9 + y], [19.4, 8.4 + y], [18.6, 14 + y], [13, 13 + y]], ['#0c3a4a', '#1f7a8a', '#41c0d8', '#73eff7', '#ffffff']); A.p(8, 9 + y, 3, 3, C.g); A.p(9, 10 + y, 1, 1, C.lg); }
+    else { A.poly([[6, 8.6 + y], [18, 8.6 + y], [16.6, 13.6 + y], [12, 14.6 + y], [7.4, 13.6 + y]], ['#0c3a4a', '#1f7a8a', '#41c0d8', '#73eff7', '#ffffff']); A.p(11, 4 + y, 2, 3, C.g); A.p(12, 3 + y, 1, 2, C.lg); }
+  } else if (H.id === 'enc') { // Enkripsi: helm ksatria kotak seperti gembok
+    A.limb([[7.4, 8 + y], [7.4, 3 + y], [9, 1.8 + y], [15, 1.8 + y], [16.6, 3 + y], [16.6, 8 + y]], 1.2, 1.2, RP.steel);
+    A.poly([[5, 5 + y], [19, 5 + y], [19.8, 9 + y], [18.6, 17 + y], [5.4, 17 + y], [4.2, 9 + y]], rp);
+    A.on(5, 8 + y, 14, 1, H.d);
+    if (up) { A.p(11, 6 + y, 2, 10, H.l); A.p(7, 14 + y, 10, 1, H.a); }
+    else if (side) { slit(12, 10 + y, 8); A.p(8, 6 + y, 2, 10, H.a); for (const k of [0, 2, 4]) A.p(13 + k, 14 + y, 1, 2, dark); }
+    else { slit(6, 10 + y, 12); A.p(11, 5 + y, 2, 11, H.a); A.p(12, 6 + y, 1, 10, H.a2); A.p(11, 13 + y, 2, 2, dark); for (const k of [7, 9, 14, 16]) A.p(k, 14 + y, 1, 2, dark); }
+  } else if (H.id === 'hon') { // Honeypot: kabuto segi enam bertanduk lebah
+    if (side) A.limb([[14, 5 + y], [17, 1.6 + y], [21, 1.6 + y]], 1.2, .6, RP.gold); else { A.limb([[8, 5 + y], [5, 1.6 + y], [2, 2 + y]], 1.3, .6, RP.gold); A.limb([[16, 5 + y], [19, 1.6 + y], [22, 2 + y]], 1.3, .6, RP.gold); }
+    A.poly([[6, 5 + y], [12, 2 + y], [18, 5 + y], [21, 13 + y], [18, 16.6 + y], [6, 16.6 + y], [3, 13 + y]], rp);
+    A.ln(12, 3 + y, 12, 8 + y, H.h); A.on(4, 12 + y, 17, 1, H.d);
+    if (up) { A.on(4, 14 + y, 16, 1, H.d); A.poly([[10, 2 + y], [14, 2 + y], [15 + F.sw, 12 + y], [12 + F.sw, 14 + y]], ramp5(C.r)); }
+    else {
+      const x = side ? 13 : 7, w = side ? 7 : 10; A.p(x, 9 + y, w, 6, dark); A.p(x + 1, 10 + y, 2, 2, v); if (!side) A.p(14, 10 + y, 2, 2, v); else A.p(x + 4, 10 + y, 2, 2, v); A.p(x + 1, 10 + y, 1, 1, C.w);
+      A.on(x, 13 + y, w, 2, C.r); for (let k = 0; k < w; k += 2) A.on(x + k, 13 + y, 1, 1, C.w);
+      if (side) A.poly([[9, 2.6 + y], [12, 2.6 + y], [6, 10 + y], [2 - F.sw, 9 + y]], ramp5(C.r)); else A.poly([[10.6, 3.6 + y], [13.4, 3.6 + y], [12.4, .4 + y]], ramp5(C.r));
     }
-    R(5, 2, 6, 6, sk); R(5, 7, 6, 1, C.skinD);
-    R(6, 5, 1, 1, C.k); R(9, 5, 1, 1, C.k);
-    if (o.hair) { R(5, 1, 6, 2, o.hair); R(4, 2, 1, 4, o.hair); R(11, 2, 1, 4, o.hair); if (o.long) { R(4, 6, 1, 4, o.hair); R(11, 6, 1, 4, o.hair); } }
-    if (o.side) { R(4, 3, 1, 3, o.side); R(11, 3, 1, 3, o.side); }
-    if (o.band) R(5, 3, 6, 1, o.band);
-    if (o.beard) { R(5, 6, 6, 2, o.beard); R(6, 8, 4, 3, o.beard); R(7, 11, 2, 1, o.beard); }
-    if (o.hat) { R(5, 1, 6, 2, o.hat); R(3, 3, 10, 1, o.hat); }
-    if (o.glasses) { R(5, 5, 2, 1, C.c); R(9, 5, 2, 1, C.c); }
-    if (o.staff) { R(13, 4, 1, 11, C.br); R(12, 1, 3, 3, C.c); R(13, 2, 1, 1, C.w); }
-    if (o.tophat) { R(5, 0, 6, 3, o.tophat); R(5, 2, 6, 1, C.r); R(3, 3, 10, 1, o.tophat); }
-    if (o.scarf) { R(4, 8, 8, 1, o.scarf); R(9, 9, 2, 3, o.scarf); }
-    if (o.mustache) R(6, 7, 4, 1, o.mustache);
-    if (o.monocle) { R(9, 4, 2, 1, C.y); R(10, 5, 1, 2, C.y); }
-  });
+  } else { // Quantum: mahkota kristal bertingkat dengan orbit cahaya
+    const P = [[5, 7], [4, 1], [8, 4.4], [12, .2], [16, 4.4], [20, 1], [19, 7]];
+    A.poly(P.map(([x, yy]) => [x, yy + y]), RP.gold);
+    A.ell(12, 10.2 + y, 7, 6.8, rp); A.on(5, 7 + y, 14, 1, C.y); A.on(5, 6 + y, 14, 1, '#fff4c8');
+    if (up) { A.p(11, 8 + y, 2, 7, H.l); A.p(11, 10 + y, 2, 2, v); A.ln(7, 13 + y, 16, 13 + y, H.d); }
+    else if (side) { A.poly([[13, 9 + y], [19, 9 + y], [17.6, 16 + y], [14, 16 + y]], [dark, dark, '#1c1030', '#2a1848', '#2a1848']); A.p(15, 10 + y, 3, 2, v); A.p(16, 10 + y, 1, 1, C.w); A.p(9, 9 + y, 2, 5, H.h); }
+    else { A.poly([[7, 9 + y], [17, 9 + y], [15.4, 15 + y], [12, 17 + y], [8.6, 15 + y]], [dark, dark, '#1c1030', '#2a1848', '#2a1848']); A.p(8, 10 + y, 3, 2, v); A.p(13, 10 + y, 3, 2, v); A.p(8, 10 + y, 1, 1, C.w); A.p(13, 10 + y, 1, 1, C.w); A.p(11, 13 + y, 2, 1, H.l); }
+    A.p(11, 4 + y, 2, 2, v); A.p(11, 4 + y, 1, 1, C.w);
+  }
 }
+const HACKER = { hood: RP.hood, coat: RP.coat, cape: RP.cape, pants: RP.pants, boot: RP.boot, glove: RP.glove, glow: C.c, capeTrim: C.o };
+const playerFrame = (dir, fr, look = {}) => human(dir, fr, { ...HACKER, ...look });
+const person = o => [0, 1, 2, 3, 4, 5, 6, 7].map(f => human('down', f, o));
 
-// ---------------- MONSTERS ----------------
+// ---------------- MONSTER BIASA (24x24, golem 36x36, warden 48x48) ----------------
+// f = 0..3 fase gerak. Semua menghadap kanan.
+const ph4 = f => Math.sin(f * Math.PI / 2), pc4 = f => Math.cos(f * Math.PI / 2);
 function slime(f) {
-  return spr(16, 16, R => {
-    const top = f ? 7 : 5, L = f ? 1 : 2, Wd = f ? 14 : 12;
-    R(L + 2, top, Wd - 4, 1, C.lg); R(L + 1, top + 1, Wd - 2, 1, C.lg); R(L, top + 2, Wd, 12 - top, C.lg);
-    R(L, 12, Wd, 2, C.g); R(L + 2, top + 1, 2, 2, C.w);
-    R(L + 3, top + 3, 1, 2, C.k); R(L + Wd - 4, top + 3, 1, 2, C.k);
-    const ex = L + (Wd >> 1) - 3, ey = f ? 10 : 9;
-    R(ex, ey, 6, 3, C.w); R(ex + 1, ey, 1, 1, C.gr); R(ex + 2, ey + 1, 2, 1, C.gr); R(ex + 4, ey, 1, 1, C.gr);
-  });
+  const q = ph4(f), G5 = ['#14503c', '#1f8a4c', '#4cc864', '#a7f070', '#e8ffc0'];
+  return art(24, 24, A => {
+    const top = 7 + q * 1.6, rx = 9.2 + q * .9;
+    A.ell(12, 20, rx + 1.4, 2.6, G5, { lum: -.2, clip: (x, y) => y < 22.4 });
+    A.part((x, y) => { const a = (x - 12) / rx, b = (y - 21) / (21 - top); return y < 22 && a * a * (1 - .15 * b) + b * b <= 1; }, (x, y) => .66 - (x - 12) / rx * .24 - (y - top) / 15 * .36, G5);
+    A.ell(5 - q, 12 - q * 2, 1.4, 1.6, G5); A.ell(20 + q, 9 + q * 2, 1.1, 1.2, G5); // tetesan
+    const y = Math.round(top);
+    A.p(8, y + 2, 3, 1, C.w); A.p(7, y + 3, 2, 2, C.w); A.p(12, y + 2, 1, 1, '#e8ffc0'); // kilau
+    for (const x of [7, 14]) { A.p(x, y + 5, 3, 3, C.w); A.p(x + 1, y + 6, 2, 2, C.k); A.p(x + 1, y + 6, 1, 1, C.r); }
+    A.p(6, y + 4, 2, 1, G5[0]); A.p(8, y + 5, 2, 1, G5[0]); A.p(16, y + 4, 2, 1, G5[0]); A.p(14, y + 5, 2, 1, G5[0]);
+    A.p(7, 15, 11, 7, G5[1]); A.p(8, 16, 9, 5, '#eef4f8'); A.ln(8, 16, 12, 19, '#7a8cac'); A.ln(16, 16, 12, 19, '#7a8cac'); A.p(12, 18, 1, 2, C.r); // surat spam bersegel
+  }, '#0c2a24');
 }
 function worm(f) {
-  return spr(16, 16, R => {
-    for (let i = 0; i < 3; i++) {
-      const x = 1 + i * 3, y = 8 + Math.round(Math.sin(i * 1.3 + f * Math.PI) * 1.5);
-      R(x, y, 4, 4, i % 2 ? C.o : C.r); R(x + 1, y, 2, 1, '#ff9f7a');
-    }
-    const hy = 7 + Math.round(Math.sin(3 * 1.3 + f * Math.PI) * 1.5);
-    R(10, hy, 5, 5, C.o); R(11, hy, 3, 1, '#ff9f7a'); R(12, hy + 1, 2, 2, C.w); R(13, hy + 1, 1, 1, C.k);
-    R(11, hy - 2, 1, 2, C.r); R(13, hy - 2, 1, 2, C.r); R(11, hy + 4, 3, 1, C.r);
+  const O = ['#4a1220', '#8e2a34', '#cc4c44', '#ef7d57', '#ffc48a'], O2 = ['#3a1030', '#6a1c40', '#9a3050', '#c84a5c', '#ff9f7a'];
+  return art(24, 24, A => {
+    const P = i => [2.6 + i * 3.5, 17 + Math.sin(i * 1.25 + f * Math.PI / 2) * 2.2 - (i > 3 ? (i - 3) * 2.6 : 0)];
+    for (let i = 0; i < 5; i++) { const [x, y] = P(i), r = 2.2 + i * .42; A.poly([[x - 1.4, y - r + .6], [x - .6, y - r - 2.4], [x + 1.4, y - r + .6]], RP.gold); A.ell(x, y, r, r + .3, i % 2 ? O : O2); A.p(x - 1, y + 1, 2, 1, C.y); }
+    const [x, y] = [18, P(5)[1] + 1.4];
+    A.limb([[x - 1, y - 3], [x - 3, y - 7], [x - 1, y - 9]], .9, .6, RP.gold); A.limb([[x + 1, y - 3], [x + 2, y - 7], [x + 4, y - 8]], .9, .6, RP.gold);
+    A.ell(x, y, 4.8, 4.5, O); A.p(x - 3, y - 3, 3, 1, O[4]);
+    A.p(x, y - 2, 4, 3, C.w); A.p(x + 2, y - 1, 2, 2, C.k); A.p(x + 2, y - 1, 1, 1, C.r); A.p(x - 1, y - 3, 4, 1, O[0]);
+    const j = f % 2; A.p(x - 1, y + 2, 5, 1 + j, '#2a0818'); A.p(x, y + 2, 1, 1, C.w); A.p(x + 2, y + 2, 1, 1, C.w); A.limb([[x + 3, y + 2], [x + 5, y + 3 + j]], .9, .6, RP.gold);
   });
 }
 function bug(f) {
-  return spr(16, 16, R => {
-    const lo = f ? 1 : 0;
-    R(2, 8 + lo, 2, 1, C.dgr); R(2, 11 - lo, 2, 1, C.dgr); R(12, 8 + lo, 2, 1, C.dgr); R(12, 11 - lo, 2, 1, C.dgr);
-    R(4, 6, 8, 7, C.gr); R(5, 5, 6, 1, C.lgr); R(4, 6, 8, 3, C.dgr); R(5, 6, 6, 1, C.gr);
-    R(7, 9, 2, 2, C.r); R(7, 9, 1, 1, C.o); R(5, 12, 6, 1, C.dgr);
-    R(5, 3, 1, 2, C.lgr); R(10, 3, 1, 2, C.lgr); R(5, 2, 1, 1, f ? C.r : C.o); R(10, 2, 1, 1, f ? C.o : C.r);
+  const B5 = ['#141a2e', '#2c3854', '#4c5f80', '#8098b4', '#d4e4f0'], a = ph4(f);
+  return art(24, 24, A => {
+    for (const k of [-1, 1]) for (let i = 0; i < 3; i++) { const u = (i % 2 ? a : -a) * k; A.limb([[12 + k * 5, 14 + i * 2], [12 + k * 9, 11 + i * 4 + u], [12 + k * 10.4, 15 + i * 3.2 + u]], .9, .7, RP.steel, { lum: -.12 }); }
+    A.limb([[10, 7], [7, 3], [5, 3 + a]], .7, .6, RP.steel); A.limb([[14, 7], [17, 3], [19, 3 - a]], .7, .6, RP.steel); A.p(4, 2 + a, 2, 2, f % 2 ? C.r : C.y); A.p(18, 2 - a, 2, 2, f % 2 ? C.y : C.r);
+    A.ell(12, 15, 7.6, 7.2, B5); A.ln(12, 9, 12, 21, B5[0]); A.ln(7, 12, 9, 19, B5[1]); A.ln(17, 12, 15, 19, B5[1]);
+    A.ell(12, 8, 5, 3.6, B5); A.p(8, 7, 3, 2, C.r); A.p(13, 7, 3, 2, C.r); A.p(8, 7, 1, 1, '#ffd0a0'); A.p(13, 7, 1, 1, '#ffd0a0'); A.limb([[9, 10], [8, 12]], .8, .5, RP.gold); A.limb([[15, 10], [16, 12]], .8, .5, RP.gold);
+    A.ell(12, 15.4, 2.8, 2.8, ['#4a0c1c', '#8a1c34', f % 2 ? '#ea5a4e' : '#b13e53', '#ffb070', '#fff4c8']); A.p(8, 18, 1, 1, C.lg); A.p(15, 18, 1, 1, C.lg); A.p(8, 12, 2, 1, B5[4]); // inti botnet & LED
   });
 }
 function shade(f) {
-  return spr(16, 16, R => {
-    const p = C.pu, pd = '#3a1840';
-    R(5, 2, 6, 1, p); R(4, 3, 8, 1, p); R(3, 4, 10, 8, p); R(2, 6, 12, 5, p);
-    for (let i = 0; i < 5; i++) R(3 + i * 2, 12, 2, ((i + f) % 2) ? 2 : 1, p);
-    R(4, 5, 8, 5, pd); R(5, 7, 2, 1, C.c); R(9, 7, 2, 1, C.c); R(6, 9, 4, 1, '#1a0d20');
-  }, '#1a0d20');
+  const V = ['#1a0a28', '#36164a', '#5d2a78', '#8a4aa8', '#c890e0'], a = ph4(f), c = pc4(f);
+  return art(24, 24, A => {
+    const n = 7, P = [[5, 10], [6, 4], [12, 1], [18, 4], [19, 10], [21 + a, 18]];
+    for (let i = n; i >= 0; i--) P.push([3 - a * .6 + i * 18 / n, i % 2 ? 22.6 : 18 + ((i / 2 + f) % 2) * 1.6]);
+    A.poly(P, V); A.ln(8, 13, 7 + a, 19, V[1]); A.ln(16, 13, 17 + a, 19, V[1]); A.ln(12, 15, 12 + a, 20, V[1]);
+    A.limb([[5, 11], [2.4, 14 + c]], 1.8, 1.3, V); A.limb([[19, 11], [21.6, 14 - c]], 1.8, 1.3, V);
+    for (const [x, y] of [[1, 15 + c], [20, 15 - c]]) for (let i = 0; i < 3; i++) A.p(x + i, y, 1, 2 + (i === 1 ? 1 : 0), '#d8f8ff'); // cakar
+    A.ell(12, 8.4, 5, 5, ['#06020c', '#06020c', '#0e0618', '#160a24', '#160a24'], { sep: V[3] });
+    A.p(8, 7, 3, 2, C.c); A.p(13, 7, 3, 2, C.c); A.p(9, 7, 1, 1, C.w); A.p(14, 7, 1, 1, C.w); A.p(8, 9, 1, 2, '#2a8ac8'); A.p(15, 9, 1, 2, '#2a8ac8'); // mata berair data
+    for (let i = 0; i < 4; i++) A.p(9 + i * 2, 11 + (i + f) % 2, 1, 1, '#5d8ac8');
+    A.p(11, 15, 2, 1, C.lvio); A.p(10, 16, 1, 2, C.lvio); A.p(13, 16, 1, 2, C.lvio); // rune
+  }, '#0c0416');
 }
 function frog(f) {
-  return spr(16, 16, R => {
-    const y0 = f ? -1 : 0, b = C.dg, bl = '#9fd8c8';
-    R(3, 8 + y0, 10, 5, b); R(4, 7 + y0, 8, 1, b); R(2, 10 + y0, 12, 3, b); R(5, 10 + y0, 6, 3, bl);
-    R(4, 5 + y0, 3, 3, b); R(9, 5 + y0, 3, 3, b); R(5, 6 + y0, 1, 1, C.k); R(10, 6 + y0, 1, 1, C.k);
-    R(2, 13, 3, 1, b); R(11, 13, 3, 1, b);
-    R(8, 3 + y0, 1, 4, C.lgr); R(8, 2 + y0, 3, 1, C.lgr); R(10, 3 + y0, 2, 2, C.y);
+  const T5 = ['#0c343c', '#175a62', '#257f84', '#4cb8a0', '#b0f0c8'], q = Math.max(0, ph4(f)) * 2;
+  return art(24, 24, A => {
+    for (const k of [-1, 1]) { A.ell(12 + k * 7, 18, 3.8, 3.6, T5, { lum: -.06 }); A.poly([[12 + k * 5, 20], [12 + k * 9.6, 20], [12 + k * 11.2, 22.6], [12 + k * 4, 22.6]], T5); }
+    A.ell(12, 15.4 - q, 8, 6.4 + q * .3, T5); A.ell(12, 18 - q, 5.6, 3.6, ['#4c8a7c', '#7cc0a4', '#b8e8c4', '#dcf8dc', '#ffffff'], { sep: false });
+    for (const x of [7, 17]) { A.ell(x, 8.6 - q, 3, 3, T5); A.p(x - 1, 7 - q, 3, 3, C.y); A.p(x, 7 - q, 1, 3, C.k); A.p(x - 1, 7 - q, 1, 1, C.w); }
+    A.ln(6, 14 - q, 18, 14 - q, T5[0]); A.p(5, 13 - q, 1, 1, T5[0]); A.p(18, 13 - q, 1, 1, T5[0]); A.p(8, 15 - q, 1, 1, C.w); A.p(15, 15 - q, 1, 1, C.w);
+    A.p(4, 14, 1, 1, T5[4]); A.p(6, 17, 1, 1, T5[4]); A.p(18, 16, 1, 1, T5[1]);
+    A.limb([[12, 10 - q], [14, 3], [20, 1.4]], .9, .6, RP.wood); A.ln(20, 2, 20, 6 + f % 2, C.lgr); // joran umpan
+    const y = 7 + f % 2; A.p(18, y, 5, 4, C.o); A.p(18, y, 5, 1, C.y); A.p(19, y + 2, 1, 1, C.w); A.p(21, y + 2, 1, 1, C.w); // kartu kredensial
   });
 }
 function trojan(f) {
-  return spr(16, 16, R => {
-    const y0 = f ? 1 : 0;
-    R(2, 13, 12, 1, C.dbr); R(3, 14, 2, 1, C.dgr); R(11, 14, 2, 1, C.dgr);
-    R(4, 11, 1, 2, C.br); R(6, 11, 1, 2, C.br); R(9, 11, 1, 2, C.br); R(11, 11, 1, 2, C.br);
-    R(3, 6 + y0, 9, 5, C.br); R(3, 6 + y0, 9, 1, C.lbr);
-    R(10, 3 + y0, 3, 5, C.br); R(11, 2 + y0, 4, 3, C.br); R(12, 3 + y0, 1, 1, C.r); R(9, 2 + y0, 1, 5, C.dbr);
-    R(2, 7 + y0, 1, 3, C.dbr); R(5, 8 + y0, 3, 2, C.dbr); R(6, 8 + y0, 1, 1, C.r);
+  const W5 = RP.wood, y0 = f % 2, a = ph4(f);
+  return art(24, 24, A => {
+    A.limb([[4, 11 + y0], [1.8, 13 + y0 + a], [2, 17]], 1.4, .8, ramp5(C.r)); // ekor
+    for (const [x, l] of [[6, -.2], [15, -.2], [8, 0], [13, 0]]) A.box(x - 1, 15, 3, 4.6, W5, { lum: l });
+    A.box(2, 18.6, 19, 2, W5); for (const x of [6, 17]) { A.ell(x, 20.4, 2.6, 2.4, RP.steel); A.p(x - 1 + (f >> 1), 19 + f % 2, 1, 2, RP.steel[0]); A.p(x, 20, 1, 1, C.y); }
+    A.ell(10, 12 + y0, 7, 4.8, W5); for (const x of [6, 10, 14]) A.ln(x, 9 + y0, x, 15 + y0, W5[1]); A.on(3, 13 + y0, 14, 1, C.y); // papan & sabuk emas
+    A.p(7, 11 + y0, 5, 4, '#1c0c10'); A.p(8, 12 + y0, 1, 1, C.r); A.p(10, 12 + y0, 1, 1, C.r); A.p(7, 10 + y0, 5, 1, W5[4]); // pintu rahasia, ada yang mengintip
+    A.poly([[12, 11 + y0], [14, 4 + y0], [19, 3 + y0], [18, 12 + y0]], W5);
+    A.poly([[14, 3 + y0], [18.4, 2.4 + y0], [23, 6.6 + y0], [22.4, 9.4 + y0], [18, 8.6 + y0], [14.4, 7 + y0]], W5);
+    A.poly([[14.4, 3.6 + y0], [16, .4 + y0], [17.4, 3.4 + y0]], W5); A.limb([[15, 3 + y0], [12, 6 + y0], [11, 10 + y0]], 1.3, 1, ramp5(C.r)); // telinga & surai
+    A.p(17, 4 + y0, 3, 2, C.r); A.p(18, 4 + y0, 1, 1, '#fff4c8'); A.p(21, 7 + y0, 1, 1, W5[0]); A.ln(17, 8 + y0, 20, 4 + y0, C.y);
   });
 }
 function golem(f) {
-  return spr(24, 24, R => {
-    const a = f ? 1 : 0, s = C.gr, sd = C.dgr, sl = C.lgr;
-    R(6, 18, 4, 4, sd); R(14, 18, 4, 4, sd);
-    R(4, 9, 16, 10, s); R(4, 17, 16, 2, sd); R(5, 9, 14, 1, sl);
-    R(1, 10 + a, 3, 8, s); R(20, 10 + a, 3, 8, s); R(1, 17 + a, 3, 2, sd); R(20, 17 + a, 3, 2, sd);
-    R(7, 2, 10, 7, s); R(8, 2, 8, 1, sl); R(9, 5, 2, 2, C.r); R(13, 5, 2, 2, C.r);
-    R(10, 9, 1, 3, sl); R(13, 9, 1, 3, sl); R(10, 8, 4, 1, sl); R(9, 11, 6, 5, C.y); R(11, 13, 2, 2, C.k);
-    R(6, 13, 1, 2, sd); R(17, 11, 1, 3, sd);
+  const S5 = ['#161c30', '#333f5c', '#566c86', '#8aa4b8', '#d8e8ec'], a = ph4(f) * 1.4, y = f % 2;
+  return art(36, 36, A => {
+    for (const [x, k] of [[12, a], [24, -a]]) { A.box(x - 3, 25, 6.4, 7 - Math.max(0, k), S5, { lum: -.12 }); A.box(x - 4, 31 - Math.max(0, k), 8, 3, S5); }
+    A.limb([[7, 15 + y], [4, 21 + a]], 3.6, 3, S5, { lum: -.05 }); A.limb([[29, 15 + y], [32, 21 - a]], 3.6, 3, S5, { lum: -.05 });
+    A.ell(4.4, 25.4 + a, 4, 3.8, S5); A.ell(31.6, 25.4 - a, 4, 3.8, S5); for (const [x, k] of [[2, a], [29, -a]]) { A.ln(x + 1, 27 + k, x + 1, 28 + k, S5[0]); A.ln(x + 3, 27 + k, x + 3, 28 + k, S5[0]); }
+    A.poly([[8, 11 + y], [28, 11 + y], [30, 18 + y], [26, 27 + y], [10, 27 + y], [6, 18 + y]], S5);
+    A.poly([[4, 11 + y], [11, 8.6 + y], [13, 14 + y], [6, 17 + y]], S5, { lum: .08 }); A.poly([[32, 11 + y], [25, 8.6 + y], [23, 14 + y], [30, 17 + y]], S5); // bahu batu
+    A.poly([[11, 4 + y], [14, 1.6 + y], [22, 1.6 + y], [25, 4 + y], [25, 11 + y], [22, 13 + y], [14, 13 + y], [11, 11 + y]], S5, { lum: .05 });
+    A.p(12, 6 + y, 12, 1, S5[0]); for (const x of [13, 20]) { A.p(x, 7 + y, 3, 2, C.r); A.p(x + 1, 7 + y, 1, 1, C.y); } A.p(14, 11 + y, 8, 1, S5[0]); for (let i = 0; i < 4; i++) A.p(14 + i * 2, 10 + y, 1, 1, S5[4]);
+    for (const [x0, y0, x1, y1] of [[9, 19, 12, 22], [12, 22, 11, 25], [25, 15, 27, 19], [22, 3, 20, 5]]) A.ln(x0, y0 + y, x1, y1 + y, y ? C.o : C.r); // retakan menyala
+    for (let i = 0; i < 9; i++) { A.p(7 + i, 15 + y + (i >> 1), 1, 1, i % 2 ? RP.gold[2] : RP.gold[4]); A.p(28 - i, 15 + y + (i >> 1), 1, 1, i % 2 ? RP.gold[1] : RP.gold[3]); } // rantai
+    A.limb([[15, 18 + y], [15, 15 + y], [16.4, 13.8 + y], [19.6, 13.8 + y], [21, 15 + y], [21, 18 + y]], 1.1, 1.1, RP.steel); A.box(12.4, 17.6 + y, 11.2, 8, RP.gold); A.p(17, 20 + y, 2, 2, C.k); A.p(17, 22 + y, 2, 2, C.k); A.p(16, 20 + y, 4, 1, C.k);
+    A.p(8, 10 + y, 2, 1, '#4c8a4c'); A.p(27, 11 + y, 2, 1, '#4c8a4c'); // lumut
   });
 }
 function warden(f) {
-  return spr(32, 32, R => {
-    R(10, 23, 5, 6, C.dgr); R(17, 23, 5, 6, C.dgr); R(9, 28, 6, 2, '#262b44'); R(17, 28, 6, 2, '#262b44');
-    R(8, 11, 16, 13, C.r); R(10, 12, 12, 10, '#7a2234'); R(15, 12, 2, 10, C.o);
-    R(6, 10, 6, 4, C.o); R(20, 10, 6, 4, C.o);
-    R(11, 2, 10, 9, C.dgr); R(12, 3, 8, 1, C.gr); R(13, 6, 6, 1, f ? C.y : C.o);
-    R(14, 1, 4, 2, C.o); R(15, 1, 2, 1, C.y);
-    R(1, 11, 8, 12, C.o); R(2, 12, 6, 10, C.r); R(4, 14, 2, 6, C.y); R(3, 16, 4, 2, C.y);
-    R(27, 3, 2, 19, C.lgr); R(27, 3, 1, 19, C.w); R(25, 21, 6, 2, C.y); R(27, 23, 2, 3, C.br);
+  const a = ph4(f), y = f % 2, R5 = RP.red, O5 = ['#5c1c10', '#a8401c', '#ef7d57', '#ffb860', '#fff4c8'], D5 = ['#0e0f1c', '#22263e', '#3a4466', '#5f7396', '#a8c0d4'];
+  return art(48, 48, A => {
+    A.poly([[13, 14 + y], [35, 14 + y], [41 + a, 42], [35 + a, 45], [29 + a, 42], [24 + a, 45], [18 + a, 42], [12 + a, 45], [7 + a, 42]], ramp5('#7a2234')); // jubah
+    for (const x of [18, 30]) { A.box(x - 3.4, 32, 7, 10, D5); A.box(x - 4.4, 40, 9, 5.4, D5); A.p(x - 2, 34, 3, 2, C.o); A.p(x - 4, 41, 8, 1, D5[4]); }
+    A.poly([[14, 16 + y], [34, 16 + y], [33, 28 + y], [31, 35 + y], [17, 35 + y], [15, 28 + y]], R5);
+    for (let j = 0; j < 5; j++) { A.on(15, 19 + j * 3 + y, 19, 1, R5[1]); for (let i = 0; i < 4; i++) A.on(16 + i * 5 + (j % 2) * 2, 17 + j * 3 + y, 1, 2, R5[1]); } // zirah bata
+    A.poly([[19, 34 + y], [29, 34 + y], [27, 40 + y], [24, 42 + y], [21, 40 + y]], RP.gold); A.ell(24, 23 + y, 4, 4, ['#7a1c10', '#c84020', '#ffa040', '#ffe080', '#ffffff']); // inti api
+    A.limb([[36, 20 + y], [39, 28 + y]], 3.2, 2.6, D5); A.ell(12, 17 + y, 5.4, 4.6, O5); A.ell(36, 17 + y, 5.4, 4.6, O5); A.poly([[33, 15 + y], [40, 13 + y], [43, 7 + y]], RP.gold); A.poly([[8, 13 + y], [15, 15 + y], [5, 7 + y]], RP.gold);
+    A.poly([[18, 6 + y], [22, 3 + y], [26, 3 + y], [30, 6 + y], [31, 13 + y], [27, 17 + y], [21, 17 + y], [17, 13 + y]], D5); A.p(18, 9 + y, 12, 2, '#0a0610'); A.p(19, 9 + y, 4, 2, f % 2 ? C.y : C.o); A.p(25, 9 + y, 4, 2, f % 2 ? C.y : C.o); A.p(23, 5 + y, 2, 11, RP.gold[3]); for (const x of [20, 22, 25, 27]) A.p(x, 13 + y, 1, 2, '#0a0610');
+    A.poly([[20, 4 + y], [18, 1 + (f + 1) % 2], [22, 2 + y], [24 + a, 0], [26, 2 + y], [30, 1 + f % 2], [28, 4 + y]], O5); // jambul api
+    A.poly([[41, 4], [44, 1], [46, 5], [45, 28], [41, 28]], RP.steel); A.ln(43, 5, 43, 26, C.o); A.p(43, 8, 1, 3, C.y); A.p(43, 16, 1, 3, C.y); A.box(37.4, 27, 10, 3, RP.gold); A.box(41.4, 30, 3.4, 6, RP.wood); A.ell(42, 31.6, 2.6, 2.4, D5); // pedang
+    A.poly([[2, 16 + y], [11, 13 + y], [20, 16 + y], [20, 29 + y], [11, 38 + y], [2, 29 + y]], O5); A.poly([[4, 18 + y], [11, 15.4 + y], [18, 18 + y], [18, 28 + y], [11, 35 + y], [4, 28 + y]], R5); // perisai
+    A.poly([[11, 18 + y], [15, 24 + y], [14, 29 + y], [11, 31 + y], [8, 29 + y], [7, 25 + y], [9.6, 23 + y]], O5); A.p(10, 27 + y, 2, 3, C.w);
   });
 }
 
-
-// ---------------- MINI BOSS DUNGEON (32x32) ----------------
+// ---------------- MINI BOSS DUNGEON (48x48) ----------------
+const crown = (A, x, y, w, h = 7) => { // mahkota emas berpermata
+  A.poly([[x - w, y], [x - w - 1, y - h], [x - w * .45, y - h * .5], [x, y - h - 2], [x + w * .45, y - h * .5], [x + w + 1, y - h], [x + w, y]], RP.gold);
+  A.on(x - w, y - 2, w * 2, 1, RP.gold[1]); A.p(x - 1, y - 4, 2, 2, C.r); A.p(x - 1, y - 4, 1, 1, '#ffb090'); A.p(x - w + 1, y - 3, 1, 1, C.c); A.p(x + w - 2, y - 3, 1, 1, C.c);
+};
 function wormking(f) { // cacing raksasa bermahkota
-  return spr(32, 32, R => {
-    for (let i = 0; i < 4; i++) {
-      const x = 1 + i * 5, y = 16 + Math.round(Math.sin(i * 1.2 + f * Math.PI) * 2);
-      R(x, y, 8, 9, i % 2 ? C.o : C.r); R(x + 1, y, 6, 2, '#ff9f7a'); R(x + 2, y + 8, 4, 1, '#7a2234');
-      R(x + 3, y + 3, 2, 2, C.y);
-    }
-    const hy = 10 + Math.round(Math.sin(4.8 + f * Math.PI) * 2);
-    R(19, hy, 12, 12, C.o); R(20, hy, 10, 2, '#ff9f7a'); R(19, hy + 10, 12, 2, C.r);
-    R(24, hy + 3, 4, 4, C.w); R(26, hy + 4, 2, 2, C.k); R(21, hy + 3, 2, 2, C.w); R(22, hy + 4, 1, 1, C.k);
-    R(21, hy + 8, 9, 2, C.k); for (let i = 0; i < 4; i++) R(22 + i * 2, hy + 8, 1, 1, C.w);
-    R(20, hy - 4, 10, 3, C.y); R(20, hy - 6, 2, 2, C.y); R(24, hy - 7, 2, 3, C.y); R(28, hy - 6, 2, 2, C.y); R(25, hy - 3, 1, 1, C.r);
+  const O = ['#4a1220', '#8e2a34', '#cc4c44', '#ef7d57', '#ffc48a'], O2 = ['#3a1030', '#6a1c40', '#9a3050', '#c84a5c', '#ff9f7a'], bl = ['#7a4030', '#b8704c', '#e8ae82', '#f8cfa4', '#ffe8cc'];
+  return art(48, 48, A => {
+    const P = i => i < 5 ? [5 + i * 5.4, 37 + Math.sin(i * 1.1 + f * Math.PI / 2) * 2.4] : [29 + (i - 5) * 1.6, 33 - (i - 5) * 6];
+    for (let i = 0; i < 7; i++) { const [x, y] = P(i), r = 4.2 + i * .62; A.poly([[x - 5, y - r + 3], [x - 4, y - r - 4], [x + 1, y - r + 1.4]], RP.gold); A.ell(x, y, r, r, i % 2 ? O : O2); A.ell(x + 1.4, y + r * .5, r * .6, r * .36, bl, { sep: false }); A.p(x - 1, y - 1, 2, 2, f % 2 ? C.y : C.o); }
+    const y = 17 + ph4(f), x = 34;
+    A.ell(x, y, 10.4, 9.6, O); A.p(x - 6, y - 7, 6, 1, O[4]);
+    A.ell(x + 4, y - 1.6, 3.8, 3.6, ['#8a9ab4', '#c8d4e0', '#ffffff', '#ffffff', '#ffffff']); A.p(x + 4, y - 3, 3, 3, C.r); A.p(x + 5, y - 2, 2, 2, C.k); A.ell(x - 4, y - 1.4, 2.6, 2.6, ['#8a9ab4', '#c8d4e0', '#ffffff', '#ffffff', '#ffffff']); A.p(x - 4, y - 2, 2, 2, C.k); A.p(x, y - 6, 8, 1, O[0]); A.p(x - 7, y - 5, 4, 1, O[0]);
+    A.poly([[x - 5, y + 3], [x + 10, y + 2], [x + 8, y + 8], [x - 2, y + 8.6]], ['#1a0410', '#2a0818', '#4a1020', '#4a1020', '#6a1828']); for (let i = 0; i < 6; i++) { A.p(x - 4 + i * 2.4, y + 3, 1, 2, C.w); if (i % 2) A.p(x - 3 + i * 2, y + 6, 1, 2, C.w); }
+    A.limb([[x + 8, y + 4], [x + 12, y + 7], [x + 10, y + 11]], 1.8, .8, RP.gold); A.limb([[x - 5, y + 6], [x - 6, y + 10], [x - 2, y + 12]], 1.8, .8, RP.gold);
+    crown(A, x, y - 7, 7);
   });
 }
 function crystalroot(f) { // bayangan rootkit berbalut kristal hash
-  return spr(32, 32, R => {
-    const p = C.pu, pd = '#2a1030';
-    R(9, 4, 14, 2, p); R(7, 6, 18, 2, p); R(5, 8, 22, 16, p); R(4, 12, 24, 10, p);
-    for (let i = 0; i < 6; i++) R(5 + i * 4, 24, 3, ((i + f) % 2) ? 5 : 3, p);
-    R(8, 9, 16, 11, pd); R(10, 12, 4, 2, C.c); R(18, 12, 4, 2, C.c); R(11, 12, 1, 1, C.w); R(19, 12, 1, 1, C.w);
-    R(12, 17, 8, 1, '#120814');
-    const cr = (x, y, h, c, l) => { R(x, y, 3, h, c); R(x, y, 1, h, l); R(x + 1, y - 1, 1, 1, l); };
-    cr(3, 4 - f, 9, C.vio, C.lvio); cr(26, 3 + f, 10, C.lb, C.c); cr(14, -0 + f, 6, C.lvio, C.w); cr(1, 15, 6, C.lb, C.c); cr(28, 15, 6, C.vio, C.lvio);
-  }, '#120814');
+  const V = ['#150820', '#30144a', '#54267a', '#8444b0', '#c890f0'], a = ph4(f), K1 = ['#1c3a7a', '#2a6ac8', '#41a6f6', '#8ceeff', '#ffffff'], K2 = ['#3a1a6a', '#6a3ab0', '#9d65d8', '#d4a8ff', '#ffffff'];
+  const shard = (A, x, y, w, h, t, rp) => { A.poly([[x - w, y], [x - w + t * .5, y - h * .7], [x + t, y - h], [x + w + t * .5, y - h * .62], [x + w, y]], rp); A.ln(x, y - 1, x + t * .8, y - h * .8, rp[4]); };
+  return art(48, 48, A => {
+    shard(A, 9, 26, 3.4, 20, -5, K2); shard(A, 39, 26, 3.4, 21, 5, K1); shard(A, 15, 16, 3, 13, -3, K1); shard(A, 33, 16, 3, 13, 3, K2);
+    const P = [[10, 22], [13, 10], [24, 5], [35, 10], [38, 22], [43 + a, 36]]; for (let i = 9; i >= 0; i--) P.push([5 - a + i * 4.2, i % 2 ? 45.6 : 38 + ((i / 2 + f) % 2) * 2.4]);
+    A.poly(P, V); for (const x of [14, 20, 28, 34]) A.ln(x, 28, x + (x - 24) * .3 + a, 40, V[1]);
+    A.limb([[11, 23], [5, 29 + a]], 3.4, 2.4, V); A.limb([[37, 23], [43, 29 - a]], 3.4, 2.4, V);
+    for (const [x, y] of [[3, 31 + a], [41, 31 - a]]) for (let i = 0; i < 4; i++) A.poly([[x + i * 1.7 - 1, y], [x + i * 1.7 + .8, y], [x + i * 1.7 - .4, y + 5]], K1);
+    A.ell(24, 17, 9, 8.6, ['#05010a', '#05010a', '#0c0418', '#140822', '#140822'], { sep: V[4] });
+    for (const x of [17, 26]) { A.p(x, 15, 5, 3, C.c); A.p(x + 1, 15, 2, 1, C.w); A.p(x + (x < 20 ? 0 : 4), 14, 1, 1, C.c); A.p(x + 2, 18, 1, 3, '#2a8ac8'); } for (let i = 0; i < 6; i++) A.p(19 + i * 2, 22 + (i + f) % 2, 1, 2, '#8ceeff');
+    shard(A, 24, 9, 2.6, 9, 0, K2); shard(A, 19, 9, 1.8, 6, -2, K1); shard(A, 29, 9, 1.8, 6, 2, K1);
+    A.poly([[24, 26], [28, 31], [24, 37], [20, 31]], K1); A.p(23, 29, 1, 3, C.w); for (const [x, y] of [[12, 34], [35, 33]]) shard(A, x, y, 2, 7, x < 24 ? -2 : 2, K2);
+    A.p(6, 10 + a, 1, 1, C.w); A.p(42, 8 - a, 1, 1, C.w);
+  }, '#0a0414');
 }
 function phishqueen(f) { // katak ratu dengan mahkota & umpan kail
-  return spr(32, 32, R => {
-    const y0 = f ? -1 : 0, b = C.dg, bl = '#9fd8c8', bd = '#164a4f';
-    R(5, 15 + y0, 22, 12, b); R(7, 13 + y0, 18, 2, b); R(3, 19 + y0, 26, 8, b); R(9, 19 + y0, 14, 8, bl); R(3, 26, 26, 2, bd);
-    R(6, 9 + y0, 7, 7, b); R(19, 9 + y0, 7, 7, b); R(8, 11 + y0, 3, 3, C.w); R(21, 11 + y0, 3, 3, C.w); R(9, 12 + y0, 2, 2, C.k); R(22, 12 + y0, 2, 2, C.k);
-    R(10, 17 + y0, 12, 1, C.k); R(4, 28, 6, 2, b); R(22, 28, 6, 2, b);
-    R(10, 5 + y0, 12, 3, C.y); R(10, 3 + y0, 2, 2, C.y); R(15, 2 + y0, 2, 3, C.y); R(20, 3 + y0, 2, 2, C.y); R(15, 6 + y0, 2, 1, C.r);
-    R(26, 4 + y0, 1, 12, C.lgr); R(26, 3 + y0, 5, 1, C.lgr); R(30, 4 + y0, 1, 3, C.lgr); R(29, 7 + y0, 3, 3, f ? C.o : C.y); R(30, 8 + y0, 1, 1, C.w);
+  const T5 = ['#0a2c38', '#14525e', '#227a80', '#46b49c', '#a8f0c4'], q = Math.max(0, ph4(f)) * 1.6, a = f % 2;
+  return art(48, 48, A => {
+    A.poly([[8, 24 - q], [40, 24 - q], [46, 44], [2, 44]], ramp5('#8a2c6a')); A.on(2, 42, 44, 1, C.y); // jubah ratu
+    for (const k of [-1, 1]) { A.ell(24 + k * 14, 36, 7, 6.6, T5); A.poly([[24 + k * 9, 40], [24 + k * 19, 40], [24 + k * 22, 45.4], [24 + k * 8, 45.4]], T5); for (let i = 0; i < 3; i++) A.p(24 + k * (12 + i * 3), 44, 1, 1, T5[4]); }
+    A.ell(24, 31 - q, 15.4, 12.6 + q * .4, T5); A.ell(24, 36 - q, 10.6, 7.4, ['#4c8a7c', '#7cc0a4', '#b8e8c4', '#dcf8dc', '#ffffff'], { sep: false }); for (let i = 0; i < 3; i++) A.ln(17 + i, 34 + i * 3 - q, 31 - i, 34 + i * 3 - q, '#8ccca8');
+    for (const x of [14, 34]) { A.ell(x, 18 - q, 5.4, 5.4, T5); A.ell(x, 18 - q, 3.5, 3.5, ['#a06a1c', '#e0a838', '#ffcd75', '#ffe8a8', '#ffffff']); A.p(x - 1, 15 - q, 2, 6, C.k); A.p(x - 2, 16 - q, 1, 1, C.w); A.p(x - 4, 14 - q, 9, 1, '#c84a9a'); A.p(x + (x < 24 ? -6 : 5), 13 - q, 2, 1, C.k); A.p(x + (x < 24 ? -5 : 4), 14 - q, 2, 1, C.k); }
+    A.ln(12, 27 - q, 36, 27 - q, T5[0]); A.ln(12, 28 - q, 36, 28 - q, '#c83a5a'); A.p(11, 26 - q, 1, 2, T5[0]); A.p(36, 26 - q, 1, 2, T5[0]); for (const x of [15, 20, 27, 32]) A.p(x, 28 - q, 1, 2, C.w);
+    for (const [x, y] of [[11, 31], [13, 35], [35, 32], [37, 35], [24, 21]]) A.p(x, y - q, 2, 1, T5[4]);
+    A.on(14, 40 - q, 20, 1, C.y); A.p(23, 39 - q, 2, 3, C.c); crown(A, 24, 17 - q, 5.4, 7);
+    A.limb([[40, 34], [42, 12], [38, 4], [44, 3]], 1.1, .7, RP.wood); A.ln(44, 3, 44, 11 + a, C.lgr); A.ell(43.4, 14 + a, 3, 3, ['#7a3c10', '#c86a20', '#ffa040', '#ffe080', '#ffffff']); A.ln(44, 17 + a, 42, 19 + a, C.lgr); // tongkat pancing
   });
 }
 function ransomlord(f) { // golem emas dengan gembok raksasa di dada
-  return spr(32, 32, R => {
-    const a = f ? 1 : 0, s = '#8a7a52', sd = '#5c5034', sl = C.y;
-    R(8, 24, 6, 6, sd); R(18, 24, 6, 6, sd); R(7, 29, 8, 2, C.k); R(17, 29, 8, 2, C.k);
-    R(5, 11, 22, 14, s); R(5, 23, 22, 2, sd); R(6, 11, 20, 1, sl);
-    R(0, 12 + a, 5, 11, s); R(27, 12 + a, 5, 11, s); R(0, 21 + a, 5, 3, sd); R(27, 21 + a, 5, 3, sd); R(0, 12 + a, 5, 1, sl); R(27, 12 + a, 5, 1, sl);
-    R(9, 2, 14, 9, s); R(10, 2, 12, 1, sl); R(11, 5, 3, 3, C.r); R(18, 5, 3, 3, C.r); R(12, 6, 1, 1, f ? C.y : C.o); R(19, 6, 1, 1, f ? C.y : C.o); R(12, 9, 8, 1, C.k);
-    R(12, 13, 8, 3, C.lgr); R(13, 14, 6, 2, C.k); R(11, 16, 10, 8, C.y); R(11, 16, 10, 1, C.w); R(15, 18, 2, 3, C.k); R(14, 18, 4, 1, C.k);
-    R(7, 13, 2, 2, C.r); R(23, 13, 2, 2, C.r);
+  const G5 = ['#2c2010', '#5c4420', '#947238', '#d0a850', '#ffe8a0'], D5 = ['#0e0f1c', '#22263e', '#3a4466', '#5f7396', '#a8c0d4'], a = ph4(f) * 1.6, y = f % 2, hot = f % 2 ? C.y : C.o;
+  return art(48, 48, A => {
+    A.poly([[10, 14 + y], [38, 14 + y], [44 + a, 42], [36, 45], [12, 45], [4 + a, 42]], ramp5('#5d1c3a'));
+    for (const x of [17, 31]) { A.box(x - 4.6, 33, 9, 9, G5, { lum: -.1 }); A.box(x - 6, 40, 12, 5.4, D5); A.p(x - 5, 41, 10, 1, D5[4]); }
+    A.limb([[9, 20 + y], [5.6, 30 + a]], 4.6, 3.8, G5); A.limb([[39, 20 + y], [42.4, 30 - a]], 4.6, 3.8, G5); A.ell(6, 35 + a, 5, 4.6, D5); A.ell(42, 35 - a, 5, 4.6, D5); for (const [x, k] of [[3, a], [39, -a]]) for (let i = 0; i < 3; i++) A.p(x + i * 2.4, 37 + k, 1, 3, C.y);
+    A.poly([[10, 15 + y], [38, 15 + y], [40, 24 + y], [34, 37 + y], [14, 37 + y], [8, 24 + y]], G5);
+    for (const k of [-1, 1]) { A.ell(24 + k * 15, 17 + y, 6.6, 5.6, D5); for (const d of [-3, 1, 5]) A.poly([[24 + k * (15 + d) - 1.6, 13 + y], [24 + k * (15 + d) + 1.6, 13 + y], [24 + k * (16 + d * 1.4), 6 + y + Math.abs(d)]], RP.steel); }
+    A.poly([[16, 6 + y], [19, 3 + y], [29, 3 + y], [32, 6 + y], [31, 14 + y], [28, 18 + y], [20, 18 + y], [17, 14 + y]], D5); A.poly([[17, 6 + y], [12, 1 + y], [11, 8 + y], [17, 10 + y]], RP.steel); A.poly([[31, 6 + y], [36, 1 + y], [37, 8 + y], [31, 10 + y]], RP.steel);
+    A.poly([[18, 9 + y], [23, 11 + y], [22, 13 + y], [18, 12 + y]], ['#7a1020', '#b13e53', hot, C.y, C.w], { sep: '#0a0610' }); A.poly([[30, 9 + y], [25, 11 + y], [26, 13 + y], [30, 12 + y]], ['#7a1020', '#b13e53', hot, C.y, C.w], { sep: '#0a0610' }); for (let i = 0; i < 4; i++) A.p(20 + i * 2.3, 15 + y, 1, 2, hot); A.p(23, 4 + y, 2, 5, C.y);
+    for (let i = 0; i < 13; i++) { const c = i % 2 ? RP.steel[2] : RP.steel[4]; A.p(11 + i, 20 + (i >> 1) + y, 2, 1, c); A.p(35 - i, 20 + (i >> 1) + y, 2, 1, c); } // rantai
+    A.limb([[19, 24 + y], [19, 21 + y], [21, 19 + y], [27, 19 + y], [29, 21 + y], [29, 24 + y]], 1.7, 1.7, RP.steel); A.box(15.4, 23.6 + y, 17.2, 12.4, RP.gold); A.p(16, 25 + y, 16, 1, '#fff4c8'); A.ell(24, 28.4 + y, 2.6, 2.4, ['#1a0410', '#1a0410', '#4a1020', hot, hot]); A.poly([[23, 29 + y], [25, 29 + y], [26, 34 + y], [22, 34 + y]], ['#1a0410', '#1a0410', '#2a0818', '#2a0818', '#4a1020'], { sep: false }); for (const [x, yy] of [[16, 34], [31, 34], [16, 26], [31, 26]]) A.p(x, yy + y, 1, 1, RP.gold[0]);
+    for (const [p, q, r, s] of [[11, 27, 14, 31], [36, 26, 34, 32]]) A.ln(p, q + y, r, s + y, hot);
   });
 }
 
@@ -719,10 +894,11 @@ function swordIcons() {
       extra: R => { R(1, 1, 1, 1, C.lvio); R(3, 3, 1, 1, C.vio); R(14, 4, 1, 1, C.vio); } }),
   };
 }
+function headIcon(c) { const o = mkCanvas(16, 16); o.getContext('2d').drawImage(c, -4, -1); return o; } // potret kepala 16x16 dari sprite NPC
 function itemIcons() {
   const paper = (R, line) => { R(3, 1, 10, 14, C.w); R(10, 1, 3, 3, C.lgr); R(5, 5, 6, 1, line); R(5, 8, 6, 1, line); R(5, 11, 4, 1, line); };
   return {
-    john: SPR.npc.john,
+    john: headIcon(SPR.npc.john),
     txt: spr(16, 16, R => paper(R, C.gr)),
     txt2: spr(16, 16, R => paper(R, C.lb)),
     py: spr(16, 16, R => { R(3, 1, 10, 14, C.w); R(10, 1, 3, 3, C.lgr); R(5, 5, 4, 4, C.b); R(7, 8, 4, 4, C.y); R(6, 6, 1, 1, C.w); R(9, 10, 1, 1, C.w); }),
@@ -1013,7 +1189,8 @@ const ARMOR_EMB_BIG = {
   hon: (R, x, y) => { R(x + 1, y, 2, 1, C.y); R(x, y + 1, 4, 2, C.y); R(x + 1, y + 3, 2, 1, C.y); R(x + 1, y + 1, 2, 2, '#b07820'); R(x + 1, y + 1, 1, 1, '#fff1b0'); },
   qt: (R, x, y) => { R(x, y, 1, 1, C.y); R(x + 3, y, 1, 1, C.y); R(x, y + 3, 1, 1, C.y); R(x + 3, y + 3, 1, 1, C.y); R(x + 1, y + 1, 2, 2, C.c); R(x + 1, y + 1, 1, 1, C.w); R(x + 2, y, 1, 1, '#ef7d57'); R(x + 1, y + 3, 1, 1, '#ef7d57'); },
 };
-for (const k in ARMOR_PAL) ARMOR_PAL[k].emb = ARMOR_EMB[k];
+const ARMOR_CAPE = { av: ramp5('#1f8a5a'), enc: ramp5('#3a4a7a'), hon: ramp5('#b13e53'), qt: ['#1c0a3a', '#3a1a7a', '#5a3ac8', '#41a6f6', '#a8f8ff'] };
+for (const k in ARMOR_PAL) { ARMOR_PAL[k].id = k; ARMOR_PAL[k].emb = ARMOR_EMB[k]; ARMOR_PAL[k].cape = ARMOR_CAPE[k]; }
 const twinkle = R => { R(13, 0, 1, 3, C.w); R(12, 1, 3, 1, C.w); }; // kilau Mythic
 // helm ksatria: kubah berkilau, jambul tengah, pelindung pipi, celah visor bercahaya
 function helmIcon(P) {
@@ -1077,7 +1254,7 @@ function playerLook(helm, body, legs) {
   const key = (helm || '-') + '|' + (body || '-') + '|' + (legs || '-');
   if (LOOK_CACHE[key]) return LOOK_CACHE[key];
   const look = { helm: helm && ARMOR_PAL[helm], body: body && ARMOR_PAL[body], legs: legs && ARMOR_PAL[legs] }, o = {};
-  for (const d of ['down', 'up', 'side']) o[d] = [0, 1, 2].map(s => playerFrame(d, s, look));
+  for (const d of ['down', 'up', 'side']) o[d] = FRAMES.map((_, s) => playerFrame(d, s, look));
   o.right = o.side; o.left = o.side.map(flipH);
   return LOOK_CACHE[key] = o;
 }
@@ -1086,26 +1263,28 @@ const SPR = {};
 const TIMG = {};
 function buildSprites() {
   SPR.player = {};
-  for (const d of ['down', 'up', 'side']) SPR.player[d] = [0, 1, 2].map(s => playerFrame(d, s));
+  for (const d of ['down', 'up', 'side']) SPR.player[d] = FRAMES.map((_, s) => playerFrame(d, s));
   SPR.player.right = SPR.player.side;
   SPR.player.left = SPR.player.side.map(flipH);
 
-  SPR.npc = {
-    sensei: person({ shirt: C.pu, trim: C.y, robe: true, side: C.w, beard: C.w, band: C.r, staff: true }),
-    proxy: person({ shirt: C.o, shirtL: C.y, pants: C.dbr, hair: C.dbr, hat: C.dgr }),
-    ani: person({ shirt: C.dg, shirtL: C.c, pants: C.dgr, hair: C.k, long: true, glasses: true }),
-    bit: person({ shirt: C.r, shirtL: C.o, pants: C.db, hair: C.br }),
-    byte: person({ shirt: C.b, shirtL: C.lb, pants: C.dgr, hair: C.y }),
-    john: person({ shirt: '#262b44', shirtL: C.dgr, pants: C.dgr, hair: C.dbr, tophat: '#2e2440', scarf: C.r, mustache: C.dbr, monocle: true }),
-    author: authorReal(),
+  // semua frame NPC (0-1 diam, 2-5 jalan, 6-7 menyerang); SPR.npc = frame diam untuk potret & cutscene
+  SPR.npcF = {
+    sensei: person({ coat: ramp5('#6a2f7a'), trim: C.y, robe: true, bald: RP.steel, beard: ['#7a86a0', '#a8b8cc', '#d8e4ec', '#f4f4f4', '#ffffff'], band: C.r, staff: true, brow: '#e8f0f4' }),
+    proxy: person({ coat: ramp5(C.o), pants: ramp5(C.dbr), hair: ramp5(C.dbr), hat: ramp5(C.gr), scarf: ramp5(C.g), boot: RP.wood, cape: ramp5(C.br), belt: C.dbr }),
+    ani: person({ coat: ramp5(C.dg), pants: RP.pants, hair: ramp5('#3a3050'), long: true, glasses: true, cape: ramp5('#4cb8c8') }),
+    bit: person({ coat: ramp5(C.r), pants: ramp5(C.db), hair: ramp5(C.br), scarf: ramp5(C.y), boot: RP.wood }),
+    byte: person({ coat: ramp5(C.b), pants: RP.pants, hair: ramp5('#e8b050'), belt: C.w, eye: C.b }),
+    john: person({ coat: ramp5('#3c3a5e'), pants: RP.pants, boot: RP.glove, glove: ramp5('#f4f4f4'), hair: ramp5(C.dbr), tophat: ramp5('#4a3a68'), scarf: ramp5(C.r), cape: ramp5('#3a2050'), mustache: C.dbr, monocle: true }),
+    author: [authorReal()],
   };
+  SPR.npc = {}; for (const k in SPR.npcF) SPR.npc[k] = SPR.npcF[k][0];
   SPR.kali = { r: [0, 1, 2, 3].map(kaliDragon) }; SPR.kali.l = SPR.kali.r.map(flipH);
   SPR.badge = { kali: kaliBadge() };
   SPR.hydra = [hydraHead(false), hydraHead(true)];
 
-  const mk = fn => { const a = [fn(0), fn(1)]; return { r: a, l: a.map(flipH) }; };
+  const mk = fn => { const a = [0, 1, 2, 3].map(fn); return { r: a, l: a.map(flipH) }; };
   SPR.mon = { slime: mk(slime), worm: mk(worm), bug: mk(bug), shade: mk(shade), frog: mk(frog), trojan: mk(trojan), golem: mk(golem), warden: mk(warden),
-    wormking: mk(wormking), crystalroot: mk(crystalroot), phishqueen: mk(phishqueen), ransomlord: mk(ransomlord), author: mk(authorBoss) };
+    wormking: mk(wormking), crystalroot: mk(crystalroot), phishqueen: mk(phishqueen), ransomlord: mk(ransomlord), author: mk(f => authorBoss(f >> 1)) };
   SPR.monW = {};
   for (const k in SPR.mon) SPR.monW[k] = { r: SPR.mon[k].r.map(whiteOf), l: SPR.mon[k].l.map(whiteOf) };
   SPR.item = armorIcons(itemIcons());

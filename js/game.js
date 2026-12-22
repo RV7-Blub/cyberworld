@@ -5,7 +5,7 @@
 //  skill tools, inventory, party John the Ripper + clue, Locked Box.
 // ============================================================
 
-buildSprites();
+buildSprites(); warmFx();
 buildTiles();
 let W = genWorld(); // dunia aktif: overworld atau dungeon yang sedang dimasuki
 bakeWorld(W);
@@ -149,7 +149,7 @@ for (const [n, slot, set, def, cd, fx] of ARMOR_LIST) {
 }
 const EQ_NAME = Object.fromEntries(EQ_SLOTS);
 const playerSpr = () => { const e = G.equip, st = n => n && ARMOR[n].set; return playerLook(st(e.helm), st(e.badan), st(e.celana)); };
-function refreshAvatar() { const c = $('avaCv'); if (!c) return; const g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height); g.drawImage(playerSpr().down[0], 0, 0); }
+function refreshAvatar() { const c = $('avaCv'); if (!c) return; const g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height); g.drawImage(playerSpr().down[0], 0, 0); } // kanvas 24x24: potret kepala & badan
 const armorDef = () => Object.values(G.equip).reduce((s, n) => s + (n && ARMOR[n].def || 0), 0);
 function setBonus() { // set lengkap = helm, badan, celana dari set yang sama
   const s = G.equip.helm && ARMOR[G.equip.helm].set;
@@ -396,6 +396,7 @@ function showNew() {
   setTimeout(() => { el.classList.remove('show'); setTimeout(showNew, 350); }, 3500);
 }
 function flash(red) { const f = $('flash'); f.className = red ? 'red' : ''; void f.offsetWidth; f.classList.add('go'); }
+const bounceText = () => { const t = G.texts[G.texts.length - 1]; t.num = true; t.y0 = t.y; t.vy = -62; t.vx = (Math.random() - .5) * 36; }; // angka damage memantul
 function floatText(x, y, s, col) { G.texts.push({ x, y, s, col, life: .9 }); }
 function burst(x, y, cols, n = 14, sp = 60) {
   for (let i = 0; i < n; i++) {
@@ -620,12 +621,12 @@ function johnStrike(m) {
   const ox = JF.x, oy = JF.y - 7, cx = ox + dx * 10, cy = oy + dy * 10;
   JF.cd = g.cd; JF.swing = { t: 0, dur: .22, a: Math.atan2(dy, dx) }; JF.face = dx < 0 ? -1 : 1;
   const tier = g.tier || 'common', big = tier === 'epic' || tier === 'mythic';
-  G.fx.push({ k: 'arc', x: ox, y: oy, a: Math.atan2(dy, dx), max: 8 + g.rad * .22, col: g.col, t: 0, dur: .2, glow: g.name && big ? TIERS[tier].col : null });
+  G.fx.push({ k: 'arc', x: ox, y: oy, a: Math.atan2(dy, dx), r: g.name ? 0 : 17, col: g.col, t: 0, dur: .26, tier, el: g.pas, seed: Math.random() * 999 | 0 });
   const crit = g.crit && Math.random() < g.crit;
   let hits = 0;
   for (const mm of liveMons()) if (Math.hypot(mm.x - cx, mm.y - 7 - cy) < g.rad && hurt(mm, g.dmg, g.name || 'john-fist', crit, false, JF)) hits++;
-  if (crit && hits) floatText(JF.x, JF.y - 28, 'CRITICAL!', TIERS[tier].col);
-  if (g.cpuHit && hits) { G.cpu = Math.min(maxCPU(), G.cpu + g.cpuHit * hits); floatText(G.p.x + 10, G.p.y - 18, `+${g.cpuHit * hits} CPU`, C.c); }
+  if (crit && hits) floatText(JF.x, JF.y - 40, 'CRITICAL!', TIERS[tier].col);
+  if (g.cpuHit && hits) { G.cpu = Math.min(maxCPU(), G.cpu + g.cpuHit * hits); floatText(G.p.x + 10, G.p.y - 30, `+${g.cpuHit * hits} CPU`, C.c); }
   if (g.wave) G.shots.push({ x: ox + dx * 12, y: oy + dy * 12, vx: dx * 260, vy: dy * 260, left: 60, dmg: g.dmg * .5, col: g.col, size: 3, tool: g.name, wave: Math.atan2(dy, dx) });
   beep(g.name ? 640 : 330, .05, g.name ? 'sawtooth' : 'square', .025);
 }
@@ -686,25 +687,26 @@ function updJohn(dt) {
 }
 function drawJohnFighter(L, b, cx, cy) {
   const J = JF, k = J.out ? Math.max(0, 1 - J.out / .3) : Math.min(1, J.t / .3);
-  const img = J.face < 0 ? (drawJohnFighter.l = drawJohnFighter.l || flipH(SPR.npc.john)) : SPR.npc.john;
-  const bob = J.moving && Math.floor(J.anim * 8) % 2 ? -1 : 0, g = G.johnWeapon && GEAR[G.johnWeapon];
+  const fr = J.swing ? FR_ATK + (J.swing.t > J.swing.dur * .4 ? 1 : 0) : J.moving ? FR_WALK + Math.floor(J.anim * 8) % 4 : Math.floor(J.anim * 1.6) % 2;
+  const img = (J.face < 0 ? (drawJohnFighter.l = drawJohnFighter.l || SPR.npcF.john.map(flipH)) : SPR.npcF.john)[fr];
+  const bob = FRAMES[fr].bob, g = G.johnWeapon && GEAR[G.johnWeapon];
   L.push({ y: J.y + .3, f: () => {
-    b.globalAlpha = k; shadow(Math.round(J.x - cx), Math.round(J.y + 1 - cy), 10);
+    b.globalAlpha = k; shadow(Math.round(J.x - cx), Math.round(J.y + 1 - cy), 14);
     if (J.hit > 0) b.globalAlpha = k * .5;
-    b.drawImage(img, Math.round(J.x - 8 - cx), Math.round(J.y - 15 + bob - cy));
+    b.drawImage(img, Math.round(J.x - 12 - cx), Math.round(J.y - 28 - cy));
     b.globalAlpha = k;
     if (J.hp < johnMaxHP()) { // HP bar John
-      const w = 14, hx = Math.round(J.x - w / 2 - cx), hy = Math.round(J.y - 19 - cy), f = Math.max(0, J.hp / johnMaxHP());
+      const w = 14, hx = Math.round(J.x - w / 2 - cx), hy = Math.round(J.y - 33 - cy), f = Math.max(0, J.hp / johnMaxHP());
       b.fillStyle = C.k; b.fillRect(hx - 1, hy - 1, w + 2, 4); b.fillStyle = C.dgr; b.fillRect(hx, hy, w, 2);
       b.fillStyle = f > .35 ? C.lvio : C.r; b.fillRect(hx, hy, Math.round(w * f), 2);
     }
     if (g) { // pedang di tangan John, diayun saat menyerang
       const a = J.swing ? J.swing.a : (J.face < 0 ? Math.PI : 0), u = J.swing ? J.swing.t / J.swing.dur : 0;
-      const rot = a + Math.PI / 4 + (J.swing ? -1.4 + 2.8 * u : -.7), sz = 12, sc = sz / 16;
-      b.save(); b.translate(Math.round(J.x + Math.cos(a) * 4 - cx), Math.round(J.y - 6 + bob - cy)); b.rotate(rot);
+      const rot = a + Math.PI / 4 + (J.swing ? -1.4 + 2.8 * u : -.7), sz = 16, sc = sz / 16;
+      b.save(); b.translate(Math.round(J.x + Math.cos(a) * 7 - cx), Math.round(J.y - 8 + bob - cy)); b.rotate(rot);
       b.drawImage(SPR.item[g.icon], Math.round(-2 * sc), Math.round(-13 * sc), sz, sz); b.restore();
     } else if (J.swing) { // tinju
-      const u = J.swing.t / J.swing.dur, r = 4 + Math.sin(u * Math.PI) * 6;
+      const u = J.swing.t / J.swing.dur, r = 7 + Math.sin(u * Math.PI) * 7;
       b.fillStyle = C.skin; b.fillRect(Math.round(J.x + Math.cos(J.swing.a) * r - 1 - cx), Math.round(J.y - 7 + Math.sin(J.swing.a) * r - 1 - cy), 3, 3);
     }
     b.globalAlpha = 1;
@@ -725,7 +727,7 @@ const ITEMS = {
     use: () => { G.stealth = 20; toast('proxy chain aktif', 'Malware tidak bisa melacakmu selama 20 detik.'); return true; } },
   'SSH key': { icon: 'key', type: 'Key item', desc: 'Kunci SSH milik seseorang. Mungkin cocok dengan pintu rumah warga... tapi itu tidak sopan.' },
   'ransum CPU': { icon: 'cpu', type: 'Consumable', act: 'Pakai', desc: 'Memulihkan 40 CPU.',
-    use: () => { if (G.cpu >= maxCPU()) { toast('CPU sudah penuh'); return false; } G.cpu = Math.min(maxCPU(), G.cpu + 40); floatText(G.p.x, G.p.y - 22, '+40 CPU', C.c); return true; } },
+    use: () => { if (G.cpu >= maxCPU()) { toast('CPU sudah penuh'); return false; } G.cpu = Math.min(maxCPU(), G.cpu + 40); floatText(G.p.x, G.p.y - 34, '+40 CPU', C.c); return true; } },
   ping: { icon: 'ping', type: 'Serang · item hotbar', desc: 'Pinger genggam. Serangan dasar: mengirim paket ICMP ke malware. Gratis, tanpa CPU, bisa ditahan, tapi lemah dan jangkauannya pendek.\nDamage 0,5x · jangkauan 85 · jeda 0,6 dtk.' },
   'Pedang Byte': { icon: 'sword', type: 'Serang · item hotbar', desc: 'Pedang latihan dari Sudo Sensei. Tebasan jarak dekat ke arah bidikan. Damage besar, tapi kamu harus mendekat.' },
   'Pisau Bit': { icon: 'swordBit', type: 'Serang · item hotbar', desc: 'Pisau sekecil 1 bit. Damage-nya kecil, tapi ayunannya paling cepat dan hampir tidak makan CPU.' },
@@ -751,7 +753,7 @@ const ITEMS = {
   'Bom Logika': { icon: 'bomb', type: 'Serang · item hotbar', desc: 'Dilempar ke target lalu meledak, mengenai semua malware di sekitarnya. Rootkit Shade yang kena jadi terlihat dan lebih rentan.\n22 CPU · jeda 4 dtk.' },
   'Perisai Firewall': { icon: 'shield', type: 'Bertahan · item hotbar', desc: 'Pasang firewall sementara selama 3,5 detik. Damage yang masuk berkurang 75%.\n15 CPU · jeda 9 dtk.' },
   'Patch Kit': { icon: 'patch', type: 'Bertahan · item hotbar', act: 'Pakai', desc: 'Menambal celah keamanan. Memulihkan 50 Integrity.',
-    use: () => { if (G.hp >= maxHP()) { toast('Integrity sudah penuh'); return false; } G.hp = Math.min(maxHP(), G.hp + 50); floatText(G.p.x, G.p.y - 22, '+50', C.lg); return true; } },
+    use: () => { if (G.hp >= maxHP()) { toast('Integrity sudah penuh'); return false; } G.hp = Math.min(maxHP(), G.hp + 50); floatText(G.p.x, G.p.y - 34, '+50', C.lg); return true; } },
 };
 // item armor & shield dibuat dari ARMOR_LIST (lihat PERLENGKAPAN)
 for (const [n, slot, set, , , , desc] of ARMOR_LIST) {
@@ -1093,7 +1095,7 @@ function renderProfile() {
   const need = expNeed(G.lv), open = TOOLS.filter(t => hasTool(t.n)).length;
   const boxes = W.boxes.filter(b => b.opened).length;
   const st = $('profStat'); st.innerHTML = '';
-  const av = mkCanvas(16, 16); av.getContext('2d').drawImage(playerSpr().down[0], 0, 0); st.appendChild(av);
+  const av = mkCanvas(24, 24); av.getContext('2d').drawImage(playerSpr().down[0], 0, 0); st.appendChild(av);
   const info = document.createElement('div');
   info.innerHTML = `<div class="pn">${rankOf(G.lv)} · Lv ${G.lv}</div><div class="pv">
     <span>EXP <b>${G.exp}/${need}</b></span><span>Integrity <b>${maxHP()}</b></span><span>CPU <b>${maxCPU()}</b></span>
@@ -1483,6 +1485,7 @@ function distSeg(px, py, x0, y0, x1, y1) {
 }
 // ---- Auto-lock: monster terdekat dalam jangkauan otomatis dibidik ----
 const LOCK_R = 110;
+const hitH = m => m.type === 'author' ? 63 : MON[m.type].sz; // tinggi hitbox, tidak ikut ukuran gambar
 function findLock() {
   const p = G.p; let best = null, bd = LOCK_R;
   for (const m of W.mons) {
@@ -1498,7 +1501,7 @@ const mouseWorld = () => [G.cam.x + mouse.x / S, G.cam.y + mouse.y / S];
 function aimVec() {
   const p = G.p, ox = p.x, oy = p.y - 7;
   let tx, ty;
-  if (G.lock) { tx = G.lock.x; ty = G.lock.y - LH(SPR.mon[G.lock.type].r[0]) * .4; }
+  if (G.lock) { tx = G.lock.x; ty = G.lock.y - hitH(G.lock) * .4; }
   else if (mouse.on) [tx, ty] = mouseWorld();
   else return DIRV[p.dir];
   const dx = tx - ox, dy = ty - oy, l = Math.hypot(dx, dy);
@@ -1512,17 +1515,17 @@ function useGear(n) {
   if (G.cpu < s.cpu) { toast('CPU tidak cukup', 'Tunggu CPU terisi, atau pakai ransum CPU [I].', 1500); beep(120, .1); return; }
   const p = G.p;
   if (s.kind === 'heal') {
-    if (ITEMS[n].use()) { G.inv[n]--; G.cds[n] = s.cd; p.use = { n, t: 0, dur: USE_DUR.heal }; chime(); buildHotbar(); }
+    if (ITEMS[n].use()) { G.inv[n]--; G.cds[n] = s.cd; p.use = { n, t: 0, dur: USE_DUR.heal }; addFx({ k: 'cast', p, col: C.lg, dur: .7 }); chime(); buildHotbar(); }
     updateBars(); return;
   }
   G.cpu -= s.cpu; G.cds[n] = s.cd; p.use = { n, t: 0, dur: USE_DUR[s.kind] };
   if (s.kind === 'shield') {
-    G.shield = s.dur; floatText(p.x, p.y - 24, 'FIREWALL', s.col);
-    burst(p.x, p.y - 8, [C.lg, C.w], 14, 40); beep(400, .15, 'triangle', .04); updateBars(); return;
+    G.shield = s.dur; floatText(p.x, p.y - 36, 'FIREWALL', s.col);
+    addFx({ k: 'wave', x: p.x, y: p.y - 12, max: 34, col: C.lg, dur: .35 }); bits(p.x, p.y - 8, [C.lg, C.w], 10, 14); beep(400, .15, 'triangle', .04); updateBars(); return;
   }
   const [dx, dy] = aimVec(), ox = p.x, oy = p.y - 7; p.atkT = .18; p.aim = [dx, dy];
   faceAim(dx, dy);
-  if (n !== 'ping') floatText(p.x, p.y - 24, n, s.col);
+  if (n !== 'ping') floatText(p.x, p.y - 36, n, s.col);
   switch (s.kind) {
     case 'proj': { // busur Mythic melepas beberapa panah menyebar; tiap panah punya peluang CRITICAL sendiri
       const cnt = s.multi || 1, a0 = Math.atan2(dy, dx), tier = s.tier || 'common';
@@ -1531,17 +1534,18 @@ function useGear(n) {
         G.shots.push({ x: ox + vx * 6, y: oy + vy * 6, vx: vx * s.spd, vy: vy * s.spd, left: s.range, dmg: s.dmg, col: s.col, size: s.size || 3, tool: n, arrow: s.arrow, noKb: s.noKb,
           tier: s.bow ? tier : null, crit: !!(s.crit && Math.random() < s.crit), pierce: s.pierce || 0, cpuHit: s.cpuHit || 0, hits: s.pierce ? [] : null });
       }
+      addFx({ k: 'muzzle', x: ox + dx * 12, y: oy + dy * 12, a: a0, col: s.col, dur: .14 });
       beep(980, .04, 'square', .02); if (tier === 'epic' || tier === 'mythic') beep(1400, .05, 'triangle', .02); break;
     }
     case 'slash': {
       const cx = ox + dx * 16, cy = oy + dy * 16;
       const tier = s.tier || 'common', big = tier === 'epic' || tier === 'mythic';
-      G.fx.push({ k: 'arc', x: ox, y: oy, a: Math.atan2(dy, dx), max: 12 + s.rad * .22, col: s.col, t: 0, dur: .2, glow: big ? TIERS[tier].col : null });
+      addFx({ k: 'arc', x: ox, y: oy, a: Math.atan2(dy, dx), col: s.col, dur: big ? .32 : .26, tier, el: s.pas });
       const crit = s.crit && Math.random() < s.crit;
       let hits = 0;
       for (const m of liveMons()) if (Math.hypot(m.x - cx, m.y - 7 - cy) < s.rad && hurt(m, s.dmg, n, crit)) hits++;
-      if (crit && hits) { G.shake = Math.max(G.shake, .12); floatText(p.x, p.y - 32, 'CRITICAL!', TIERS[tier].col); }
-      if (s.cpuHit && hits) { G.cpu = Math.min(maxCPU(), G.cpu + s.cpuHit * hits); floatText(p.x + 10, p.y - 18, `+${s.cpuHit * hits} CPU`, C.c); }
+      if (crit && hits) { G.shake = Math.max(G.shake, .12); floatText(p.x, p.y - 44, 'CRITICAL!', TIERS[tier].col); }
+      if (s.cpuHit && hits) { G.cpu = Math.min(maxCPU(), G.cpu + s.cpuHit * hits); floatText(p.x + 10, p.y - 30, `+${s.cpuHit * hits} CPU`, C.c); }
       if (s.wave) G.shots.push({ x: ox + dx * 14, y: oy + dy * 14, vx: dx * 260, vy: dy * 260, left: 70, dmg: s.dmg * .5, col: s.col, size: 3, tool: n, wave: Math.atan2(dy, dx) });
       beep(tier === 'mythic' ? 760 : 600, .06, 'sawtooth', .03); if (big) beep(1200, .05, 'triangle', .02); break;
     }
@@ -1570,7 +1574,7 @@ const SKILLS = {
   metasploit: { name: 'Exploit', cpu: 60, cd: 35, col: C.r, dmg: 9, len: 230, desc: 'Mengisi daya lalu menembakkan sinar exploit raksasa. Satu-satunya serangan yang bisa melukai Firewall Warden.' },
 };
 function useSkill() {
-  if (G.ps.shock > 0) { floatText(G.p.x, G.p.y - 30, 'SETRUM!', C.c); return; }
+  if (G.ps.shock > 0) { floatText(G.p.x, G.p.y - 42, 'SETRUM!', C.c); return; }
   const n = G.skill;
   if (!n) { toast('Slot skill kosong', 'Pasang skill di Profile [P]: pilih skill, tekan E.', 2200); beep(140, .08); return; }
   if (!hasTool(n)) { toast(`${n} masih terkunci`, 'Pasang skill lain di Profile [P].', 1500); return; }
@@ -1580,8 +1584,8 @@ function useSkill() {
   const p = G.p, [dx, dy] = aimVec(), ox = p.x, oy = p.y - 7;
   p.aim = [dx, dy]; p.aimT = .5; p.atkT = .2; faceAim(dx, dy);
   if (SKILL_FX[n](s, ox, oy, dx, dy) === false) return; // tidak ada target: CPU & cooldown tidak terpakai
-  G.cpu -= s.cpu; G.cds[key] = s.cd;
-  floatText(p.x, p.y - 28, s.name.toUpperCase(), s.col);
+  G.cpu -= s.cpu; G.cds[key] = s.cd; addFx({ k: 'cast', p, col: s.col, dur: .6 });
+  floatText(p.x, p.y - 40, s.name.toUpperCase(), s.col);
   updateBars();
 }
 // animasi skill: upd(a, dt) tiap frame, draw(b, cx, cy, a) saat render
@@ -1595,7 +1599,7 @@ function skillTarget(ox, oy, dx, dy, range, def) {
   return [tx, ty];
 }
 function updAnims(dt) { for (const a of G.anims) { a.t += dt; if (a.upd) a.upd(a, dt); } G.anims = G.anims.filter(a => a.t < a.dur); }
-function ring(b, x, y, r, col, w) { b.strokeStyle = col; b.lineWidth = w || 1; b.beginPath(); b.arc(x, y, Math.max(0, r), 0, Math.PI * 2); b.stroke(); }
+function ring(b, x, y, r, col, w) { b.strokeStyle = col; b.lineWidth = w || 1; pring(b, x, y, Math.max(0, r), w || 1, col); }
 
 const SKILL_FX = {
   ping(s, ox, oy, dx, dy) { // Ping Flood: 12 paket menyebar
@@ -1604,6 +1608,7 @@ const SKILL_FX = {
       while ((a.n || 0) < Math.min(12, Math.floor(a.t / .05) + 1)) {
         a.n = (a.n || 0) + 1; const an = a0 + (Math.random() - .5) * .7;
         G.shots.push({ x: G.p.x, y: G.p.y - 7, vx: Math.cos(an) * 300, vy: Math.sin(an) * 300, left: 150, dmg: s.dmg, col: C.c, size: 2, tool: 'ping' });
+        addFx({ k: 'muzzle', x: G.p.x + Math.cos(an) * 12, y: G.p.y - 9 + Math.sin(an) * 12, a: an, col: C.c, dur: .12 }); if (a.n === 12) addFx({ k: 'wave', x: G.p.x, y: G.p.y - 9, max: 36, col: C.c, dur: .35 });
         beep(1100 + a.n * 30, .02, 'square', .015);
       }
     });
@@ -1618,13 +1623,7 @@ const SKILL_FX = {
     G.scanUntil = G.t + 10;
     toast('nmap: scan selesai', `${nm} malware ditandai · ${nb} box terdeteksi` + (nt ? ` · ${nt} TROJAN menyamar!` : ''), 3000);
     beep(600, .3, 'sine', .04); setTimeout(() => beep(900, .2, 'sine', .03), 250);
-    anim(.9, null, (b, cx, cy, a) => {
-      const k = a.t / .9, r = s.rad * Math.min(1, k * 1.3), x = ox - cx, y = oy - cy;
-      b.globalAlpha = .18 * (1 - k); b.fillStyle = C.g; b.beginPath(); b.arc(x, y, r, 0, Math.PI * 2); b.fill();
-      b.globalAlpha = 1 - k; ring(b, x, y, r, C.lg, 2); ring(b, x, y, r * .5, C.g, 1);
-      const sw = a.t * 9; b.strokeStyle = C.lg; b.beginPath(); b.moveTo(x, y); b.lineTo(x + Math.cos(sw) * r, y + Math.sin(sw) * r); b.stroke();
-      b.globalAlpha = 1;
-    });
+    anim(.9, null, (b, cx, cy, a) => SKD.nmap(b, cx, cy, a, ox, oy, s.rad));
   },
   netcat(s, ox, oy, dx, dy) { // Reverse Shell: terjang
     const p = G.p, sx = p.x, sy = p.y - 7;
@@ -1632,12 +1631,7 @@ const SKILL_FX = {
     const ex = p.x, ey = p.y - 7, hit = liveMons().filter(m => distSeg(m.x, m.y - 6, sx, sy, ex, ey) < 16);
     p.inv = Math.max(p.inv, .4); beep(500, .1, 'sawtooth', .03);
     anim(.7, a => { if (once(a, .1, 'h')) { for (const m of hit) hurt(m, s.dmg, 'netcat'); burst(ex, ey, [C.lb, C.w], 10, 50); } },
-      (b, cx, cy, a) => {
-        const k = a.t / .7; b.globalAlpha = 1 - k; b.strokeStyle = C.lb; b.lineWidth = 2; b.setLineDash([3, 2]); b.lineDashOffset = -a.t * 40;
-        b.beginPath(); b.moveTo(sx - cx, sy - cy); b.lineTo(ex - cx, ey - cy); b.stroke(); b.setLineDash([]);
-        b.fillStyle = C.c; b.fillRect(Math.round(sx - cx) - 2, Math.round(sy - cy) - 2, 4, 4); b.fillRect(Math.round(ex - cx) - 2, Math.round(ey - cy) - 2, 4, 4);
-        b.globalAlpha = 1;
-      });
+      (b, cx, cy, a) => SKD.netcat(b, cx, cy, a, sx, sy, ex, ey));
   },
   hydra(s, ox, oy, dx, dy) { // Naga 7 kepala menyembur ke depan
     const a0 = Math.atan2(dy, dx); G.shake = .2; beep(90, .5, 'sawtooth', .05);
@@ -1646,10 +1640,11 @@ const SKILL_FX = {
         const p = G.p;
         for (const m of liveMons()) { const d = Math.hypot(m.x - p.x, m.y - 6 - (p.y - 8)); if (d < s.len + 12 && angDiff(Math.atan2(m.y - 6 - (p.y - 8), m.x - p.x), a0) < s.spread + .2) hurt(m, s.dmg, 'hydra'); }
         beep(150 + k * 40, .15, 'sawtooth', .04);
+        for (let i = -1; i <= 1; i++) boom(p.x + Math.cos(a0 + i * .5) * (s.len * (.55 + k * .13)), p.y - 4 + Math.sin(a0 + i * .5) * (s.len * (.55 + k * .13)), 13 + k * 3, C.o, k === 3);
       }
       if (a.t > .4 && a.t < .95 && a.heads) for (const [hx, hy, an] of a.heads) if (Math.random() < .6) {
         const v = 120 + Math.random() * 60, j = (Math.random() - .5) * .3;
-        G.parts.push({ x: hx, y: hy, vx: Math.cos(an + j) * v, vy: Math.sin(an + j) * v, life: .35, max: .35, col: Math.random() < .5 ? C.o : C.y, drag: true });
+        G.parts.push({ x: hx, y: hy, vx: Math.cos(an + j) * v, vy: Math.sin(an + j) * v, life: .35, max: .35, col: [C.o, C.y, C.r, C.w][Math.random() * 4 | 0], s: 3, fire: 1, drag: true });
       }
     }, (b, cx, cy, a) => {
       const k = Math.min(1, a.t / .35), out = a.t > a.dur - .25 ? (a.dur - a.t) / .25 : 1, L = s.len * .5 * k * out;
@@ -1686,15 +1681,8 @@ const SKILL_FX = {
       }
     }, (b, cx, cy, a) => {
       const p = G.p, fa = Math.min(1, a.t / .1) * Math.min(1, (a.dur - a.t) / .2);
-      b.globalAlpha = fa; b.drawImage(SPR.npc.john, Math.round(p.x - dx * 14 - dy * 10 - 8 - cx), Math.round(p.y - dy * 6 - 15 - cy)); b.globalAlpha = 1;
-      for (let i = 0; i < 3; i++) {
-        const st = .15 + i * .12; if (a.t < st - .06) continue;
-        const k = Math.min(1, (a.t - st + .06) / .08), fade = Math.max(0, 1 - (a.t - st) / .5);
-        const pa = a0 + Math.PI / 2 + .5, off = (i - 1) * 7, mx = tx + Math.cos(a0) * off - cx, my = ty + Math.sin(a0) * off - cy;
-        const ux = Math.cos(pa) * 18, uy = Math.sin(pa) * 18;
-        b.globalAlpha = fade; b.beginPath(); b.moveTo(mx - ux, my - uy); b.lineTo(mx - ux + ux * 2 * k, my - uy + uy * 2 * k);
-        b.strokeStyle = C.r; b.lineWidth = 3; b.stroke(); b.strokeStyle = C.w; b.lineWidth = 1; b.stroke(); b.globalAlpha = 1;
-      }
+      b.globalAlpha = fa; b.drawImage(SPR.npcF.john[FR_ATK + (a.t > .15 ? 1 : 0)], Math.round(p.x - dx * 16 - dy * 14 - 12 - cx), Math.round(p.y - dy * 8 - 28 - cy)); b.globalAlpha = 1;
+      SKD.claws(b, cx, cy, a, a0, tx, ty);
     });
   },
   wireshark(s, ox, oy, dx, dy) { // Sirip Hiu menembus malware
@@ -1702,17 +1690,12 @@ const SKILL_FX = {
     beep(220, .3, 'triangle', .04);
     anim(s.range / s.spd, (a, dt) => {
       f.x += dx * s.spd * dt; f.y += dy * s.spd * dt;
-      if (a.t > .15 && blocked(f.x, f.y)) { a.t = a.dur; burst(f.x, f.y, [C.lb, C.w], 10, 40); return; }
+      if (a.t > .15 && blocked(f.x, f.y)) { a.t = a.dur; boom(f.x, f.y - 4, 24, C.lb, false); return; }
       if (Math.random() < .5) G.parts.push({ x: f.x + (Math.random() - .5) * 8, y: f.y, vx: -dx * 20, vy: -dy * 20 - 10, life: .3, max: .3, col: C.lb, drag: true });
       for (const m of liveMons()) if (!hit.has(m) && Math.hypot(m.x - f.x, m.y - f.y) < 15) {
-        hit.add(m); hurt(m, s.dmg, 'wireshark'); G.cpu = Math.min(maxCPU(), G.cpu + 6); floatText(G.p.x, G.p.y - 22, '+6 CPU', C.c);
+        hit.add(m); hurt(m, s.dmg, 'wireshark'); G.cpu = Math.min(maxCPU(), G.cpu + 6); floatText(G.p.x, G.p.y - 34, '+6 CPU', C.c);
       }
-    }, (b, cx, cy) => {
-      const x = Math.round(f.x - cx), y = Math.round(f.y - cy), dir = dx < 0 ? -1 : 1;
-      b.fillStyle = 'rgba(65,166,246,.45)'; b.beginPath(); b.ellipse(x, y + 1, 9, 3, 0, 0, Math.PI * 2); b.fill();
-      b.fillStyle = C.lgr; b.beginPath(); b.moveTo(x - 6 * dir, y); b.lineTo(x + 3 * dir, y - 11); b.lineTo(x + 5 * dir, y); b.closePath(); b.fill();
-      b.strokeStyle = C.w; b.lineWidth = 1; b.beginPath(); b.moveTo(x + 3 * dir, y - 11); b.lineTo(x + 5 * dir, y); b.stroke();
-    });
+    }, (b, cx, cy, a) => SKD.fin(b, cx, cy, a, f, dx, dy));
   },
   hashcat(s, ox, oy) { // Kucing GPU melompat berantai
     const pts = [[ox, oy]], tg = [], pool = liveMons().filter(m => !m.disguised && m.type !== 'warden');
@@ -1725,13 +1708,12 @@ const SKILL_FX = {
     if (!tg.length) { toast('Kucing GPU tidak menemukan target', 'Dekati malware dulu.', 1500); beep(140, .08); return false; }
     const hop = .2;
     anim(tg.length * hop + .35, a => {
-      for (let j = 0; j < tg.length; j++) if (once(a, (j + 1) * hop, j)) { hurt(tg[j], s.dmg, 'hashcat'); burst(pts[j + 1][0], pts[j + 1][1], [C.o, C.y], 8, 40); beep(900 + j * 100, .05, 'square', .03); }
+      for (let j = 0; j < tg.length; j++) if (once(a, (j + 1) * hop, j)) { hurt(tg[j], s.dmg, 'hashcat'); boom(pts[j + 1][0], pts[j + 1][1], j === tg.length - 1 ? 30 : 16, C.o, j === tg.length - 1); beep(900 + j * 100, .05, 'square', .03); }
     }, (b, cx, cy, a) => {
       const j = Math.min(tg.length - 1, Math.floor(a.t / hop)), k = Math.min(1, (a.t - j * hop) / hop);
       const [x0, y0] = pts[j], [x1, y1] = pts[j + 1], h = a.t > tg.length * hop ? 0 : Math.sin(k * Math.PI) * 14;
       const x = x0 + (x1 - x0) * k, y = y0 + (y1 - y0) * k;
-      b.globalAlpha = a.t > tg.length * hop ? Math.max(0, 1 - (a.t - tg.length * hop) / .35) : 1;
-      b.drawImage(SPR.skill.hashcat, Math.round(x - 6 - cx), Math.round(y - 8 - h - cy), 12, 12); b.globalAlpha = 1;
+      SKD.cat(b, cx, cy, a, x, y, h, x1 < x0 ? -1 : 1, a.t > tg.length * hop ? Math.max(0, 1 - (a.t - tg.length * hop) / .35) : 1);
     });
   },
   sqlmap(s, ox, oy, dx, dy) { // DROP TABLE dari langit
@@ -1740,32 +1722,15 @@ const SKILL_FX = {
     anim(1, a => {
       if (once(a, .5, 'land')) {
         for (const m of liveMons()) if (Math.hypot(m.x - tx, m.y - 7 - ty) < s.rad) { hurt(m, s.dmg, 'sqlmap'); m.stun = Math.max(m.stun || 0, 1.5); }
-        G.shake = .35; burst(tx, ty, [C.lg, C.w, C.lbr], 24, 90); floatText(tx, ty - 24, 'DROP TABLE', C.lg); beep(80, .35, 'sawtooth', .06);
+        G.shake = .35; floatText(tx, ty - 24, 'DROP TABLE', C.lg); beep(80, .35, 'sawtooth', .06);
       }
-    }, (b, cx, cy, a) => {
-      const k = Math.min(1, a.t / .5), y = ty - 100 * (1 - k * k), x = tx - cx;
-      b.fillStyle = 'rgba(0,0,0,.35)'; b.beginPath(); b.ellipse(x, ty + 4 - cy, 6 + 8 * k, 2 + 2 * k, 0, 0, Math.PI * 2); b.fill();
-      b.globalAlpha = a.t > .5 ? Math.max(0, 1 - (a.t - .5) / .5) : 1;
-      const R = (xx, yy, w, h, c) => { b.fillStyle = c; b.fillRect(Math.round(x + xx), Math.round(y - cy + yy), w, h); };
-      R(-12, -8, 24, 10, C.w); R(-12, -8, 24, 3, C.g); R(-12, -3, 24, 1, C.lgr); R(-12, 0, 24, 1, C.lgr); R(-5, -5, 1, 7, C.lgr); R(3, -5, 1, 7, C.lgr);
-      R(-11, 2, 2, 5, C.lbr); R(9, 2, 2, 5, C.lbr);
-      if (a.t > .5) ring(b, x, ty - cy, s.rad * Math.min(1, (a.t - .5) * 4), C.lg, 2);
-      b.globalAlpha = 1;
-    });
+    }, (b, cx, cy, a) => SKD.table(b, cx, cy, a, tx, ty, s.rad));
   },
   'aircrack-ng'(s) { // Gelombang WiFi raksasa + stun
     G.shake = .25; beep(300, .5, 'sine', .05);
     anim(1.1, a => {
       if (once(a, .25, 'h')) for (const m of liveMons()) if (Math.hypot(m.x - G.p.x, m.y - G.p.y) < s.rad) { hurt(m, s.dmg, 'aircrack-ng'); m.stun = Math.max(m.stun || 0, 2); }
-    }, (b, cx, cy, a) => {
-      const x = G.p.x - cx, y = G.p.y - 7 - cy;
-      for (const off of [0, .15, .3]) {
-        const k = (a.t - off) / .7; if (k <= 0 || k >= 1) continue;
-        b.globalAlpha = 1 - k; b.strokeStyle = off ? C.lb : C.c; b.lineWidth = 3;
-        for (let q = 0; q < 4; q++) { b.beginPath(); b.arc(x, y, s.rad * k, q * Math.PI / 2 + .25, q * Math.PI / 2 + Math.PI / 2 - .25); b.stroke(); }
-      }
-      b.globalAlpha = 1;
-    });
+    }, (b, cx, cy, a) => SKD.wifi(b, cx, cy, a, s.rad));
   },
   metasploit(s, ox, oy, dx, dy) { // Exploit: isi daya lalu sinar raksasa
     const x1 = ox + dx * s.len, y1 = oy + dy * s.len;
@@ -1776,14 +1741,7 @@ const SKILL_FX = {
         for (const m of W.mons) if (!m.dead && distSeg(m.x, m.y - 8, ox, oy, x1, y1) < 18) hurt(m, s.dmg, 'metasploit');
         G.shake = .5; flash(); beep(60, .6, 'sawtooth', .07);
       }
-    }, (b, cx, cy, a) => {
-      if (a.t < .4) { ring(b, ox - cx, oy - cy, 3 + a.t * 20, C.r, 2); b.fillStyle = C.y; b.fillRect(Math.round(ox - cx) - 1, Math.round(oy - cy) - 1, 3, 3); return; }
-      const k = (a.t - .4) / .65, w = 12 * (1 - k) + 1;
-      b.globalAlpha = 1 - k * .7; b.lineCap = 'round';
-      b.strokeStyle = C.r; b.lineWidth = w + 4; b.beginPath(); b.moveTo(ox - cx, oy - cy); b.lineTo(x1 - cx, y1 - cy); b.stroke();
-      b.strokeStyle = C.o; b.lineWidth = w; b.stroke(); b.strokeStyle = C.w; b.lineWidth = Math.max(1, w / 3); b.stroke();
-      b.lineCap = 'butt'; b.globalAlpha = 1;
-    });
+    }, (b, cx, cy, a) => SKD.exploit(b, cx, cy, a, ox, oy, x1, y1, dx, dy));
   },
 };
 
@@ -1801,6 +1759,7 @@ function hurt(m, mult, tool, crit2, noKb, from) {
   if (!from) G.dangerT = 0; // pemain sedang bertarung
   else m.jAggro = 3; // malware yang dipukul John balas mengejarnya
   d = Math.max(1, Math.round(d)); m.hp -= d; m.hit = .1; m.stun = Math.max(m.stun, .15);
+  hitSpark(m, gt, tool, tag.includes('CRIT'), from);
   m.lastPas = (gt && gt.pas) || null; // dipakai Overflow: hanya kalau pukulan terakhir dari pedang berpasif itu
   if (gt && gt.pas && m.hp > 0) applyPassive(m, gt.pas, mult, from);
   if (!noKb && !def.mini) { // knockback (ping hotbar tidak mendorong malware; mini boss terlalu berat untuk didorong)
@@ -1808,6 +1767,7 @@ function hurt(m, mult, tool, crit2, noKb, from) {
     for (let k = 0; k < 4; k++) { tryMove(m, Math.cos(a) * 1.5, 0, hitM); tryMove(m, 0, Math.sin(a) * 1.5, hitM); }
   }
   floatText(m.x + (Math.random() - .5) * 8, m.y - LH(SPR.mon[m.type].r[0]), tag + d, tag ? C.y : C.w);
+  bounceText();
   if (tag.includes('CRIT') || (def.mini && mult >= 2.5)) { G.texts[G.texts.length - 1].big = true; G.hitStop = Math.max(G.hitStop, def.mini ? .08 : .05); G.shake = Math.max(G.shake, .12); }
   beep(250 + Math.random() * 80, .04, 'square', .03);
   if (m.hp <= 0) killMon(m);
@@ -1844,23 +1804,23 @@ function applyPassive(m, pas, mult, from) {
       let px = m.x, py = m.y - 8;
       for (const o of near) { zapFx(px, py, o.x, o.y - 8); hurt(o, mult * P.k, 'shock', false, true, from); px = o.x; py = o.y - 8; }
       zapFx(m.x - 6, m.y - 16, m.x + 6, m.y - 2);
-      if (near.length) { floatText(m.x, m.y - 30, 'SETRUM!', P.col); beep(1600, .04, 'square', .02); }
+      if (near.length) { floatText(m.x, m.y - 38, 'SETRUM!', P.col); beep(1600, .04, 'square', .02); }
       break;
     }
     case 'frost':
-      if (!(m.frost > 0)) floatText(m.x, m.y - 30, 'BEKU', P.col);
+      if (!(m.frost > 0)) floatText(m.x, m.y - 38, 'BEKU', P.col);
       m.frost = P.dur; break;
     case 'poison':
       if (!m.poison) m.poison = { n: 0, t: 0, tick: 1 };
       m.poison.n = Math.min(P.max, m.poison.n + 1); m.poison.t = P.dur;
-      if (m.poison.n === P.max && !m.poison.maxed) { m.poison.maxed = true; floatText(m.x, m.y - 30, 'RACUN x5', P.col); }
+      if (m.poison.n === P.max && !m.poison.maxed) { m.poison.maxed = true; floatText(m.x, m.y - 38, 'RACUN x5', P.col); }
       break;
     case 'burn':
-      if (!(m.burn > 0)) { floatText(m.x, m.y - 30, 'TERBAKAR', P.col); m.burnTick = P.every; }
+      if (!(m.burn > 0)) { floatText(m.x, m.y - 38, 'TERBAKAR', P.col); m.burnTick = P.every; }
       m.burn = P.dur; break;
     case 'null':
       if (!def.mini && !def.boss && m.hp < m.maxhp * P.hp) {
-        floatText(m.x, m.y - 30, 'rm -rf', P.col); burst(m.x, m.y - 8, [C.k, C.vio, C.lvio], 18, 50);
+        floatText(m.x, m.y - 38, 'rm -rf', P.col); burst(m.x, m.y - 8, [C.k, C.vio, C.lvio], 18, 50);
         beep(90, .2, 'sawtooth', .04); m.hp = 0;
       }
       break;
@@ -1876,13 +1836,12 @@ function zapFx(x0, y0, x1, y1) { // garis listrik patah-patah
 function dotHurt(m, d, col) {
   if (m.dead || m.dying) return;
   d = Math.max(1, Math.round(d)); m.hp -= d; m.hit = .06;
-  floatText(m.x + (Math.random() - .5) * 10, m.y - LH(SPR.mon[m.type].r[0]), d, col);
+  floatText(m.x + (Math.random() - .5) * 10, m.y - LH(SPR.mon[m.type].r[0]), d, col); bounceText();
   if (m.hp <= 0) killMon(m);
 }
 function overflowBlast(m) {
   const P = PASSIVE.overflow;
-  G.fx.push({ k: 'wave', x: m.x, y: m.y - 8, max: P.rad, col: P.col, t: 0, dur: .35 });
-  burst(m.x, m.y - 8, [C.y, C.o, C.w], 18, 90); floatText(m.x, m.y - 36, 'OVERFLOW!', P.col);
+  boom(m.x, m.y - 8, P.rad * .9, P.col); bits(m.x, m.y - 8, [C.y, C.w], 12, 24); floatText(m.x, m.y - 44, 'OVERFLOW!', P.col);
   for (const o of liveMons()) if (o !== m && Math.hypot(o.x - m.x, o.y - m.y) < P.rad) { o.lastPas = null; hurt(o, P.k, 'overflow', false, false, m); }
 }
 function updStatus(dt) {
@@ -1937,10 +1896,10 @@ function killMon(m) {
   if (m.lastPas === 'overflow') overflowBlast(m);
   clearStatus(m);
   m.dead = true; m.respawn = def.mini ? Infinity : 45; // mini boss kembali lewat timer 15 menit, bukan respawn biasa
-  burst(m.x, m.y - 8, [C.w, C.c, C.lg, C.y], 22, 80);
+  shatter(m);
   beep(180, .15, 'square', .04); setTimeout(() => beep(90, .2, 'square', .04), 80);
   const exp = Math.max(1, Math.round((5 + m.lv * 3) * Math.max(.3, Math.min(1.6, 1 + (m.lv - G.lv) * .1)) * (def.mini ? 8 : m.minion ? .5 : 1)));
-  floatText(m.x, m.y - 26, `+${exp} EXP`, C.y);
+  floatText(m.x, m.y - 34, `+${exp} EXP`, C.y);
   gainExp(exp);
   addCoin('alk', Math.round((3 + m.lv * 2) * (.8 + Math.random() * .4) * (def.boss ? 10 : def.mini ? 8 : m.minion ? .5 : 1)), m.x, m.y - 34);
   const btc = def.final ? 10 : def.boss ? 3 : def.mini ? 1 : m.lv >= 15 && Math.random() < .04 + (m.lv - 15) * .004 ? 1 : 0;
@@ -1971,8 +1930,8 @@ function dropBox(m) {
 function damagePlayer(n, from) {
   const p = G.p; if (p.inv > 0 || p.roll || G.mode !== 'play') return;
   if (G.equip.shield && G.shieldCd <= 0) { // shield otomatis: blok penuh satu serangan, lalu cooldown
-    G.shieldCd = ARMOR[G.equip.shield].cd; p.inv = .5;
-    floatText(p.x + 8, p.y - 30, 'BLOCK', C.c);
+    G.shieldCd = ARMOR[G.equip.shield].cd; p.inv = .5; G.domeT = .4;
+    floatText(p.x + 8, p.y - 42, 'BLOCK', C.c);
     G.fx.push({ k: 'wave', x: p.x, y: p.y - 7, max: 22, col: C.c, t: 0, dur: .35 });
     burst(p.x, p.y - 8, [C.c, C.w, C.y], 10, 50); beep(1200, .06, 'square', .04); setTimeout(() => beep(900, .08, 'square', .03), 50);
     const fx = ARMOR[G.equip.shield].fx;
@@ -1986,9 +1945,11 @@ function damagePlayer(n, from) {
   const ad = armorDef(); if (ad > 0) n = Math.max(1, Math.round(n * (1 - ad)));
   const sb = setBonus();
   if (sb && sb.pas === 'thorns' && from && from.type && !from.dead) { const r = Math.max(1, Math.round(n * .3)); hurt(from, r / atk(), 'duri', false, true); } // pasif DURI Set Honeypot
-  if (G.shield > 0) { n = Math.max(1, Math.round(n * .25)); floatText(p.x + 8, p.y - 30, 'BLOCK', C.lg); }
+  if (G.shield > 0) { n = Math.max(1, Math.round(n * .25)); floatText(p.x + 8, p.y - 42, 'BLOCK', C.lg); }
+  if (G.shield > 0) G.domeT = .3;
+  addFx({ k: 'hit', x: p.x, y: p.y - 12, a: from ? Math.atan2(p.y - from.y, p.x - from.x) : 0, r: 12, rp: fxRamp(C.r), dur: .26 }); debris(p.x, p.y - 12, [C.r, '#ff8a7a'], 7, 60);
   G.hp -= n; p.inv = .7; G.sinceHit = 0; G.dangerT = 0; G.shake = .2; flash(true);
-  floatText(p.x, p.y - 22, '-' + n, C.r); beep(110, .12, 'sawtooth', .05);
+  floatText(p.x, p.y - 34, '-' + n, C.r); beep(110, .12, 'sawtooth', .05);
   if (from) {
     const dx = p.x - from.x, dy = p.y - from.y, d = Math.hypot(dx, dy) || 1;
     for (let k = 0; k < 8; k++) { tryMove(p, dx / d * 2, 0, hitP); tryMove(p, 0, dy / d * 2, hitP); }
@@ -2436,12 +2397,12 @@ for (const k of HAZ_KEYS) BOSS_ACT[k] = { dur: k === 'erupt' ? 1.3 : 1.1, run(m,
 function setStatus(k, t, dps) {
   const S = G.ps, fresh = !(S[k] > 0);
   S[k] = Math.max(S[k], t); if (dps) S[k === 'poison' ? 'pDps' : 'bDps'] = dps;
-  if (fresh) { floatText(G.p.x, G.p.y - 34, STATUS[k].name + '!', STATUS[k].col); if (k === 'poison' || k === 'burn') S.tick = Math.min(S.tick, .5); }
+  if (fresh) { floatText(G.p.x, G.p.y - 46, STATUS[k].name + '!', STATUS[k].col); if (k === 'poison' || k === 'burn') S.tick = Math.min(S.tick, .5); }
 }
 function dotPlayer(n, col) { // damage berkala (racun, api): tidak memicu shield & tidak mendorong
   if (G.mode !== 'play') return;
   n = Math.max(1, Math.round(n * (1 - armorDef()))); G.hp -= n; G.sinceHit = 0;
-  floatText(G.p.x + (Math.random() - .5) * 10, G.p.y - 24, '-' + n, col);
+  floatText(G.p.x + (Math.random() - .5) * 10, G.p.y - 36, '-' + n, col);
   if (G.hp <= 0) crash();
 }
 function hzActivate(h) {
@@ -2580,7 +2541,7 @@ function killCam(m) {
   flash(); G.hitStop = .18;
   for (let i = 0; i < 7; i++) setTimeout(() => { // ledakan berantai
     const x = m.x + (Math.random() - .5) * 30, y = m.y - 16 + (Math.random() - .5) * 24;
-    burst(x, y, [C.y, C.o, C.r, C.w, C.lvio], 26, 120); G.fx.push({ k: 'wave', x, y, max: 26 + i * 4, col: i % 2 ? C.y : C.o, t: 0, dur: .4 });
+    boom(x, y, 24 + i * 4, i % 2 ? C.lvio : C.o, false); G.fx.push({ k: 'wave', x, y, max: 34 + i * 6, col: i % 2 ? C.y : C.lvio, t: 0, dur: .4 });
     G.shake = .3; beep(90 + i * 25, .2, 'sawtooth', .05);
   }, 120 + i * 170);
   setTimeout(() => { G.zt = 1; G.zf = null; }, 1500);
@@ -2907,9 +2868,9 @@ function openDungeonMap() {
 }
 // perisai kecil di lengan kiri karakter; redup & berkedip selama cooldown
 function drawShieldOn(b, cx, cy, bob) {
-  const p = G.p, ic = SPR.item[ARMOR[G.equip.shield].icon], off = { down: [-10, -11], up: [2, -11], right: [-8, -11], left: [0, -11] }[p.dir];
+  const p = G.p, ic = SPR.item[ARMOR[G.equip.shield].icon], off = { down: [-14, -15], up: [3, -15], right: [-11, -15], left: [-1, -15] }[p.dir];
   b.globalAlpha = G.shieldCd > 0 ? (Math.floor(G.t * 6) % 2 ? .35 : .55) : 1;
-  b.drawImage(ic, Math.round(p.x + off[0] - cx), Math.round(p.y + off[1] + bob - cy), 9, 9);
+  b.drawImage(ic, Math.round(p.x + off[0] - cx), Math.round(p.y + off[1] + bob - cy), 12, 12);
   b.globalAlpha = 1;
 }
 function closeMap() { $('bigmap').hidden = true; G.mode = 'play'; }
@@ -2966,15 +2927,14 @@ function combat(dt) {
   for (const bm of G.bombs) {
     bm.t += dt; if (bm.t < bm.dur) continue;
     bm.done = true; const s = bm.s;
-    G.fx.push({ k: 'wave', x: bm.x1, y: bm.y1, max: s.rad, col: s.col, t: 0, dur: .4 });
-    burst(bm.x1, bm.y1, [C.o, C.y, C.w], 20, 80);
+    boom(bm.x1, bm.y1, s.rad, s.col);
     for (const m of liveMons()) if (Math.hypot(m.x - bm.x1, m.y - 7 - bm.y1) < s.rad) { if (s.scan) m.scan = s.scan; hurt(m, s.dmg, bm.n); }
     G.shake = .2; beep(120, .25, 'sawtooth', .05);
   }
   G.bombs = G.bombs.filter(b => !b.done);
   if (G.shield > 0) G.shield -= dt;
   { const sb = setBonus(); if (sb && sb.pas === 'regen' && G.hp > 0 && G.hp < maxHP()) G.hp = Math.min(maxHP(), G.hp + maxHP() * .01 * dt); } // pasif REGEN Set Quantum
-  if (G.shieldCd > 0 && (G.shieldCd -= dt) <= 0 && G.equip.shield) { floatText(G.p.x, G.p.y - 30, 'SHIELD SIAP', C.c); beep(1000, .05, 'square', .02); }
+  if (G.shieldCd > 0 && (G.shieldCd -= dt) <= 0 && G.equip.shield) { floatText(G.p.x, G.p.y - 42, 'SHIELD SIAP', C.c); beep(1000, .05, 'square', .02); }
   G.sinceHit += dt;
   if (G.stealth > 0) G.stealth -= dt;
   G.cpu = Math.min(maxCPU(), G.cpu + 5 * dt);
@@ -2986,12 +2946,12 @@ function combat(dt) {
     if (blocked(s.x, s.y + 6)) { s.left = 0; burst(s.x, s.y, [s.col], 4, 30); continue; }
     for (const m of ms) {
       if (m.dead) continue;
-      const h = LH(SPR.mon[m.type].r[0]);
+      const h = hitH(m);
       if (s.hits && s.hits.includes(m)) continue; // panah tembus tidak mengenai malware yang sama dua kali
       if (Math.abs(m.x - s.x) < h * .4 + 2 && Math.abs(m.y - h * .4 - s.y) < h * .45 + 2) {
         const ok = hurt(m, s.dmg, s.tool, s.crit, s.noKb); burst(s.x, s.y, [s.col, C.w], 5, 40);
         if (ok && s.crit && s.tier) { floatText(m.x, m.y - h - 8, 'CRITICAL!', TIERS[s.tier].col); G.shake = Math.max(G.shake, .1); }
-        if (ok && s.cpuHit) { G.cpu = Math.min(maxCPU(), G.cpu + s.cpuHit); floatText(G.p.x + 10, G.p.y - 18, `+${s.cpuHit} CPU`, C.c); }
+        if (ok && s.cpuHit) { G.cpu = Math.min(maxCPU(), G.cpu + s.cpuHit); floatText(G.p.x + 10, G.p.y - 30, `+${s.cpuHit} CPU`, C.c); }
         if (s.pierce > 0) { s.pierce--; s.hits.push(m); } else s.left = 0;
         break;
       }
@@ -3089,11 +3049,12 @@ function updParticles(dt) {
       life: def.life, max: def.life, col: def.col[Math.random() * def.col.length | 0], blink: def.blink, fog: def.fog && Math.random() < .3,
     });
   }
-  for (const q of G.parts) { q.x += q.vx * dt; q.y += q.vy * dt; q.life -= dt; if (q.drag) { q.vx *= .9; q.vy *= .9; } }
+  for (const q of G.parts) { q.x += q.vx * dt; q.y += q.vy * dt; q.life -= dt; if (q.g) movePart(q, dt); if (q.drag) { q.vx *= .9; q.vy *= .9; } }
   G.parts = G.parts.filter(q => q.life > 0);
   for (const f of G.fx) f.t += dt;
   G.fx = G.fx.filter(f => f.t < f.dur);
-  for (const t of G.texts) { t.y -= 22 * dt; t.life -= dt; }
+  if (G.domeT > 0) G.domeT -= dt;
+  for (const t of G.texts) { if (t.num) { t.vy += 210 * dt; t.x += t.vx * dt; t.y += t.vy * dt; if (t.y > t.y0 + 4 && t.vy > 0) { t.y = t.y0 + 4; t.vy *= -.45; } } else t.y -= 22 * dt; t.life -= dt; }
   G.texts = G.texts.filter(t => t.life > 0);
 }
 
@@ -3123,17 +3084,17 @@ function drawHeld(b, cx, cy, bob) {
   if (!g || !hasGear(n)) return;
   const u = p.use && p.use.n === n ? p.use : null, k = u ? u.t / u.dur : 0;
   const [dx, dy] = heldAim(), a = Math.atan2(dy, dx);
-  let hx = p.x + dx * 6, hy = p.y - 6 + bob + dy * 3, rot = 0, sz = 10, px = 8, py = 8, img = SPR.item[g.icon];
+  let hx = p.x + dx * 9, hy = p.y - 9 + bob + dy * 4, rot = 0, sz = 12, px = 8, py = 8, img = SPR.item[g.icon];
   switch (g.kind) {
     case 'slash': // pedang: diayun dari satu sisi ke sisi lain
-      hx = p.x + dx * 4; rot = a + Math.PI / 4 + (u ? -1.4 + 2.8 * k : -.7); px = 2; py = 13; sz = 13; break;
+      hx = p.x + dx * 7 + (dy && !dx ? 7 : 0); rot = a + Math.PI / 4 + (u ? -1.4 + 2.8 * k : -.7); px = 2; py = 13; sz = 16; break;
     case 'proj':
-      if (g.arrow) { rot = a; px = 3; py = 7; if (u && k < .5) { hx -= dx * 2; hy -= dy * 2; } } // busur ditarik
+      if (g.arrow) { rot = a; px = 3; py = 7; sz = 16; if (u && k < .5) { hx -= dx * 2; hy -= dy * 2; } } // busur ditarik
       else if (u) { hy -= 1; } // ping: pinger sedikit diangkat
       break;
     case 'throw': if (u && k < .7) return; break; // bom sudah dilempar
-    case 'shield': hx = p.x + dx * 8; hy = p.y - 7 + bob + dy * 4; if (G.shield > 0) sz = 13; break;
-    case 'heal': if (u) { hx = p.x; hy = p.y - 22 - Math.sin(k * Math.PI) * 3; sz = 11; } else sz = 8; break;
+    case 'shield': hx = p.x + dx * 10; hy = p.y - 9 + bob + dy * 4; sz = G.shield > 0 ? 16 : 12; break;
+    case 'heal': if (u) { hx = p.x; hy = p.y - 36 - Math.sin(k * Math.PI) * 3; sz = 16; } else sz = 10; break;
   }
   const sc = sz / 16;
   b.save(); b.translate(Math.round(hx - cx), Math.round(hy - cy)); b.rotate(rot);
@@ -3219,28 +3180,36 @@ function render() {
     L.push({ y, f: () => { shadow(x - cx, y - 2 - cy, 12); b.drawImage(img, x - 8 - cx, y - 16 + hop - cy); } });
     if (!bx.opened) lights.push([x, y - 8, 'yel']);
   }
+  drawFxGround(b, cx, cy);
   for (const n of W.npcs) {
     if (n.gone) continue;
     const x = n.x * TS + 8, y = (n.y + 1) * TS - 2; if (!inView(x, y)) continue;
-    const img = SPR.npc[n.id], bob = Math.floor(G.t * 2 + n.x) % 2;
-    L.push({ y, f: () => { shadow(x - cx, y - cy, img.width > 16 ? 18 : 10); b.drawImage(img, x - img.width / 2 - cx, y - img.height + 1 - bob - cy); } });
+    const F = SPR.npcF[n.id], still = F.length === 1, img = F[still ? 0 : Math.floor(G.t * 1.6 + n.x * .7) % 2], bob = still ? Math.floor(G.t * 2 + n.x) % 2 : 0; // frame 0-1 = napas
+    L.push({ y, f: () => { shadow(x - cx, y - cy, img.width > 24 ? 18 : 14); b.drawImage(img, x - img.width / 2 - cx, y - img.height + 1 - bob - cy); } });
     if (n.id === 'author') lights.push([x, y - 16, 'vio']);
-    if (n.id === 'sensei') lights.push([x + 5, y - 13, 'cyan']);
+    if (n.id === 'sensei') lights.push([x + 9, y - 24, 'cyan']);
   }
   for (const m of W.mons) {
     if (m.dead || !inView(m.x, m.y)) continue;
     let img, a = 1;
     if (m.disguised) img = SPR.box[m.fakeLock][0];
     else {
-      const set = m.hit > 0 ? SPR.monW[m.type] : SPR.mon[m.type];
-      img = (m.face < 0 ? set.l : set.r)[Math.floor(m.anim * (m.stun > 0 ? 10 : 4)) % 2];
+      const set = m.hit > .05 ? SPR.monW[m.type] : SPR.mon[m.type];
+      img = (m.face < 0 ? set.l : set.r)[Math.floor(m.anim * (m.stun > 0 ? 12 : 7)) % set.r.length];
     }
     if (m.act && m.act.k === 'blink') a = m.act.t < .35 ? 1 - m.act.t / .35 : Math.min(1, (m.act.t - .35) / .25);
     if (m.type === 'shade' && m.scan <= 0) { const d = Math.hypot(G.p.x - m.x, G.p.y - m.y); a = Math.max(.12, Math.min(.75, 1.1 - d / 90)) * (.85 + Math.sin(G.t * 6 + m.hx) * .15); }
     const sz = LW(img), ih = LH(img), fl = MON[m.type].final ? Math.round(Math.sin(m.anim * 2.2) * 1.5) : 0; // last boss melayang pelan
+    let lx = 0, ly = 0, tell = false; // terjangan & ancang-ancang (tampilan saja)
+    if (!m.disguised && !MON[m.type].mini && m.type !== 'warden') {
+      const ex = G.p.x - m.x, ey = G.p.y - m.y, ed = Math.hypot(ex, ey) || 1;
+      if (m.cd > .85 && ed < 60) { const u = Math.sin((m.cd - .85) / .25 * Math.PI) * 6; lx = ex / ed * u; ly = ey / ed * u; }
+      else if (ed < 34 && m.cd < .35 && !(m.stun > 0) && G.stealth <= 0 && G.mode === 'play') { tell = true; lx = Math.floor(G.t * 30) % 2 ? 1 : -1; }
+    }
     L.push({ y: m.y, f: () => {
       shadow(m.x - cx, m.y - cy, sz * .7);
-      b.globalAlpha = a; drawSpr(b, img, m.x - sz / 2 - cx, m.y - ih + 2 + fl - cy); b.globalAlpha = 1;
+      b.globalAlpha = a; drawSpr(b, img, m.x + lx - sz / 2 - cx, m.y + ly - ih + 2 + fl - cy); b.globalAlpha = 1;
+      if (tell && a > .4) drawTell(b, Math.round(m.x - cx), Math.round(m.y - ih - cy)); if (m.stun > .3 && !m.disguised) drawDizzy(b, m.x - cx, m.y - ih - cy, sz * .35);
       if (m.scan > 0) { b.fillStyle = C.lg; b.fillRect(Math.round(m.x - cx) - 1, Math.round(m.y - ih - 2 - cy), 3, 1); }
       if (!m.disguised && (m.frost > 0 || m.poison || m.burn > 0)) drawStatus(b, m, cx, cy, ih);
     } });
@@ -3249,25 +3218,26 @@ function render() {
   }
   const p = G.p;
   {
-    const seq = [1, 0, 2, 0], st = p.moving ? seq[Math.floor(p.anim * 8) % 4] : 0;
-    const img = playerSpr()[p.dir][st], bob = p.moving && st ? -1 : 0;
+    const atk = p.use && p.use.n && GEAR[p.use.n].kind !== 'heal' ? p.use.t / p.use.dur : p.atkT > 0 ? .8 : -1;
+    const st = atk >= 0 ? FR_ATK + (atk > .35 ? 1 : 0) : p.moving ? FR_WALK + Math.floor(p.anim * 9) % 4 : Math.floor(G.t * 1.6) % 2;
+    const img = playerSpr()[p.dir][st], bob = FRAMES[st].bob;
     L.push({ y: p.y + .5, f: () => {
       if (G.mode === 'crash') return;
-      if (p.inv > 0 && !p.roll && Math.floor(G.t * 14) % 2) return;
-      shadow(Math.round(p.x - cx), Math.round(p.y + 1 - cy), 10);
+      if (p.inv > 0 && !p.roll && !(G.domeT > 0) && Math.floor(G.t * 14) % 2) return;
+      shadow(Math.round(p.x - cx), Math.round(p.y + 1 - cy), 14);
       const back = heldAim()[1] < -.5;
       if (back) drawHeld(b, cx, cy, bob);
-      if (p.roll) { b.globalAlpha = .22; for (const [tx, ty] of p.roll.trail) b.drawImage(img, Math.round(tx - 8 - cx), Math.round(ty - 14 - cy)); b.globalAlpha = 1; } // bayangan dodge
+      if (p.roll) { b.globalAlpha = .22; for (const [tx, ty] of p.roll.trail) b.drawImage(img, Math.round(tx - 12 - cx), Math.round(ty - 28 - cy)); b.globalAlpha = 1; } // bayangan dodge
       const shBack = G.equip.shield && p.dir !== 'down'; // perisai di lengan kiri: di belakang badan kecuali menghadap bawah
       if (shBack) drawShieldOn(b, cx, cy, bob);
-      b.drawImage(img, Math.round(p.x - 8 - cx), Math.round(p.y - 14 + bob - cy));
+      b.drawImage(img, Math.round(p.x - 12 - cx), Math.round(p.y - 28 - cy));
       if (G.equip.shield && !shBack) drawShieldOn(b, cx, cy, bob);
       if (!back) drawHeld(b, cx, cy, bob);
       if (Object.values(G.equip).some(n => n && ARMOR[n].tier === 'mythic') && Math.floor(G.t * 3) % 3 === 0) { // kilau armor Mythic
-        const k = Math.floor(G.t * 3), sx = Math.round(p.x - 6 + (k * 5) % 12 - cx), sy = Math.round(p.y - 13 + (k * 7) % 12 + bob - cy);
+        const k = Math.floor(G.t * 3), sx = Math.round(p.x - 6 + (k * 5) % 12 - cx), sy = Math.round(p.y - 26 + (k * 7) % 22 + bob - cy);
         b.fillStyle = C.y; b.fillRect(sx, sy, 1, 1); b.fillStyle = C.w; b.fillRect(sx - 1, sy, 1, 1); b.fillRect(sx + 1, sy, 1, 1); b.fillRect(sx, sy - 1, 1, 1); b.fillRect(sx, sy + 1, 1, 1);
       }
-      if (G.shield > 0) { b.strokeStyle = C.lg; b.globalAlpha = .35 + Math.sin(G.t * 12) * .15; b.lineWidth = 1; b.beginPath(); b.arc(Math.round(p.x - cx), Math.round(p.y - 7 - cy), 12, 0, Math.PI * 2); b.stroke(); b.globalAlpha = 1; }
+      if (G.shield > 0) drawDome(b, p.x - cx, p.y + 3 - cy, C.lg, G.domeT > 0); else if (G.domeT > 0) drawDome(b, p.x - cx, p.y + 3 - cy, C.c, true);
     } });
   }
   if (JF && !CLUE) drawJohnFighter(L, b, cx, cy);
@@ -3282,66 +3252,31 @@ function render() {
     const off = CLUE.phase === 'in' ? Math.round((1 - k) * -18) : 0;
     L.push({ y: CLUE.y + .4, f: () => {
       b.globalAlpha = k; shadow(Math.round(CLUE.x - cx), Math.round(CLUE.y + 1 - cy), 10);
-      b.drawImage(SPR.npc.john, Math.round(CLUE.x - 8 - cx), Math.round(CLUE.y - 15 + off - cy)); b.globalAlpha = 1;
+      b.drawImage(SPR.npc.john, Math.round(CLUE.x - 12 - cx), Math.round(CLUE.y - 28 + off - cy)); b.globalAlpha = 1;
     } });
   }
   L.sort((a, c) => a.y - c.y);
   for (const e of L) e.f();
 
   // peluru & efek skill
-  for (const s of G.shots) {
-    if (s.arrow) { // panah: garis searah laju + mata panah, warnanya mengikuti tier busur
-      const l = Math.hypot(s.vx, s.vy), ux = s.vx / l, uy = s.vy / l, x = s.x - cx, y = s.y - cy;
-      const t = s.tier || 'common', A = ARROW_LOOK[t], len = t === 'mythic' ? 9 : 7;
-      if (A.trail) { // jejak cahaya untuk Epic & Mythic
-        b.globalAlpha = .45; b.strokeStyle = A.trail; b.lineWidth = 2; b.beginPath(); b.moveTo(x - ux * (len + 6), y - uy * (len + 6)); b.lineTo(x - ux * 2, y - uy * 2); b.stroke(); b.globalAlpha = 1;
-      }
-      b.strokeStyle = A.shaft; b.lineWidth = 1; b.beginPath(); b.moveTo(x - ux * len, y - uy * len); b.lineTo(x, y); b.stroke();
-      b.fillStyle = A.head; b.fillRect(Math.round(x) - 1, Math.round(y) - 1, 2, 2);
-      b.fillStyle = A.fl; b.fillRect(Math.round(x - ux * len), Math.round(y - uy * len), 1, 1);
-      if (A.light) lights.push([s.x, s.y, A.light]);
-      continue;
-    }
-    if (s.wave !== undefined) { // gelombang tebasan pedang Epic / Mythic
-      const k = 1 - s.left / 70;
-      b.globalAlpha = 1 - k * .7; b.strokeStyle = s.col; b.lineWidth = 2;
-      b.beginPath(); b.arc(s.x - cx, s.y - cy, 7 + k * 4, s.wave - 1, s.wave + 1); b.stroke();
-      b.strokeStyle = C.w; b.lineWidth = 1; b.stroke(); b.globalAlpha = 1;
-      lights.push([s.x, s.y, 'yel']); continue;
-    }
-    b.fillStyle = s.col; b.fillRect(Math.round(s.x - s.size / 2 - cx), Math.round(s.y - s.size / 2 - cy), s.size, s.size);
-    b.fillStyle = C.w; b.fillRect(Math.round(s.x - cx), Math.round(s.y - cy), 1, 1);
-    lights.push([s.x, s.y, 'cyan']);
-  }
-  for (const s of G.eshots) { // peluru mini boss
-    const x = Math.round(s.x - cx), y = Math.round(s.y - cy);
-    b.fillStyle = C.k; b.fillRect(x - 3, y - 3, 6, 6); b.fillStyle = s.col; b.fillRect(x - 2, y - 2, 4, 4); b.fillStyle = C.w; b.fillRect(x - 1, y - 1, 2, 2);
-    lights.push([s.x, s.y, s.light]);
-  }
+  for (const s of G.shots) drawShot(b, s, cx, cy, lights);
+  for (const s of G.eshots) drawEshot(b, s, cx, cy, lights);
   for (const bm of G.bombs) { // bom terbang melengkung
     const k = Math.min(1, bm.t / bm.dur), x = bm.x0 + (bm.x1 - bm.x0) * k, y = bm.y0 + (bm.y1 - bm.y0) * k, h = Math.sin(k * Math.PI) * 22;
     b.fillStyle = 'rgba(0,0,0,.3)'; b.fillRect(Math.round(x - 3 - cx), Math.round(y + 5 - cy), 6, 2);
-    b.drawImage(SPR.item.bomb, Math.round(x - 5 - cx), Math.round(y - 5 - h - cy), 10, 10);
+    b.drawImage(SPR.item.bomb, Math.round(x - 8 - cx), Math.round(y - 8 - h - cy));
+    if (Math.random() < .7) addPart({ x: x + 3, y: y - h - 5, vx: 0, vy: -14, life: .3, col: Math.random() < .5 ? C.y : C.o, s: 2, fire: 1 }); // sumbu
     lights.push([x, y - h, 'cyan']);
   }
-  for (const f of G.fx) {
-    const k = f.t / f.dur; b.globalAlpha = 1 - k; b.strokeStyle = f.col;
-    if (f.k === 'arc' && f.glow) { b.strokeStyle = f.glow; b.lineWidth = 6 - k * 4; b.globalAlpha = (1 - k) * .45; b.beginPath(); b.arc(f.x - cx, f.y - cy, f.max + 2, f.a - 1.3 + k * .4, f.a + 1.3 + k * .4); b.stroke(); b.globalAlpha = 1 - k; b.strokeStyle = f.col; }
-    if (f.k === 'arc') { b.lineWidth = 3 - k * 2; b.beginPath(); b.arc(f.x - cx, f.y - cy, f.max, f.a - 1.2 + k * .4, f.a + 1.2 + k * .4); b.stroke(); b.strokeStyle = C.w; b.lineWidth = 1; b.stroke(); }
-    else if (f.k === 'wave') { b.lineWidth = 2; b.beginPath(); b.arc(f.x - cx, f.y - cy, f.max * Math.min(1, k * 1.6), 0, Math.PI * 2); b.stroke(); }
-    else {
-      b.lineWidth = f.k === 'beam' ? 5 * (1 - k) + 1 : 3; b.beginPath(); b.moveTo(f.x0 - cx, f.y0 - cy); b.lineTo(f.x1 - cx, f.y1 - cy); b.stroke();
-      if (f.k === 'beam') { b.strokeStyle = C.w; b.lineWidth = 1; b.stroke(); }
-    }
-    b.globalAlpha = 1;
-  }
+  drawFx(b, cx, cy, lights);
 
   for (const a of G.anims) if (a.draw) a.draw(b, cx, cy, a);
   drawScanMarks(b, cx, cy);
   for (const q of G.parts) {
     const a = Math.min(1, q.life / q.max * 2) * (q.blink ? (Math.sin(q.life * 10) > 0 ? 1 : .3) : 1);
     b.globalAlpha = q.fog ? a * .18 : a; b.fillStyle = q.col;
-    const s = q.fog ? 10 : q.drag ? 2 : 1; b.fillRect(Math.round(q.x - cx), Math.round(q.y - cy), s, q.fog ? 4 : s);
+    if (q.ch) { glyph(b, q.ch, q.x - cx, q.y - cy, q.col); continue; }
+    const s = q.fog ? 10 : q.s ? (q.fire && q.life < q.max * .5 ? 1 : q.s) : q.drag ? 2 : 1; b.fillRect(Math.round(q.x - cx), Math.round(q.y - cy), s, q.fog ? 4 : s);
   }
   b.globalAlpha = 1;
 
@@ -3403,7 +3338,7 @@ function drawLabels(cx, cy) {
   }
   if (KD) txt('KALI', (KD.x - cx) * S, (KD.y - 16 - cy) * S, C.lb, 8);
   if (VK && W === OW && Math.hypot(VK.x - G.p.x, VK.y - G.p.y) < 150) txt('KALI · penjaga desa', (VK.x - cx) * S, (VK.y - 22 - cy) * S, C.lb, 8);
-  for (const t of G.texts) txt(t.s, (t.x - cx) * S, (t.y - cy) * S, t.col, t.big ? 15 : 10);
+  for (const t of G.texts) txt(t.s, (t.x - cx) * S, (t.y - cy) * S, t.col, Math.round((t.big ? 15 : 10) * (t.num ? 1 + Math.max(0, t.life - .78) * 7 : 1)));
   const bm = G.bossM; // HP bar besar mini boss di atas layar
   if (bm && !bm.dead && bm.fight) {
     const w = Math.min(460, innerWidth * .5), x = innerWidth / 2 - w / 2, f = Math.max(0, bm.hp / bm.maxhp);
@@ -3416,7 +3351,7 @@ function drawLabels(cx, cy) {
   if (G.mode !== 'play') return;
   const it = nearestInter();
   if (it) {
-    const x = (it.x - cx) * S, y = (it.y - 26 - cy) * S - Math.abs(Math.sin(G.t * 4)) * 4;
+    const x = (it.x - cx) * S, y = (it.y - (it.kind === 'npc' ? 38 : 26) - cy) * S - Math.abs(Math.sin(G.t * 4)) * 4;
     sctx.font = '9px "Press Start 2P", monospace'; const w = sctx.measureText(it.label).width + 34;
     sctx.fillStyle = 'rgba(18,14,32,.9)'; sctx.fillRect(x - w / 2, y - 14, w, 20);
     sctx.strokeStyle = C.c; sctx.lineWidth = 2; sctx.strokeRect(x - w / 2, y - 14, w, 20);
@@ -3448,7 +3383,7 @@ function drawMini() {
 // ---------------- LOOP ----------------
 let last = performance.now();
 function frame(now) {
-  let dt = Math.min(.05, (now - last) / 1000); last = now;
+  let dt = Math.max(0, Math.min(.05, (now - last) / 1000)); last = now; // frame pertama bisa lebih awal dari last
   if (G.hitStop > 0) { G.hitStop -= dt; dt = 0; } // hit-stop: dunia membeku sesaat saat pukulan berat
   else if (G.slow > 0) { G.slow -= dt; dt *= .3; } // slow motion (kill cam)
   update(dt); render();

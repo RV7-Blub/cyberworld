@@ -2,7 +2,7 @@
 
 Game **pixel RPG 2D open world** (top-down) bertema cybersecurity. Kamu memulai sebagai *Script Kiddie* dan naik level sampai menjadi *ROOT*. Senjatamu adalah item serang dan bertahan, sedangkan tools hacking (ping, nmap, hydra, john, dan lainnya) menjadi skill yang membuka Locked Box dan memberi serangan khusus.
 
-Dibuat dengan **HTML5 Canvas + JavaScript murni**, tanpa library dan tanpa file gambar. Semua pixel art digambar lewat kode. Raja "Author?" dan naga Kali digambar sebagai pixel art bergaya stiker: outline hitam di tiap bagian dan shading bertingkat dari palet (`pxSpr` di `sprites.js`), supaya lebih terasa fantasi.
+Dibuat dengan **HTML5 Canvas + JavaScript murni**, tanpa library dan tanpa file gambar. Semua pixel art digambar lewat kode. Raja "Author?" dan naga Kali digambar sebagai pixel art bergaya stiker: outline hitam di tiap bagian dan shading bertingkat dari palet (`pxSpr` di `sprites.js`), supaya lebih terasa fantasi. Karakter (24×30), monster (24×24 sampai 48×48), dan efek pertarungan memakai kanvas pixel ber-shading (`art` di `sprites.js`) dan mesin efek di `fx.js`.
 
 ## Fitur
 - **Dunia terbuka 180×140 tile** dengan 5 region: Localhost Village, Packet Plains, Hash Caverns, SQL Swamp, dan Kernel Citadel.
@@ -54,5 +54,6 @@ python -m http.server 5230
 ## Struktur
 - `index.html`, `style.css`: halaman dan HUD
 - `js/sprites.js`: sprite, tile, dan ikon (semua digambar lewat kode)
+- `js/fx.js`: efek pertarungan (tebasan per tier & elemen, ledakan, malware hancur, kubah perisai, tampilan skill). Hanya tampilan, tidak mengubah damage atau hitbox
 - `js/world.js`: generator dunia dan dungeon, data tools, monster, dan skill
 - `js/game.js`: game loop, combat, item, skill, dialog, inventory, dan animasi tools
