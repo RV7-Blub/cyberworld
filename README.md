@@ -23,7 +23,13 @@ Dibuat dengan **HTML5 Canvas + JavaScript murni**, tanpa library dan tanpa file 
 - **Gerbang Kernel Citadel** terbuka untuk Lv 30 yang memegang Lencana Kali (periksa gerbangnya dengan E). Di dalamnya ada dua dungeon dan portal ke **Ruang Root**.
 - **Last boss "Author?"** di Ruang Root: raja penyihir berjubah ungu seukuran naga Kali (mahkota emas, wajah gelap bermata ungu, tongkat ber-orb) yang mengaku wakil Sang Author. Setelah kalah, nama aslinya terungkap (Bob), lalu cutscene *15 hari kemudian* dan Author asli datang ke desa. Sejak itu **naga Kali tinggal di Localhost Village**: dia jalan-jalan di desa, bisa diajak bicara (E), dan menyerang malware yang masuk ke dalam desa.
 - **Profile:** stat, perkembangan rank, dan daftar skill beserta fungsi aslinya.
-- Progres disimpan di Checkpoint Terminal (localStorage).
+- **Misi:** 12 misi utama menuntunmu dari tutorial sampai Ruang Root, ditambah 15 misi sampingan dari Sudo Sensei, John, Proxy, Mandor Make, Admin Ani, Bit, dan Byte. Dialognya menjelaskan phishing, Trojan, hash vs enkripsi, port scanning, SQL injection, backup 3-2-1, dan least privilege. Mulai Lv 5, papan petunjuk menawarkan 4 buruan yang terisi lagi setelah 20 menit waktu main.
+- **Jurnal & penunjuk arah:** tab Aktif, Tersedia, dan Selesai, pelacak di bawah minimap, tanda "!" dan "?" di atas NPC, penanda di peta, dan panah saat tujuannya jauh.
+- **Puzzle hacking:** setelah memilih tool yang tepat, Locked Box dibuka lewat puzzle singkat yang isinya acak, dengan 3 tingkat sesuai level box. PORT: baca hasil scan nmap. PASSWORD: simpulkan dari profil pemilik dan kebijakannya. HASH: kenali jenisnya lalu pilih strategi. DATABASE: susun payload SQL. Solusi tanpa kesalahan memberi bonus ALK, dan Esc keluar tanpa penalti.
+- **Siang-malam & cuaca:** satu hari 16 menit. Di malam hari malware di luar desa lebih berbahaya, tapi EXP dan ALK +15%. Ada hujan (ikut menyiram kebun), kabut di SQL Swamp, badai data di Kernel Citadel, dan angin di Packet Plains.
+- **Musik chiptune:** 12 tema yang dibuat lewat kode (WebAudio) untuk judul, tiap region, dungeon, mini boss, dan last boss.
+- **Save aman:** progres tersimpan otomatis tiap 60 detik, saat pindah region, masuk/keluar dungeon, naik level, dan saat tab ditutup, selain di Checkpoint Terminal (localStorage). MULAI BARU meminta konfirmasi dan mencadangkan save lama (maksimal 3). Save bisa diekspor dan diimpor sebagai file `.json`.
+- **Menu pause:** simpan, volume musik dan efek, bisu, getaran layar, daftar kontrol, data save, dan mode tes. Game otomatis pause saat jendela kehilangan fokus.
 
 ## Lore
 1. **Versi 1.0:** Author membuat Cyberworld sebagai dunia yang damai.
@@ -44,8 +50,11 @@ Dibuat dengan **HTML5 Canvas + JavaScript murni**, tanpa library dan tanpa file 
 | I | Inventory (atur hotbar: 1–0 pasang, X lepas, G beri pedang ke John) |
 | P | Profile (E pasang skill) |
 | M | Peta |
-| ` (backtick) | Cheat tes: naik 1 level |
-| F9 | Cheat tes: semua item, Lencana Kali, Lv 30, John di party (langsung tersimpan), lalu memutar adegan naga Kali |
+| J | Jurnal misi |
+| Q | Dodge |
+| Esc | Menu pause |
+| ` (backtick) | Cheat tes: naik 1 level (hanya kalau **Mode tes** dinyalakan di Esc > Pengaturan) |
+| F9 | Cheat tes (juga butuh **Mode tes**): semua item, Lencana Kali, Lv 30, John di party (langsung tersimpan), lalu memutar adegan naga Kali |
 
 ## Cara menjalankan
 Jalankan server lokal di folder ini, lalu buka `http://localhost:5230`:
@@ -61,4 +70,11 @@ python -m http.server 5230
 - `js/world.js`: generator dunia dan dungeon, data tools, monster, dan skill
 - `js/rumah.js`: material, Mandor Make (toko, berjalan, membangun), dan rumah pemain
 - `js/kebun.js`: petak kebun, tanaman, pupuk, pengairan, kolam, dan sumur
+- `js/ext.js`: sistem event (`EXT.on` / `EXT.emit`) dan data save tambahan, titik sambung antara `game.js` dan file di bawah
+- `js/sistem.js`: autosave, menu pause, pengaturan, cadangan, dan ekspor/impor save
+- `js/musik.js`: musik chiptune dan efek suara
+- `js/misi.js`: data misi, papan buruan, jurnal, pelacak, dan penunjuk arah
+- `js/hacking.js`: puzzle Locked Box
+- `js/cuaca.js`: siang-malam, cuaca, dan bonus malam
+- `css/`: gaya untuk menu, misi, dan puzzle
 - `js/game.js`: game loop, combat, item, skill, dialog, inventory, dan animasi tools
