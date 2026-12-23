@@ -1,1 +1,45 @@
-/* CYBERWORLD - sistem */
+/* CYBERWORLD - sistem: menu pause, pengaturan, konfirmasi, indikator autosave */
+#sysMenu{position:fixed;inset:0;z-index:25;display:flex;align-items:center;justify-content:center;padding:16px;background:repeating-linear-gradient(0deg,rgba(115,239,247,.035) 0 2px,transparent 2px 4px),rgba(5,4,10,.78)}
+.syswin{width:min(620px,100%);max-height:calc(100vh - 32px);padding:14px 16px;display:flex;flex-direction:column}
+.shead{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:4px 16px;padding-bottom:10px;margin-bottom:10px;border-bottom:2px solid #333c57}
+.shead b{font-family:'Press Start 2P',monospace;font-size:14px;font-weight:normal;color:#73eff7}
+.shead span{font-size:18px;color:#94b0c2}
+#sysInfo{margin-bottom:10px;flex:none}
+#sysInfo.gulir{flex:0 1 auto;min-height:0;overflow-y:auto}
+#sysInfo.gulir + #sysIsi{flex:none}
+#sysInfo,#sysIsi{scrollbar-width:thin;scrollbar-color:#566c86 transparent}
+.sinfo{display:flex;gap:12px;font-size:20px;line-height:1.15;padding:3px 10px}
+.sinfo b{flex:0 0 170px;font-weight:normal;color:#ffcd75}
+.sinfo span{color:#f4f4f4;min-width:0;overflow-wrap:anywhere}
+.snote{margin:8px 10px 0;font-size:20px;line-height:1.15;color:#94b0c2}
+#sysIsi{min-height:0;overflow-y:auto}
+.sysrow{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:40px;padding:6px 10px;border:2px solid transparent;font-size:22px;line-height:1.05;color:#a7f070;cursor:pointer}
+.sysrow .st{flex:0 0 auto;max-width:100%}
+.sysrow .st::before{content:'>';margin-right:8px;opacity:0}
+.sysrow.sel{background:#1a2c2a;border-color:#a7f070}
+.sysrow.sel .st::before{opacity:1}
+.sysrow.bahaya{color:#ef7d57}
+.sysrow.bahaya.sel{background:#2a1420;border-color:#ef7d57}
+.sysrow.mati{color:#566c86;cursor:default}
+.sysrow.mati.sel{background:none;border-color:transparent}
+.sv{color:#94b0c2;flex:none}.sv.on{color:#a7f070}
+.sv.kecil{flex:0 1 auto;font-size:18px;text-align:right}
+.svol{display:flex;align-items:center;flex:none}
+.svol i{width:18px;height:24px;border:solid #12101f;border-width:3px 2px;background:#333c57}
+.svol i.on{background:#73eff7}
+.svol i:hover{background:#f4f4f4}
+.svol em{width:52px;text-align:right;font-style:normal;color:#f4f4f4}
+#sysPesan{min-height:24px;margin-top:8px;padding:0 10px;font-size:19px;color:#a7f070}
+#sysPesan.bad{color:#ff8a7a}
+
+#sysSaved{position:fixed;left:16px;bottom:16px;z-index:4;font-size:17px;color:#a7f070;text-shadow:1px 1px 0 #000;opacity:0;pointer-events:none}
+#sysSaved.bad{color:#ff8a7a}
+#sysSaved.show{animation:sysSv 1.8s steps(8) forwards}
+@keyframes sysSv{0%,60%{opacity:.85}100%{opacity:0}}
+body.cine #sysSaved{display:none}
+
+.menu button small{display:block;margin-top:9px;font-family:'VT323',monospace;font-size:20px;line-height:1;color:#94b0c2}
+.menu button:hover:not(:disabled) small{color:#1a1c2c}
+#btnSys{font-size:10px;padding:11px 18px;color:#73eff7;border-color:#3b5dc9}
+#btnSys:hover{background:#73eff7;color:#1a1c2c}
+@media (max-width:560px){.sinfo b{flex-basis:104px}.sysrow{flex-wrap:wrap}.svol i{width:15px}}
