@@ -259,6 +259,7 @@ body.dragging,body.dragging *{cursor:grabbing!important}
 .srow.sel{border-color:#ffcd75;background:#33280f}
 .srow.no .snm,.srow.no canvas{opacity:.5}
 .detail .da.no{color:#b13e53}
+#shop .detail .da{cursor:pointer}
 
 /* ---- PROFILE ---- */
 #prof{position:fixed;inset:0;background:rgba(5,4,10,.7);display:flex;align-items:center;justify-content:center;padding:16px}

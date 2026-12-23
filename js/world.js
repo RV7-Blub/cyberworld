@@ -792,7 +792,7 @@ function decoIndex(decos) { // indeks per petak supaya render hanya memeriksa ya
 
 // Gambar tanah dunia ke satu kanvas besar (sekali saja)
 function bakeWorld(W) {
-  if (W.dun || W.arena) bakeDun(W); else bakeOver(W);
+  if (W.home) bakeHome(W); else if (W.dun || W.arena) bakeDun(W); else bakeOver(W);
   bakeMini(W);
 }
 // ---------- peta mini: tiap petak digambar MK x MK pixel, dipakai minimap dan peta besar [M] ----------
@@ -833,7 +833,7 @@ function miniTile(mc, W, x, y) {
 }
 // gambar pixel dari baris teks: tiap huruf = satu warna di pal, titik = kosong
 function pxMap(g, x, y, rows, pal) { rows.forEach((r, j) => { for (let i = 0; i < r.length; i++) if (r[i] !== '.') { g.fillStyle = pal[r[i]]; g.fillRect(x + i, y + j, 1, 1); } }); }
-const MINI_ROOF = [[C.b, C.db], [C.r, '#7a2234'], [C.g, C.dg], [C.pu, '#3a1840'], [C.o, C.r]];
+const MINI_ROOF = [[C.b, C.db], [C.r, '#7a2234'], [C.g, C.dg], [C.pu, '#3a1840'], [C.o, C.r], ['#c4983c', '#8f6a26'], ['#d0603c', '#8a3820'], [C.c, C.db]]; // 3 terakhir = rumah pemain
 const MINI_LEAF = [['#1f6b3e', '#123f2c', '#3f9a50'], ['#2a7a45', '#17492f', '#5cb35a'], ['#23705a', '#134438', '#46a184'], ['#4a7f35', '#2a4d22', '#86b84c']];
 // bentuk mini tiap objek: [geser x, geser y, baris]. Titik nol = pojok kiri atas petak objek.
 const MINI_OBJ = {
@@ -850,8 +850,12 @@ const MINI_OBJ = {
   barrel: [0, 0, ['.ll.', 'lbbb', 'lbbb', '.bb.']],
 };
 function miniObj(mc, o) {
+  if (o.type === 'home') { // rumah pemain: perancah = papan, sesudahnya bentuk rumah
+    if (o.v) return miniObj(mc, { ...o, type: 'house', v: o.v + 4 });
+    mc.fillStyle = C.y; mc.fillRect(o.x * MK, o.y * MK, 12, 8); mc.fillStyle = C.lbr; mc.fillRect(o.x * MK + 1, o.y * MK + 1, 10, 6); return;
+  }
   const S = MINI_OBJ[o.type === 'spool' ? 'barrel' : o.type]; if (!S) return; // gerbang dungeon & tangga digambar sebagai ikon
-  const leaf = MINI_LEAF[(o.v || 0) % 4], roof = MINI_ROOF[(o.v || 0) % 5];
+  const leaf = MINI_LEAF[(o.v || 0) % 4], roof = MINI_ROOF[(o.v || 0) % 8];
   const pal = o.type === 'house' ? { h: mShade(roof[0], .3), r: roof[0], d: roof[1], w: '#d3dae2', s: '#7d86a0', y: C.y, b: C.dbr }
     : o.type === 'tree' ? { m: leaf[0], d: leaf[1], l: leaf[2], b: C.dbr }
     : o.type === 'crystal' ? { l: C.lvio, m: C.vio, d: C.pu }
@@ -862,8 +866,13 @@ function miniObj(mc, o) {
 function bakeMini(W) {
   const m = mkCanvas(W.w * MK, W.h * MK), mc = m.getContext('2d');
   for (let y = 0; y < W.h; y++) for (let x = 0; x < W.w; x++) miniTile(mc, W, x, y);
-  for (const o of [...W.objects].sort((a, b) => a.y - b.y)) miniObj(mc, o);
+  for (const o of [...W.objects].sort((a, b) => a.y - b.y)) if (o.cutT == null) miniObj(mc, o);
   W.mini = m;
+}
+function miniPatch(W, px, py) { // gambar ulang sebagian peta mini setelah benda di (px, py) berubah
+  const mc = W.mini.getContext('2d');
+  for (let y = Math.max(0, py - 3); y <= Math.min(W.h - 1, py + 3); y++) for (let x = Math.max(0, px - 3); x <= Math.min(W.w - 1, px + 3); x++) miniTile(mc, W, x, y);
+  for (const o of W.objects.filter(o => o.cutT == null && Math.abs(o.x - px) < 7 && Math.abs(o.y - py) < 7).sort((a, b) => a.y - b.y)) miniObj(mc, o);
 }
 
 // ============================================================

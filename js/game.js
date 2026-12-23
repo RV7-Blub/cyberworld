@@ -5,9 +5,10 @@
 //  skill tools, inventory, party John the Ripper + clue, Locked Box.
 // ============================================================
 
-buildSprites(); warmFx();
+buildSprites(); homeSprites(); warmFx();
 buildTiles();
-let W = genWorld(); // dunia aktif: overworld atau dungeon yang sedang dimasuki
+let W = genWorld(); // dunia aktif: overworld, dungeon, atau rumah yang sedang dimasuki
+homeSetup(W);
 bakeWorld(W);
 const OW = W;
 
@@ -30,7 +31,7 @@ const SAVE_KEY = 'cyberworld_save_v1';
 const G = {
   mode: 'title', t: 0, lv: 1, exp: 0, alk: 0, btc: 0, hp: 100, cpu: 50, flags: {}, inv: { ping: 1 }, invOrder: ['ping'], seen: ['ping'], johnWeapon: null, dangerT: 99, borrowed: null, equip: { helm: null, badan: null, celana: null, shield: null }, shieldCd: 0,
   hot: ['ping', null, null, null, null, null, null, null, null, null], sel: 0, bombs: [], press: false, skill: null, anims: [], scanned: [],
-  playT: 0, dst: {}, dun: null, eshots: [], bossM: null,
+  playT: 0, dst: {}, harv: {}, home: { lv: 0, x: null, y: null, job: null, until: null, clr: [], tk: null }, place: null, dun: null, eshots: [], bossM: null,
   region: -1, regPend: -1, regT: 0, dark: 0, cam: { x: 0, y: 0 }, shake: 0,
   parts: [], shots: [], fx: [], texts: [], cds: {}, sinceHit: 99, stealth: 0, crit: false, lowClueAt: 0, invSel: 0,
   p: { x: VIL.x * TS + 8, y: (VIL.y + 3) * TS + 10, dir: 'down', moving: false, anim: 0, inv: 0, atkT: 0 },
@@ -197,7 +198,8 @@ addEventListener('keydown', e => {
   if (e.repeat) return;
   const act = e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter';
   if (G.mode === 'title') { if (e.code === 'Enter') startGame(hasSave()); return; }
-  if (G.mode === 'play') {
+  if (G.mode === 'play' && G.place) placeKey(e.code); // sedang memilih lokasi rumah
+  else if (G.mode === 'play') {
     if (act) interact();
     else if (e.code === 'KeyM') openMap();
     else if (e.code === 'KeyI') openInv();
@@ -226,7 +228,7 @@ addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 // Mouse: klik kiri = serang, kursor = arah bidikan
 const mouse = { x: 0, y: 0, on: false };
 cvs.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.on = true; });
-cvs.addEventListener('mousedown', e => { if (e.button === 2 && G.mode === 'play') { mouse.x = e.clientX; mouse.y = e.clientY; mouse.on = true; useSkill(); } if (e.button === 0) { keys.Mouse0 = true; if (G.mode === 'play') G.press = true; mouse.x = e.clientX; mouse.y = e.clientY; mouse.on = true; } });
+cvs.addEventListener('mousedown', e => { if (e.button === 2 && G.mode === 'play') { mouse.x = e.clientX; mouse.y = e.clientY; mouse.on = true; if (G.place) placeStop(true); else useSkill(); } if (e.button === 0) { keys.Mouse0 = true; if (G.mode === 'play' && G.place) { mouse.x = e.clientX; mouse.y = e.clientY; mouse.on = true; keys.Mouse0 = false; placeMove(); return placeConfirm(); } if (G.mode === 'play') G.press = true; mouse.x = e.clientX; mouse.y = e.clientY; mouse.on = true; } });
 addEventListener('mouseup', e => { if (e.button === 0) keys.Mouse0 = false; });
 cvs.addEventListener('contextmenu', e => e.preventDefault());
 // scroll mouse = ganti slot hotbar (seperti Minecraft)
@@ -244,7 +246,7 @@ function hasSave() { try { return !!localStorage.getItem(SAVE_KEY); } catch (e) 
 function save() {
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify({
-      x: G.dun ? G.dun.x * TS + 8 : G.p.x, y: G.dun ? (G.dun.y + 1) * TS + 10 : G.p.y, lv: G.lv, playT: G.playT, dst: G.dst, exp: G.exp, alk: G.alk, btc: G.btc, flags: G.flags, inv: G.inv, invOrder: G.invOrder, seen: G.seen, johnWeapon: G.johnWeapon, equip: G.equip, hot: G.hot, sel: G.sel, skill: G.skill,
+      x: G.dun ? G.dun.x * TS + 8 : G.p.x, y: G.dun ? (G.dun.y + 1) * TS + 10 : G.p.y, lv: G.lv, playT: G.playT, dst: G.dst, harv: pruneHarv(), home: G.home, exp: G.exp, alk: G.alk, btc: G.btc, flags: G.flags, inv: G.inv, invOrder: G.invOrder, seen: G.seen, johnWeapon: G.johnWeapon, equip: G.equip, hot: G.hot, sel: G.sel, skill: G.skill,
       opened: OW.boxes.filter(b => b.opened && !b.drop).map(b => b.id),
     }));
     return true;
@@ -256,7 +258,10 @@ function load() {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (!s) return;
     G.p.x = s.x; G.p.y = s.y; G.lv = s.lv; G.exp = s.exp; G.alk = s.alk || 0; G.btc = s.btc || 0; G.flags = s.flags || {}; G.inv = s.inv || {};
     G.invOrder = s.invOrder || Object.keys(G.inv);
-    G.playT = s.playT || 0; G.dst = s.dst || {};
+    G.playT = s.playT || 0; G.dst = s.dst || {}; G.harv = s.harv || {};
+    if (applyHarv(OW)) bakeMini(OW);
+    homeLoad(s.home);
+    if (hitP(G.p.x, G.p.y)) { G.p.x = VIL.x * TS + 8; G.p.y = (VIL.y + 3) * TS + 10; } // posisi di save sekarang tertutup: pindah ke alun-alun
     for (const id of s.opened || []) { const b = OW.boxes.find(b => b.id === id); if (b) b.opened = true; }
     if (!G.inv.ping) { G.inv.ping = 1; G.invOrder.unshift('ping'); }
     G.skill = s.skill || null;
@@ -528,6 +533,7 @@ const CLUES = {
   low: 'Integrity-mu kritis! Buka inventory [I] dan pakai Patch Kit, atau mundur dulu ke Checkpoint Terminal.',
 };
 function johnTip() {
+  if (W.home) return johnClue('Rumah sendiri, ya. Kasurnya memulihkanmu dan menyimpan progres. Aku jaga di luar saja.');
   if (G.dun && W.arena) return johnClue('Ini Ruang Root. Konsol yang dipakai untuk menulis ulang dunia kita. Jangan lengah.');
   if (G.dun) return johnClue(['Kita di bawah tanah. Peti emas bisa dibuka langsung, tanpa tool. Item yang berkilau di lantai tinggal dipungut.', `Kotak Epic ada di ruang paling ujung, dijaga ${MON[W.theme.boss].name}. Kalau HP menipis, naik dulu lewat tangga.`][(G.t * 10 | 0) % 2]);
   const r = Math.max(0, G.region);
@@ -726,6 +732,7 @@ const ITEMS = {
   'fragmen 0-day': { icon: 'zero', type: 'Material', desc: 'Pecahan exploit 0-day yang belum diketahui siapa pun. Kumpulkan, mungkin berguna melawan Kernel.' },
   'proxy chain': { icon: 'chain', type: 'Consumable', act: 'Aktifkan', desc: 'Sembunyikan jejakmu. Malware mengabaikanmu selama 20 detik.',
     use: () => { G.stealth = 20; toast('proxy chain aktif', 'Malware tidak bisa melacakmu selama 20 detik.'); return true; } },
+  ...MAT_ITEMS,
   'SSH key': { icon: 'key', type: 'Key item', desc: 'Kunci SSH milik seseorang. Mungkin cocok dengan pintu rumah warga... tapi itu tidak sopan.' },
   'ransum CPU': { icon: 'cpu', type: 'Consumable', act: 'Pakai', desc: 'Memulihkan 40 CPU.',
     use: () => { if (G.cpu >= maxCPU()) { toast('CPU sudah penuh'); return false; } G.cpu = Math.min(maxCPU(), G.cpu + 40); floatText(G.p.x, G.p.y - 34, '+40 CPU', C.c); return true; } },
@@ -949,10 +956,11 @@ addEventListener('pointerup', e => {
 });
 addEventListener('pointercancel', () => { if (DRAG.on) { DRAG.on = false; $('dragGhost').hidden = true; document.body.classList.remove('dragging'); dragMark(null); if (G.mode === 'inv') renderInv(); } });
 // ringkasan stat pedang & busur untuk detail inventory dan shop
-const hasStats = n => !!GEAR[n] && (GEAR[n].sword || GEAR[n].bow);
+const hasStats = n => !!GEAR[n] && (GEAR[n].sword || GEAR[n].bow || MAT_GEAR[n]);
 function gearStats(g) {
   const f = v => String(v).replace('.', ',');
   const l = [`Damage ${f(g.dmg)}x · jangkauan ${g.bow ? g.range : g.rad}`, `${g.cpu} CPU · jeda ${f(g.cd.toFixed(2))} dtk`];
+  if (g.kind === 'slash') l.push(`Pohon ${Math.ceil(HARV.tree.hp / (g.chop || 1))} pukulan · batu ${Math.ceil(HARV.rock.hp / (g.mine || 1))} pukulan`);
   if (g.multi) l.push(`Melepas ${g.multi} panah menyebar`);
   if (g.pierce) l.push(`Panah menembus sampai ${g.pierce + 1} malware`);
   if (g.crit) l.push(`${Math.round(g.crit * 100)}% peluang CRITICAL x2`);
@@ -989,13 +997,21 @@ function invKey(code) {
 }
 
 // ---------------- SHOP (Proxy si Pedagang) ----------------
-const SHOP_TABS = [['buy', 'BELI'], ['sell', 'JUAL'], ['swap', 'TUKAR KOIN']];
-function openShop() { G.mode = 'shop'; G.shopTab = G.shopTab || 'buy'; G.shopSel = 0; $('shop').hidden = false; renderShop(); beep(600, .04); }
+const SHOPS = {
+  proxy: { title: 'SHOP · PROXY SI PEDAGANG', who: 'Proxy', cat: SHOP, tabs: [['buy', 'BELI'], ['sell', 'JUAL'], ['swap', 'TUKAR KOIN']] },
+  mandor: { title: 'BENGKEL · MANDOR MAKE', who: 'Mandor Make', cat: MANDOR_SHOP, tabs: [['buy', 'BELI'], ['sell', 'JUAL'], ['build', 'BANGUN']] },
+};
+let shopNow = SHOPS.proxy;
+function openShop(id = 'proxy') {
+  if (shopNow !== SHOPS[id]) { shopNow = SHOPS[id]; G.shopTab = 'buy'; }
+  $('shop').querySelector('.ihead').firstChild.textContent = shopNow.title + ' ';
+  G.mode = 'shop'; G.shopTab = G.shopTab || 'buy'; G.shopSel = 0; $('shop').hidden = false; renderShop(); beep(600, .04); }
 function closeShop() { $('shop').hidden = true; G.mode = 'play'; }
 const fmt = n => n.toLocaleString('id-ID');
 const priceTxt = (n, cur) => `${fmt(n)} ${COINS[cur].sym}`;
 // alasan baris tidak bisa dipakai ('' = bisa)
 function shopBlock(tab, e) {
+  if (tab === 'build') return homeBlock(e);
   if (tab === 'buy') {
     if (buyOnce(e.item) && owned(e.item)) return 'Sudah punya';
     if (e.lv && G.lv < e.lv) return `Butuh Lv ${e.lv}`;
@@ -1004,16 +1020,20 @@ function shopBlock(tab, e) {
   else if (G[e.from] < (e.from === 'btc' ? 1 : BTC_RATE)) return 'Saldo kurang';
   return '';
 }
-function shopAct() {
-  const tab = G.shopTab, e = SHOP[tab][G.shopSel]; if (!e) return;
+// bulk [X]: beli sampai 10 sekaligus / jual semua
+const bulkQty = (tab, e) => tab === 'sell' ? G.inv[e.item] || 0 : tab === 'buy' && !buyOnce(e.item) ? Math.min(10, Math.floor(G[e.cur] / e.price)) : 0;
+function shopAct(bulk) {
+  const tab = G.shopTab, e = shopNow.cat[tab][G.shopSel]; if (!e) return;
   const why = shopBlock(tab, e);
   if (why) { toast(why, tab === 'buy' && why === 'Saldo kurang' ? `Butuh ${priceTxt(e.price, e.cur)}.` : '', 1500); beep(140, .08); return; }
-  if (tab === 'buy') {
-    spendCoin(e.cur, e.price); addItem(e.item); updateHUD();
-    toast(`${e.item} dibeli`, `-${priceTxt(e.price, e.cur)}` + (GEAR[e.item] && e.item !== 'Patch Kit' ? ' · masuk hotbar kalau ada slot kosong' : ''), 2000);
+  const n = bulk ? Math.max(1, bulkQty(tab, e)) : 1, nx = n > 1 ? ` x${n}` : '';
+  if (tab === 'build') { homeBuy(e); updateHUD(); }
+  else if (tab === 'buy') {
+    spendCoin(e.cur, e.price * n); addItem(e.item, n); updateHUD();
+    toast(`${e.item}${nx} dibeli`, `-${priceTxt(e.price * n, e.cur)}` + (GEAR[e.item] && e.item !== 'Patch Kit' ? ' · masuk hotbar kalau ada slot kosong' : ''), 2000);
   } else if (tab === 'sell') {
-    G.inv[e.item]--; addCoin(e.cur, e.price);
-    toast(`${e.item} dijual`, `+${priceTxt(e.price, e.cur)}`, 1500);
+    G.inv[e.item] -= n; addCoin(e.cur, e.price * n);
+    toast(`${e.item}${nx} dijual`, `+${priceTxt(e.price * n, e.cur)}`, 1500);
   } else {
     const give = e.from === 'btc' ? 1 : BTC_RATE, get = e.to === 'btc' ? 1 : BTC_RATE;
     spendCoin(e.from, give); addCoin(e.to, get);
@@ -1022,14 +1042,14 @@ function shopAct() {
   chime(); renderShop();
 }
 function renderShop() {
-  const tab = G.shopTab, list = SHOP[tab];
+  const tab = G.shopTab, list = shopNow.cat[tab];
   if (G.shopSel >= list.length) G.shopSel = list.length - 1;
   // saldo
   const w = $('shopWallet'); w.innerHTML = '';
   for (const k of ['alk', 'btc']) { const c = mkCanvas(16, 16); c.getContext('2d').drawImage(SPR.item[k], 0, 0); const v = document.createElement('span'); v.textContent = priceTxt(G[k], k); w.append(c, v); }
   // tab
   const tb = $('shopTabs'); tb.innerHTML = '';
-  for (const [k, l] of SHOP_TABS) {
+  for (const [k, l] of shopNow.tabs) {
     const b = document.createElement('button'); b.textContent = l; if (k === tab) b.className = 'on';
     b.onclick = () => { G.shopTab = k; G.shopSel = 0; renderShop(); beep(700, .02); }; tb.appendChild(b);
   }
@@ -1042,7 +1062,7 @@ function renderShop() {
     if (tab === 'swap') {
       icon = e.to; name = `${COINS[e.from].name} → ${COINS[e.to].name}`;
       price = e.from === 'btc' ? 1 : BTC_RATE; cur = e.from;
-    } else { icon = (ITEMS[e.item] || { icon: 'txt' }).icon; name = e.item; price = e.price; cur = e.cur; }
+    } else { icon = e.icon || (ITEMS[e.item] || { icon: 'txt' }).icon; name = e.item; price = e.price; cur = e.cur; }
     const c = mkCanvas(16, 16); c.getContext('2d').drawImage(SPR.item[icon], 0, 0); row.appendChild(c);
     const nm = document.createElement('div'); nm.className = 'snm'; nm.textContent = name;
     const tr = tab !== 'swap' && tierOf(e.item); if (tr) nm.style.color = TIERS[tr].col;
@@ -1064,28 +1084,35 @@ function renderShop() {
   if (tab === 'swap') {
     add('dn', `${COINS[e.from].name} → ${COINS[e.to].name}`); add('dt', 'Tukar koin · kurs tetap');
     add('dd', `Kurs tetap: 1 BTC = ${fmt(BTC_RATE)} ALK, tidak naik-turun.\n\nTukar ${priceTxt(e.from === 'btc' ? 1 : BTC_RATE, e.from)} jadi ${priceTxt(e.to === 'btc' ? 1 : BTC_RATE, e.to)}.`);
+  } else if (tab === 'build') {
+    add('dn', e.item); add('dt', `Tahap ${e.home} dari ${HOME_LV.length - 1}`); add('dd', HOME_LV[e.home].desc);
+    add('dstat', G.home.lv >= e.home ? 'Sudah kamu punya.' : `${homeNeed(e.home)}\nOngkos tukang: ${priceTxt(e.price, e.cur)}\nLama: ${HOME_BUILD} detik\n${HOME.x == null ? 'Lokasinya kamu pilih sendiri' : 'Dibangun di lokasi rumahmu'}`);
   } else {
     const def = ITEMS[e.item] || { type: 'Item', desc: '' }, tr = tierOf(e.item);
     const n = add('dn', e.item); if (tr) { n.style.color = TIERS[tr].col; add('dtier t-' + tr, TIERS[tr].name.toUpperCase()); }
     add('dt', def.type); add('dd', def.desc);
     if (hasStats(e.item)) add('dstat', gearStats(GEAR[e.item]));
-    const info = [tab === 'sell' ? `Dibeli Proxy: ${priceTxt(e.price, e.cur)}` : `Harga: ${priceTxt(e.price, e.cur)}`];
+    const info = [tab === 'sell' ? `Dibeli ${shopNow.who}: ${priceTxt(e.price, e.cur)}` : `Harga: ${priceTxt(e.price, e.cur)}`];
     if (e.lv) info.push(`Syarat: Lv ${e.lv}`);
     if (tab === 'buy' && buyOnce(e.item)) info.push('Hanya bisa dibeli sekali');
     add('dstat', info.join('\n'));
   }
   const why = shopBlock(tab, e);
-  add('da', why ? `✕ ${why}` : `[E] ${tab === 'buy' ? 'beli' : tab === 'sell' ? 'jual' : 'tukar'}`).classList.toggle('no', !!why);
+  add('da', why ? `✕ ${why}` : `[E] ${tab === 'buy' ? 'beli' : tab === 'sell' ? 'jual' : tab === 'build' ? (HOME.x == null ? 'pilih lokasi' : 'bangun') : 'tukar'}`).classList.toggle('no', !!why);
+  d.lastChild.onclick = () => shopAct();
+  const bq = why ? 0 : bulkQty(tab, e);
+  if (bq > 1) add('da', tab === 'sell' ? `[X] jual semua (${bq})` : `[X] beli ${bq}`).onclick = () => shopAct(true);
 }
 function shopKey(code) {
   if (code === 'Escape' || code === 'KeyI') return closeShop();
   if (code === 'KeyE' || code === 'Enter' || code === 'Space') return shopAct();
+  if (code === 'KeyX') return shopAct(true);
   if (code === 'Tab' || code === 'KeyQ' || code === 'ArrowLeft' || code === 'ArrowRight' || code === 'KeyA' || code === 'KeyD') {
-    const i = SHOP_TABS.findIndex(t => t[0] === G.shopTab), d = code === 'ArrowLeft' || code === 'KeyA' ? -1 : 1;
+    const SHOP_TABS = shopNow.tabs, i = SHOP_TABS.findIndex(t => t[0] === G.shopTab), d = code === 'ArrowLeft' || code === 'KeyA' ? -1 : 1;
     G.shopTab = SHOP_TABS[(i + d + SHOP_TABS.length) % SHOP_TABS.length][0]; G.shopSel = 0; renderShop(); beep(700, .02); return;
   }
   const mv = { ArrowUp: -1, KeyW: -1, ArrowDown: 1, KeyS: 1 }[code];
-  if (mv) { G.shopSel = (G.shopSel + mv + SHOP[G.shopTab].length) % SHOP[G.shopTab].length; renderShop(); beep(700, .02); }
+  if (mv) { const L = shopNow.cat[G.shopTab].length; G.shopSel = (G.shopSel + mv + L) % L; renderShop(); beep(700, .02); }
 }
 
 // ---------------- PROFILE (P) ----------------
@@ -1164,6 +1191,7 @@ const NPC_TALK = {
       'Utara desa ada Packet Plains. Di ujung jalannya berdiri Kernel Citadel, tapi gerbangnya hanya terbuka untuk Root.',
       'Barat itu Hash Caverns, gelap dan penuh kristal hash. Timur itu SQL Swamp. Keduanya bukan tempat untuk pemula.',
       'Ingat: brute force itu bising. Di dunia nyata, IDS akan menangkapmu kalau kamu mencoba terlalu banyak password.',
+      'Di tenggara desa ada Mandor Make. Kumpulkan kayu dan batu, lalu dia membangunkanmu rumah di lokasi pilihanmu.',
       'Cari Checkpoint Terminal (layar hijau) untuk menyimpan progres. Kalau kamu crash, kamu bangun di sana.',
     ];
     say('Sudo Sensei', tips[(G.flags.tip = ((G.flags.tip || 0) + 1)) % tips.length]);
@@ -1183,6 +1211,7 @@ const NPC_TALK = {
       { who: 'Proxy si Pedagang', text: 'Bayar pakai Alkoin, barang mahal pakai Botcoin.\nWordlist, SSH key, dan fragmen 0-day hasil rampasanmu juga kubeli. Dan aku bisa menukar koinmu, 1 BTC = 1000 ALK.' },
     ], () => { G.flags.metProxy = true; openShop(); });
   },
+  mandor() { mandorTalk(); },
   author() {
     if (!G.flags.authorTalked) return authorArrives();
     const lines = [
@@ -1211,8 +1240,11 @@ function buildInter() {
   if (W === OW) {
     if (!G.flags.gateOpen) INTER.push({ kind: 'gate', x: CIT.gx * TS + 8, y: CIT.y1 * TS + 14, label: 'Periksa', r: 30 });
     else INTER.push({ kind: 'throne', x: THRONE.x * TS + 8, y: THRONE.y * TS + 12, get label() { return G.flags.bobDown ? 'Periksa' : 'Masuk'; }, r: 24 });
+    if (OW.homeObj) INTER.push({ kind: 'home', x: HOME.x * TS + 24, y: (HOME.y + 2) * TS - 2, get label() { return G.home.job === 'build' ? 'Periksa' : 'Masuk'; }, r: 24 });
+    if (TK) INTER.push({ kind: 'worker', get x() { return TK.x; }, get y() { return TK.y; }, label: 'Bicara' });
     for (const D of W.dungeons) INTER.push({ kind: 'dentr', ref: D, x: D.x * TS + 8, y: D.y * TS + 12, label: 'Turun' });
-  } else {
+  } else if (W.home) homeInter();
+  else {
     INTER.push({ kind: 'dexit', x: W.stair[0] * TS + 8, y: W.stair[1] * TS + 12, label: 'Naik' });
     for (const c of W.chests) INTER.push({ kind: 'chest', ref: c, x: c.x * TS + 8, y: c.y * TS + 12, get label() { return c.epic ? (c.opened ? 'Periksa' : c.locked ? 'Terkunci' : 'Buka Epic') : 'Buka'; } });
   }
@@ -1264,6 +1296,10 @@ ACCESS GRANTED. Selamat datang di Kernel Citadel.` },
   } else if (it.kind === 'trojan') revealTrojan(it.ref);
   else if (it.kind === 'dentr') dungeonPrompt(it.ref);
   else if (it.kind === 'dexit') leaveDungeon();
+  else if (it.kind === 'home') homeDoor();
+  else if (it.kind === 'worker') workerTalk();
+  else if (it.kind === 'homeexit') leaveDungeon(true);
+  else if (it.kind === 'bed') homeSleep();
   else if (it.kind === 'throne') thronePrompt();
   else if (it.kind === 'kaliv') vkTalk();
   else if (it.kind === 'chest') openChest(it.ref);
@@ -1374,7 +1410,7 @@ function cheatAll() {
   for (const n of Object.keys(ITEMS)) {
     if (n === 'ping' || n === 'John the Ripper') continue;
     if (buyOnce(n)) { if (!owned(n)) addItem(n); }
-    else if ((G.inv[n] || 0) < 10) addItem(n, 10 - (G.inv[n] || 0));
+    else { const q = MATS[n] ? 200 : 10; if ((G.inv[n] || 0) < q) addItem(n, q - (G.inv[n] || 0)); }
   }
   markNew.mute = false;
   if (!G.flags.john) { G.flags.john = true; addItem('John the Ripper', 1, true); removeJohnNPC(); }
@@ -1444,6 +1480,7 @@ const GEAR = {
   'Pedang Kernel Panic': { icon: 'swordPanic', type: 'serang', tier: 'epic', sword: true, cpu: 9, cd: .5, kind: 'slash', dmg: 3.3, rad: 36, col: C.o, crit: .15, wave: true, pas: 'burn', region: 4 },
   'Pedang Zettabyte': { icon: 'swordZ', type: 'serang', tier: 'mythic', sword: true, cpu: 10, cd: .45, kind: 'slash', dmg: 4, rad: 40, col: C.y, crit: .2, wave: true, cpuHit: 3, pas: 'overflow' },
   'Pedang /dev/null': { icon: 'swordNull', type: 'serang', tier: 'mythic', sword: true, cpu: 10, cd: .48, kind: 'slash', dmg: 4.2, rad: 38, col: C.vio, crit: .15, wave: true, pas: 'null' },
+  ...MAT_GEAR,
   'Panah Paket': { icon: 'bow', type: 'serang', tier: 'common', bow: true, cpu: 8, cd: 1.1, kind: 'proj', dmg: 2.2, spd: 330, range: 210, col: C.y, size: 2, arrow: true },
   'Busur Megabit': { icon: 'bowM', type: 'serang', tier: 'rare', bow: true, cpu: 9, cd: .9, kind: 'proj', dmg: 2.8, spd: 370, range: 230, col: C.lb, size: 2, arrow: true, crit: .1 },
   'Busur Gigabit': { icon: 'bowG', type: 'serang', tier: 'epic', bow: true, cpu: 11, cd: .8, kind: 'proj', dmg: 3.4, spd: 400, range: 250, col: C.lvio, size: 2, arrow: true, crit: .15, pierce: 2 },
@@ -1543,7 +1580,7 @@ function useGear(n) {
       const tier = s.tier || 'common', big = tier === 'epic' || tier === 'mythic';
       addFx({ k: 'arc', x: ox, y: oy, a: Math.atan2(dy, dx), col: s.col, dur: big ? .32 : .26, tier, el: s.pas });
       const crit = s.crit && Math.random() < s.crit;
-      let hits = 0; cutDecos(cx, cy, s.rad * .8, dx, dy);
+      let hits = 0; cutDecos(cx, cy, s.rad * .8, dx, dy); harvestSwing(cx, cy, s);
       for (const m of liveMons()) if (Math.hypot(m.x - cx, m.y - 7 - cy) < s.rad && hurt(m, s.dmg, n, crit)) hits++;
       if (crit && hits) { G.shake = Math.max(G.shake, .12); floatText(p.x, p.y - 44, 'CRITICAL!', TIERS[tier].col); }
       if (s.cpuHit && hits) { G.cpu = Math.min(maxCPU(), G.cpu + s.cpuHit * hits); floatText(p.x + 10, p.y - 30, `+${s.cpuHit * hits} CPU`, C.c); }
@@ -1918,7 +1955,7 @@ function killMon(m) {
 function dropBox(m) {
   let tx = Math.floor(m.x / TS), ty = Math.floor((m.y - 4) / TS);
   const near = (x, y, e) => e && Math.hypot(x * TS + 8 - e.x, y * TS + 12 - e.y) <= 12;
-  const ok = (x, y) => inb(x, y) && !W.solid[idx(x, y)] && !near(x, y, G.p) && !near(x, y, JF);
+  const ok = (x, y) => inb(x, y) && !W.solid[idx(x, y)] && !(W === OW && inYard(x, y)) && !near(x, y, G.p) && !near(x, y, JF);
   if (!ok(tx, ty)) { let f = false; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) if (ok(tx + a, ty + b)) { tx += a; ty += b; f = true; break; } if (!f) return; }
   const reg = W.reg[idx(tx, ty)];
   const locks = [['password'], ['password', 'port', 'password'], ['hash'], ['db', 'password'], ['hash', 'db']][reg];
@@ -1960,6 +1997,7 @@ function damagePlayer(n, from) {
   updateBars();
 }
 function crash() {
+  placeStop();
   if (JF) johnLeave(true);
   G.hp = 0; G.mode = 'crash'; G.crashT = 2.2; G.shots = []; G.anims = []; G.bombs = []; G.eshots = []; clearHz(); G.p.roll = null;
   banner('SYSTEM CRASH', 'Integrity habis. Memulihkan dari checkpoint terakhir...', '#b13e53');
@@ -2121,7 +2159,7 @@ function switchWorld(nw) {
 }
 function enterDungeon(D) {
   MW = DW; MH = DH;
-  const N = genDungeon(D); bakeWorld(N);
+  const N = genDungeon(D); applyHarv(N); bakeWorld(N);
   for (const m of N.mons) initMon(m);
   for (const c of N.chests) if (lootTaken(D.id, c.key)) c.opened = true;
   for (const b of N.boxes) if (lootTaken(D.id, b.dkey)) b.opened = true;
@@ -2151,7 +2189,7 @@ function leaveDungeon(silent) {
   if (!silent) { toast('Kembali ke permukaan', D.name, 1600); beep(330, .1, 'triangle', .04); setTimeout(() => beep(495, .15, 'triangle', .04), 100); }
 }
 function updDungeon(dt) {
-  if (W.arena) return;
+  if (W.arena || W.home) return;
   const p = G.p;
   for (const q of W.pickups) if (!q.taken && Math.abs(q.x - p.x) < 10 && Math.abs(q.y - p.y) < 10) grabPickup(q);
   // timer 15 menit habis saat masih di dalam: Kotak Epic terisi & mini boss kembali (kalau pemain tidak sedang di ruang boss)
@@ -2871,6 +2909,7 @@ const MICON = (() => {
     boss: mk(['k.......k', 'krk...krk', 'krrkkkrrk', '.krrrrrk.', 'krkrrrkrk', 'krkkrkkrk', 'krrrrrrrk', '.krwrwrk.', '..kkkkk..']),
     npc: mk(['.kkk.', 'knnnk', 'knnnk', 'kccck', 'kccck', 'kkkkk']),
     mon: mk(['kkkk', 'krrk', 'krrk', 'kkkk']),
+    home: mk(['....k....', '...kyk...', '..kyyyk..', '.kyyyyyk.', 'kyyyyyyyk', 'kkwwwwwkk', '.kwwbwwk.', '.kwwbwwk.', '.kkkkkkk.']),
     up: mk(up), down: mk(flip), left: mk(side), right: mk(side.map(r => [...r].reverse().join(''))),
   };
 })();
@@ -2880,6 +2919,7 @@ const legIcon = name => `<img src="${MICON[name].toDataURL()}" width="${MICON[na
 
 // ---------------- PETA BESAR ----------------
 function openMap() {
+  if (W.home) return toast('Ini rumahmu', 'Keluar dulu untuk membuka peta.', 1500);
   G.mode = 'map'; $('bigmap').hidden = false;
   if (G.dun && W.arena) return toast('Ruang Root', 'Tidak ada peta di sini. Fokus pada lawanmu.', 1800);
   if (G.dun) return openDungeonMap();
@@ -2903,6 +2943,8 @@ function openMap() {
   // penanda titik ikut jadi penghalang, supaya teks tidak menutupi titik dungeon/checkpoint/kamu
   for (const D of W.dungeons) placed.push({ x: D.x * k - 8, y: D.y * k - 8, w: 20, h: 20 });
   for (const kq of W.kiosks) placed.push({ x: kq.x * k - 6, y: kq.y * k - 7, w: 16, h: 18 });
+  const marks = [['npc', TK ? TK.x / TS : STALL.x + .5, TK ? TK.y / TS - .5 : STALL.y + .5]]; if (HOME.x != null) marks.push(['home', HOME.x + 1.5, HOME.y + 1]);
+  for (const [, x, y] of marks) placed.push({ x: x * k - 10, y: y * k - 10, w: 20, h: 20 });
   placed.push({ x: px - 11, y: py - 11, w: 22, h: 22 });
   const labels = [];
   g.font = '10px "Press Start 2P", monospace';
@@ -2932,9 +2974,10 @@ function openMap() {
   g.textAlign = 'center';
   for (const kq of W.kiosks) mapIcon(g, 'kiosk', (kq.x + .5) * k, (kq.y + .5) * k, 2);
   for (const D of W.dungeons) mapIcon(g, 'dungeon', (D.x + .5) * k, (D.y + .5) * k, 2);
+  for (const [n, x, y] of marks) mapIcon(g, n, x * k, y * k, 2);
   mapIcon(g, G.p.dir, px, py, 2);
   $('legend').innerHTML = REGIONS.map(r => `<span><i style="background:${r.col}"></i>${r.name} <span style="color:#94b0c2">${r.lv}</span></span>`).join('') +
-    `<span>${legIcon('kiosk')}Checkpoint</span><span>${legIcon('dungeon')}Dungeon</span><span>${legIcon('up')}Kamu</span>`;
+    `<span>${legIcon('kiosk')}Checkpoint</span><span>${legIcon('dungeon')}Dungeon</span>${HOME.x != null ? `<span>${legIcon('home')}Rumahmu</span>` : ''}<span>${legIcon('npc')}Mandor Make</span><span>${legIcon('up')}Kamu</span>`;
 }
 function openDungeonMap() {
   $('bigmap').querySelector('.maphead').firstChild.textContent = 'PETA ' + G.dun.name.toUpperCase() + ' ';
@@ -3008,7 +3051,7 @@ function combat(dt) {
   G.lock = nl; G.lockT = (G.lockT || 0) + dt;
   // klik kiri memakai item yang dipegang. Item serang bisa ditahan, item bertahan sekali klik.
   const held = G.hot[G.sel], hg = held && GEAR[held];
-  if (hg && G.ps.shock <= 0 && (hg.type === 'serang' ? down('Mouse0') : G.press)) useGear(held);
+  if (hg && !G.place && G.ps.shock <= 0 && (hg.type === 'serang' ? down('Mouse0') : G.press)) useGear(held);
   G.press = false;
   for (const bm of G.bombs) {
     bm.t += dt; if (bm.t < bm.dur) continue;
@@ -3130,7 +3173,7 @@ const PART_DEF = [
 ];
 function updParticles(dt) {
   const def = PART_DEF[G.dun ? W.theme.region : Math.max(0, G.region)];
-  if (G.parts.length < 120 && Math.random() < def.n * dt) {
+  if (!W.home && G.parts.length < 120 && Math.random() < def.n * dt) {
     G.parts.push({
       x: G.cam.x + Math.random() * VW, y: G.cam.y + Math.random() * VH, vx: (Math.random() - .5) * 6, vy: def.vy * (.5 + Math.random()),
       life: def.life, max: def.life, col: def.col[Math.random() * def.col.length | 0], blink: def.blink, fog: def.fog && Math.random() < .3,
@@ -3149,7 +3192,7 @@ function update(dt) {
   G.t += dt;
   if (G.mode !== 'title') G.playT += dt; // waktu main: dipakai timer 15 menit dungeon
   if (G.mode === 'play' && G.cine) updCine(dt); // intro boss: dunia berhenti sebentar
-  else if (G.mode === 'play') { movePlayer(dt); combat(dt); updAnims(dt); updMonsters(dt); updStatus(dt); updHazards(dt); updJohn(dt); updKali(dt); updVK(dt); updDebris(dt); updRegion(dt); if (G.dun) updDungeon(dt); }
+  else if (G.mode === 'play') { movePlayer(dt); combat(dt); updAnims(dt); updMonsters(dt); updStatus(dt); updHazards(dt); updJohn(dt); updKali(dt); updVK(dt); updDebris(dt); updHarv(dt); updHome(dt); updRegion(dt); if (G.dun) updDungeon(dt); }
   else if (G.mode === 'dialog') updDialog(dt);
   else if (G.mode === 'clue') updClue(dt);
   else if (G.mode === 'crash') { G.crashT -= dt; if (G.crashT <= 0) respawnPlayer(); }
@@ -3239,14 +3282,14 @@ function cutDecos(x, y, r, dx, dy) {
     if (!inb(tx, ty)) continue;
     for (const d of W.decoAt.get(idx(tx, ty)) || []) if (DECO_CUT[d.k] && !(d.cut > G.t) && Math.hypot(d.x - x, d.y - 7 - y) < r) cutOne(d, dx, dy);
   }
-  for (const o of W.objects) if (o.type === 'tree' && !(o.shk > G.t) && Math.hypot(o.x * TS + 8 - x, (o.y + 1) * TS - 12 - y) < r) { // batang pohon: bergetar & menjatuhkan daun
+  for (const o of W.objects) if (o.type === 'tree' && !isCut(o) && !(o.shk > G.t) && Math.hypot(o.x * TS + 8 - x, (o.y + 1) * TS - 12 - y) < r) { // batang pohon: bergetar & menjatuhkan daun
     o.shk = G.t + .35; const bx = o.x * TS + 8, by = (o.y + 1) * TS; beep(150, .05, 'triangle', .03);
     for (let i = 0; i < 7; i++) addPart({ x: bx + (Math.random() - .5) * 34, y: by - 26 - Math.random() * 24, vx: (Math.random() - .5) * 18, vy: 0, g: 60, fl: by - 2 + Math.random() * 6, life: 1.1, col: LEAF[o.v][1 + (Math.random() * 4 | 0)], s: 2 });
   }
 }
 function cutOne(d, dx, dy) {
   const kind = DECO_CUT[d.k], S0 = SPR.deco[d.k], img = S0[d.v % S0.length], w = img.width, h = img.height, cut = Math.round(h * .55), hw = w >> 1;
-  d.cut = G.t + REGROW; CUTS.push(d); if (d.k === 'crate') W.solid[idx(d.tx, d.ty)] = 0;
+  d.cut = G.t + REGROW; CUTS.push(d); cutFiber(d); if (d.k === 'crate') W.solid[idx(d.tx, d.ty)] = 0;
   const piece = (sx, sy, sw, sh, vx, vy, vz) => { if (DEBRIS.length < 70) DEBRIS.push({ img, sx, sy, sw, sh, x: d.x - w / 2 + sx + sw / 2, y: d.y, z: h - sy - sh / 2, vx, vy, vz, a: 0, va: (Math.random() - .5) * 14 + dx * 5, t: 0 }); };
   const f = () => 34 + Math.random() * 34, n = () => (Math.random() - .5) * 34;
   piece(0, 0, hw, cut, dx * f() - 16 + n() * .4, dy * f() * .7 + n() * .3, 75 + Math.random() * 45); piece(hw, 0, w - hw, cut, dx * f() + 16 + n() * .4, dy * f() * .7 + n() * .3, 75 + Math.random() * 45);
@@ -3349,6 +3392,8 @@ function render() {
   for (const o of W.objects) {
     const bx = o.x * TS + o.fw * 8, by = (o.y + o.fh) * TS;
     if (!inView(bx, by, 64)) continue;
+    if (isCut(o)) { pushStub(L, b, o, bx, by, cx, cy); continue; }
+    if (o.type === 'home') fadeTree(o, bx, by - 38, 30, 32, by, hid);
     if (o.type === 'tree') { pushTree(L, b, o, bx, by, cx, cy, hid); continue; }
     if (o.type === 'deadtree') fadeTree(o, bx, by - 30, 17, 20, by, hid);
     if (o.type === 'dhole') {
@@ -3358,7 +3403,9 @@ function render() {
     const img = o.type === 'dhole' ? SPR.gate[o.v][Math.floor(G.t * 8) % 6] : o.type === 'torch' ? SPR.torch[W.theme ? W.arena ? 1 : W.dun.theme : o.v][Math.floor(G.t * 8 + o.x) & 3] : SPR.obj[o.type][(o.type === 'fountain' || o.type === 'stairup' ? Math.floor(G.t * 7) : o.v) % SPR.obj[o.type].length];
     if (o.type === 'dhole') lights.push([bx, by - 30, DTHEME[o.v].light], [bx, by - 30, 'big']);
     if (o.fade > .01) { L.push({ y: by, f: () => { b.globalAlpha = 1 - .5 * o.fade; b.drawImage(img, Math.round(bx - img.width / 2 - cx), Math.round(by - img.height - cy)); b.globalAlpha = 1; } }); continue; }
-    L.push({ y: by, f: () => b.drawImage(img, Math.round(bx - img.width / 2 - cx), Math.round(by - img.height - cy)) });
+    const shk = o.shk > G.t ? Math.round(Math.sin((o.shk - G.t) * 60) * 1.5) : 0;
+    L.push({ y: by, f: () => b.drawImage(img, Math.round(bx - img.width / 2 - cx) + shk, Math.round(by - img.height - cy)) });
+    if (o.light) lights.push([bx, by - o.lh, o.light]);
     if (o.type === 'crystal') lights.push([bx, by - 14, o.v ? 'blue' : 'vio']);
     else if (o.type === 'pillar') lights.push([bx, by - 18, 'red']);
     else if (o.type === 'kiosk') lights.push([bx, by - 16, 'green']);
@@ -3387,7 +3434,7 @@ function render() {
     L.push({ y, f: () => { shadow(x - cx, y - 2 - cy, 14); b.drawImage(img, x - 10 - cx, y - 18 + hop - cy); } });
     if (!bx.opened) lights.push([x, y - 8, 'yel']);
   }
-  drawFxGround(b, cx, cy);
+  drawFxGround(b, cx, cy); drawWorker(L, b, cx, cy);
   for (const n of W.npcs) {
     if (n.gone) continue;
     const x = n.x * TS + 8, y = (n.y + 1) * TS - 2; if (!inView(x, y)) continue;
@@ -3478,7 +3525,7 @@ function render() {
   drawFx(b, cx, cy, lights);
 
   for (const a of G.anims) if (a.draw) a.draw(b, cx, cy, a);
-  drawScanMarks(b, cx, cy);
+  drawScanMarks(b, cx, cy); drawHarvBars(b, cx, cy); drawPlace(b, cx, cy);
   for (const q of G.parts) {
     const a = Math.min(1, q.life / q.max * 2) * (q.blink ? (Math.sin(q.life * 10) > 0 ? 1 : .3) : 1);
     b.globalAlpha = q.fog ? a * .18 : a; b.fillStyle = q.col;
@@ -3558,10 +3605,11 @@ function drawLabels(cx, cy) {
     sctx.fillStyle = C.k; sctx.fillRect(x - 3, y - 3, w + 6, 14); sctx.fillStyle = '#3a1020'; sctx.fillRect(x, y, w, 8);
     sctx.fillStyle = bm.raged ? C.o : C.r; sctx.fillRect(x, y, w * f, 8); sctx.fillStyle = 'rgba(255,255,255,.3)'; sctx.fillRect(x, y, w * f, 2);
   }
-  if (G.mode !== 'play') return;
+  drawPlaceText(cx, cy);
+  if (G.mode !== 'play' || G.place) return;
   const it = nearestInter();
   if (it) {
-    const x = (it.x - cx) * S, y = (it.y - (it.kind === 'npc' ? 38 : 26) - cy) * S - Math.abs(Math.sin(G.t * 4)) * 4;
+    const x = (it.x - cx) * S, y = (it.y - (it.kind === 'npc' || it.kind === 'worker' ? 38 : 26) - cy) * S - Math.abs(Math.sin(G.t * 4)) * 4;
     sctx.font = '9px "Press Start 2P", monospace'; const w = sctx.measureText(it.label).width + 34;
     sctx.fillStyle = 'rgba(18,14,32,.9)'; sctx.fillRect(x - w / 2, y - 14, w, 20);
     sctx.strokeStyle = C.c; sctx.lineWidth = 2; sctx.strokeRect(x - w / 2, y - 14, w, 20);
@@ -3582,11 +3630,13 @@ function drawMini() {
   g.drawImage(W.mini, -ox, -oy);
   const ic = (name, tx, ty) => { const x = tx * MK - ox, y = ty * MK - oy; if (x > -5 && y > -5 && x < cw + 5 && y < ch + 5) mapIcon(g, name, x, y); };
   for (const m of W.mons) if (!m.dead && !m.disguised && m.type !== 'shade') ic('mon', m.x / TS, m.y / TS);
-  for (const n of W.npcs) ic('npc', n.x + .5, n.y + .5);
+  for (const n of W.npcs) if (!n.gone) ic('npc', n.x + .5, n.y + .5);
   for (const b of W.boxes) if (!b.opened) ic('box', b.x + .5, b.y + .5);
   for (const k of W.kiosks) ic('kiosk', k.x + .5, k.y + .5);
   if (W.chests) for (const c of W.chests) if (!c.opened) ic(c.epic ? 'epic' : 'chest', c.x + .5, c.y + .5);
   if (W.dungeons) for (const D of W.dungeons) ic('dungeon', D.x + .5, D.y + .5);
+  if (W === OW && HOME.x != null) ic('home', HOME.x + 1.5, HOME.y + 1);
+  if (W === OW && TK) ic('npc', TK.x / TS, TK.y / TS - .5);
   if (W.stair) ic('stair', W.stair[0] + .5, W.stair[1] + .5);
   mapIcon(g, G.p.dir, ptx * MK - ox, pty * MK - oy, innerWidth <= 560 ? 2 : 1); // di layar HP minimap diperkecil separuh
   $('coord').textContent = `X ${Math.floor(ptx)}  Y ${Math.floor(pty)}`;
