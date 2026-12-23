@@ -565,6 +565,7 @@ function buildRigid() {
     [T.CWALL2]: mk(9, R => { for (let y = 0; y < 64; y += 16) for (let x = 0; x < 64; x += 32) { const o = (y / 16 % 2) * 16; R(x + o, y, 32, 16, '#141722'); R(x + o + 1, y + 1, 30, 14, '#20243a'); R(x + o + 1, y + 1, 30, 1, '#2d3350'); } R(0, 16, 16, 16, '#20243a'); }),
     face: mk(10, R => { for (let x = 0; x < 64; x += 16) { R(x, 0, 16, 16, '#3a405a'); R(x, 0, 16, 2, '#6a7292'); R(x, 2, 16, 1, '#4d5473'); R(x, 0, 1, 16, '#282c40'); R(x + 4, 5, 8, 6, '#1a1d2b'); R(x + 5, 6, 6, 1, x % 32 ? C.o : C.r); R(x + 5, 8, 4, 1, '#6e2838'); R(x, 13, 16, 3, '#22263a'); } }),
   };
+  Object.assign(RIGID, kerajaanUbin(mk)); // js/kerajaan.js
 }
 function drawRigid(c, W, x, y) {
   const t = W.tile[idx(x, y)]; let img = RIGID[t];
@@ -662,6 +663,8 @@ function bakeOver(W) {
     if (t === T.BRIDGE) for (const [dx, px] of [[-1, 0], [1, 13]]) if (at(x + dx, y) === T.STREAM) { R(c, X + px, Y, 3, 16, '#6b4430'); R(c, X + px, Y, 1, 16, '#c89a6a'); R(c, X + px - 1, Y + 5, 5, 5, '#3a251c'); R(c, X + px, Y + 5, 3, 2, C.c); }
     if (t === T.BRIDGE) for (const [dy, py] of [[-1, 0], [1, 13]]) if (at(x, y + dy) === T.STREAM) { R(c, X, Y + py, 16, 3, '#6b4430'); R(c, X, Y + py, 16, 1, '#c89a6a'); R(c, X + 5, Y + py - 1, 5, 5, '#3a251c'); R(c, X + 6, Y + py, 3, 2, C.c); }
   }
+
+  kerajaanTanah(c, ec, W); // tembok, parit, dan hiasan lantai Kerajaan Cipher (js/kerajaan.js)
 
   // d) bayangan benda & dekorasi datar
   const SHD = { tree: [21, 8, -5], deadtree: [11, 4, -3], house: [30, 7, -3], rock: [11, 4, -2], crystal: [13, 4, -2], kiosk: [11, 4, -2], pillar: [12, 4, -2], fountain: [22, 6, -2], sign: [7, 3, -2], dhole: [28, 5, -3] };
@@ -795,7 +798,7 @@ function decoIndex(decos) { // indeks per petak supaya render hanya memeriksa ya
 
 // Gambar tanah dunia ke satu kanvas besar (sekali saja)
 function bakeWorld(W) {
-  if (W.home) bakeHome(W); else if (W.dun || W.arena) bakeDun(W); else bakeOver(W);
+  if (W.takhta) bakeTakhta(W); else if (W.home) bakeHome(W); else if (W.dun || W.arena) bakeDun(W); else bakeOver(W);
   bakeMini(W);
 }
 // ---------- peta mini: tiap petak digambar MK x MK pixel, dipakai minimap dan peta besar [M] ----------
@@ -854,6 +857,7 @@ const MINI_OBJ = {
   barrel: [0, 0, ['.ll.', 'lbbb', 'lbbb', '.bb.']],
 };
 function miniObj(mc, o) {
+  if (o.mini) { const L = SPR.obj[o.type], im = L[o.v % L.length], w = im.width / TS * MK, h = im.height / TS * MK; mc.imageSmoothingEnabled = false; mc.drawImage(im, Math.round((o.x + o.fw / 2) * MK - w / 2), Math.round((o.y + o.fh) * MK - h), Math.round(w), Math.round(h)); return; } // sprite yang diperkecil
   if (o.type === 'home') { // rumah pemain: perancah = papan, sesudahnya bentuk rumah
     if (o.v) return miniObj(mc, { ...o, type: 'house', v: o.v + 4 });
     mc.fillStyle = C.y; mc.fillRect(o.x * MK, o.y * MK, 12, 8); mc.fillStyle = C.lbr; mc.fillRect(o.x * MK + 1, o.y * MK + 1, 10, 6); return;

@@ -149,8 +149,8 @@ EXT.on('render', (b, cx, cy, lights) => {
       put(C0.L.me, G.p.x, G.p.y - 10);
       for (const [x, y, n] of lights) if (x > cx - 60 && x < cx + VW + 60 && y > cy - 60 && y < cy + VH + 60) put(C0.L[n] || C0.L.yel, x, y);
       const wins = [];
-      for (const o of W.objects) if (o.type === 'house' || o.type === 'home' || o.kaca) { // o.kaca = bangunan lain yang jendelanya menyala
-        const X = o.x * TS + o.fw * 8, Y = (o.y + o.fh) * TS; if (X < cx - 60 || X > cx + VW + 60 || Y < cy - 40 || Y > cy + VH + 90) continue;
+      for (const o of W.objects) if (o.type === 'house' || o.type === 'home' || o.kaca || o.jendela) { // o.kaca / o.jendela = bangunan lain yang jendelanya menyala
+        const X = o.x * TS + o.fw * 8, Y = (o.y + o.fh) * TS, M = o.luas || 60; if (X < cx - M || X > cx + VW + M || Y < cy - 40 || Y > cy + VH + Math.max(90, M)) continue;
         const S0 = SPR.obj[o.type], img = S0[o.v % S0.length], l = Math.round(X - img.width / 2), u = Y - img.height;
         for (const [i, j] of cuWin(img)) { wins.push([l + i, u + j]); put(C0.L.win, l + i, u + j); }
       }

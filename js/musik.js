@@ -154,7 +154,7 @@ function musTema() {
   if (G.mode === 'title') return 'judul';
   if (W.arena) { if (G.flags.bobDown || W.mons.some(m => m.type === 'author' && (m.dying || m.dead))) return null; return G.bossM || W.mons.some(m => m.fight) ? 'akhir' : 'dun4'; }
   if (G.bossM && !G.bossM.dead) return 'mini';
-  if (W.home) return 'desa';
+  if (W.home) return W.takhta && MUS_LAGU.takhta ? 'takhta' : 'desa';
   if (G.dun) return 'dun' + Math.max(1, Math.min(4, W.theme.region));
   return ['desa', 'padang', 'gua', 'rawa', 'citadel', MUS_LAGU.kerajaan ? 'kerajaan' : 'desa', MUS_LAGU.kampung ? 'kampung' : 'desa'][G.region]; // region -1 (baru keluar dungeon): tunggu
 }
