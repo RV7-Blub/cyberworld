@@ -79,6 +79,7 @@ function selatanBangun(o) {
   const reach = o.reach, q = [idx(VIL.x, VIL.y + 3)]; reach.fill(0); reach[q[0]] = 1;
   for (let h = 0; h < q.length; h++) for (const d of [1, -1, MW, -MW]) { const j = q[h] + d; if (j >= 0 && j < N && !reach[j] && !solid[j]) { reach[j] = 1; q.push(j); } }
   o.centers[5] = [(KER.x0 + KER.x1) / 2, (KER.y0 + KER.y1) / 2]; o.centers[6] = [KAM.x, KAM.y];
+  o.label = { 5: [KER.gx + 3, KER.y1 + 2] }; // label peta besar di bawah kota, supaya istananya tidak tertutup
   o.decoAt = decoIndex(decos);
   return o;
 }

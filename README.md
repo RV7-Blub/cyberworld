@@ -5,7 +5,9 @@ Game **pixel RPG 2D open world** (top-down) bertema cybersecurity. Kamu memulai 
 Dibuat dengan **HTML5 Canvas + JavaScript murni**, tanpa library dan tanpa file gambar. Semua pixel art digambar lewat kode. Raja "Author?" dan naga Kali digambar sebagai pixel art bergaya stiker: outline hitam di tiap bagian dan shading bertingkat dari palet (`pxSpr` di `sprites.js`), supaya lebih terasa fantasi. Karakter (24×30), monster (24×24 sampai 48×48), dan efek pertarungan memakai kanvas pixel ber-shading (`art` di `sprites.js`) dan mesin efek di `fx.js`.
 
 ## Fitur
-- **Dunia terbuka 180×140 tile** dengan 5 region: Localhost Village, Packet Plains, Hash Caverns, SQL Swamp, dan Kernel Citadel.
+- **Dunia terbuka 180×220 tile** dengan 7 region: Localhost Village, Packet Plains, Hash Caverns, SQL Swamp, Kernel Citadel, serta Wilayah Selatan yang berisi Kampung Open Source dan Kerajaan Cipher (lewat gerbang di ujung jalan selatan desa).
+- **Kampung Open Source:** pemukiman tepi danau dengan 14 bangunan, Pohon Fork yang bercabang seperti git graph, papan kanban, kincir angin, ladang, dan dermaga. Warganya menjelaskan lisensi, fork dan pull request, laporan bug, dokumentasi, supply chain, dan versi semantik. **Bengkel Bersama** menukar material atau hasil kebun jadi barang, **Warung Cache** memulihkan Integrity dan CPU. 4 misi sampingan (Lv 6–17).
+- **Kerajaan Cipher:** kota bertembok dan berparit seluas 89×56 petak dengan 39 bangunan: istana, pasar, barak, katedral, akademi, taman labirin, dan permukiman. **Ruang Takhta** Ratu Asimetri bisa dimasuki. Penghuninya menjelaskan enkripsi simetris dan asimetris, tanda tangan digital, sertifikat, hash dan salt, 2FA, zero trust, sampai kriptografi pasca-kuantum. **Kantor Sandi** berisi puzzle acak 3 tingkat dengan hadiah ALK tiap 10 menit waktu main. 6 misi sampingan mulai Lv 10, dua di antaranya terbuka setelah cerita utama tamat.
 - **Combat real-time** dengan auto-lock ke malware terdekat. Ada 8 jenis monster (Spam Slime, Worm, Trojan Horse, Rootkit Shade, Botnet Bug, Phish Frog, Ransomware Golem, Firewall Warden), masing-masing punya kelemahan.
 - **Hotbar ala Minecraft:** 10 slot item (ping, Pedang Byte, Panah Paket, Bom Logika, Perisai Firewall, Patch Kit). Ganti item dengan scroll atau angka, dan atur isinya dari inventory. Inventory punya grid 8 kolom yang bisa di-scroll dan baris hotbar di bawahnya: **seret item ke slot** untuk memasang, seret antarslot untuk menukar, dan seret keluar untuk melepas. Karakter memegang dan memakai itemnya, lengkap dengan animasi.
 - **Slot skill:** pasang satu tool dari Profile untuk serangan unik, misalnya naga 7 kepala (hydra), radar (nmap), kucing GPU berantai (hashcat), DROP TABLE (sqlmap), dan sinar exploit (metasploit). Cooldown tiap skill sesuai bobotnya.
@@ -23,11 +25,11 @@ Dibuat dengan **HTML5 Canvas + JavaScript murni**, tanpa library dan tanpa file 
 - **Gerbang Kernel Citadel** terbuka untuk Lv 30 yang memegang Lencana Kali (periksa gerbangnya dengan E). Di dalamnya ada dua dungeon dan portal ke **Ruang Root**.
 - **Last boss "Author?"** di Ruang Root: raja penyihir berjubah ungu seukuran naga Kali (mahkota emas, wajah gelap bermata ungu, tongkat ber-orb) yang mengaku wakil Sang Author. Setelah kalah, nama aslinya terungkap (Bob), lalu cutscene *15 hari kemudian* dan Author asli datang ke desa. Sejak itu **naga Kali tinggal di Localhost Village**: dia jalan-jalan di desa, bisa diajak bicara (E), dan menyerang malware yang masuk ke dalam desa.
 - **Profile:** stat, perkembangan rank, dan daftar skill beserta fungsi aslinya.
-- **Misi:** 12 misi utama menuntunmu dari tutorial sampai Ruang Root, ditambah 15 misi sampingan dari Sudo Sensei, John, Proxy, Mandor Make, Admin Ani, Bit, dan Byte. Dialognya menjelaskan phishing, Trojan, hash vs enkripsi, port scanning, SQL injection, backup 3-2-1, dan least privilege. Mulai Lv 5, papan petunjuk menawarkan 4 buruan yang terisi lagi setelah 20 menit waktu main.
+- **Misi:** 12 misi utama menuntunmu dari tutorial sampai Ruang Root, ditambah 25 misi sampingan: 15 dari warga Localhost Village, 4 di Kampung Open Source, dan 6 di Kerajaan Cipher. Dialognya menjelaskan phishing, Trojan, hash vs enkripsi, port scanning, SQL injection, backup 3-2-1, dan least privilege. Mulai Lv 5, papan petunjuk menawarkan 4 buruan yang terisi lagi setelah 20 menit waktu main.
 - **Jurnal & penunjuk arah:** tab Aktif, Tersedia, dan Selesai, pelacak di bawah minimap, tanda "!" dan "?" di atas NPC, penanda di peta, dan panah saat tujuannya jauh.
 - **Puzzle hacking:** setelah memilih tool yang tepat, Locked Box dibuka lewat puzzle singkat yang isinya acak, dengan 3 tingkat sesuai level box. PORT: baca hasil scan nmap. PASSWORD: simpulkan dari profil pemilik dan kebijakannya. HASH: kenali jenisnya lalu pilih strategi. DATABASE: susun payload SQL. Solusi tanpa kesalahan memberi bonus ALK, dan Esc keluar tanpa penalti.
 - **Siang-malam & cuaca:** satu hari 16 menit. Di malam hari malware di luar desa lebih berbahaya, tapi EXP dan ALK +15%. Ada hujan (ikut menyiram kebun), kabut di SQL Swamp, badai data di Kernel Citadel, dan angin di Packet Plains.
-- **Musik chiptune:** 12 tema yang dibuat lewat kode (WebAudio) untuk judul, tiap region, dungeon, mini boss, dan last boss.
+- **Musik chiptune:** 15 tema yang dibuat lewat kode (WebAudio) untuk judul, tiap region, Ruang Takhta, dungeon, mini boss, dan last boss.
 - **Save aman:** progres tersimpan otomatis tiap 60 detik, saat pindah region, masuk/keluar dungeon, naik level, dan saat tab ditutup, selain di Checkpoint Terminal (localStorage). MULAI BARU meminta konfirmasi dan mencadangkan save lama (maksimal 3). Save bisa diekspor dan diimpor sebagai file `.json`.
 - **Menu pause:** simpan, volume musik dan efek, bisu, getaran layar, daftar kontrol, data save, dan mode tes. Game otomatis pause saat jendela kehilangan fokus.
 
@@ -68,6 +70,9 @@ python -m http.server 5230
 - `js/sprites.js`: sprite, tile, dan ikon (semua digambar lewat kode)
 - `js/fx.js`: efek pertarungan (tebasan per tier & elemen, ledakan, malware hancur, kubah perisai, tampilan skill). Hanya tampilan, tidak mengubah damage atau hitbox
 - `js/world.js`: generator dunia dan dungeon, data tools, monster, dan skill
+- `js/selatan.js`: perluasan peta ke selatan (y 140–219), jalan utama, dan alat untuk membangun pemukiman
+- `js/kampung.js`: Kampung Open Source (gambar, tata letak, warga, bengkel, warung, misi)
+- `js/kerajaan.js`: Kerajaan Cipher (kota, istana, penghuni, Kantor Sandi, misi, musik)
 - `js/rumah.js`: material, Mandor Make (toko, berjalan, membangun), dan rumah pemain
 - `js/kebun.js`: petak kebun, tanaman, pupuk, pengairan, kolam, dan sumur
 - `js/ext.js`: sistem event (`EXT.on` / `EXT.emit`) dan data save tambahan, titik sambung antara `game.js` dan file di bawah

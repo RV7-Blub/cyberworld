@@ -2987,7 +2987,7 @@ function openMap() {
   const labels = [];
   g.font = '10px "Press Start 2P", monospace';
   REGIONS.forEach((r, i) => {
-    const [x, y] = W.centers[i], w = g.measureText(r.name).width + 12, cands = [];
+    const [x, y] = (W.label && W.label[i]) || W.centers[i], w = g.measureText(r.name).width + 12, cands = [];
     for (const dy of [0, -16, 16, -32, 32, -48, 48, -64, 64]) for (const dx of [0, -40, 40]) cands.push({ x: x * k - w / 2 + dx, y: y * k - 14 + dy, w, h: 30 });
     const R = pick(cands); placed.push(R); labels.push(() => {
       g.textAlign = 'center'; const cx = R.x + R.w / 2;
