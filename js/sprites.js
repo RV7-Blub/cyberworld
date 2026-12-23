@@ -64,14 +64,15 @@ function art(w, h, fn, ol) {
     return [x - a[0] - dx * t, y - a[1] - dy * t, t];
   };
   const A = {
-    part(inside, lum, rp, o = {}) {
+    part(inside, lum, rp, o = {}, B) { // B = kotak batas bentuk [x0, y0, x1, y1]: hanya pixel di sekitarnya yang diperiksa
       const M = new Uint8Array(w * h), n = rp.length;
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (inside(x + .5, y + .5)) M[y * w + x] = 1;
+      const X0 = B ? Math.max(0, Math.floor(B[0]) - 2) : 0, Y0 = B ? Math.max(0, Math.floor(B[1]) - 2) : 0, X1 = B ? Math.min(w, Math.ceil(B[2]) + 2) : w, Y1 = B ? Math.min(h, Math.ceil(B[3]) + 2) : h;
+      for (let y = Y0; y < Y1; y++) for (let x = X0; x < X1; x++) if (inside(x + .5, y + .5)) M[y * w + x] = 1;
       const at = (x, y) => x >= 0 && y >= 0 && x < w && y < h && M[y * w + x];
-      if (o.sep !== false) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      if (o.sep !== false) for (let y = Y0; y < Y1; y++) for (let x = X0; x < X1; x++) {
         const i = y * w + x; if (!M[i] && px[i] && (at(x - 1, y) || at(x + 1, y) || at(x, y - 1) || at(x, y + 1))) px[i] = o.sep || rp[0];
       }
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      for (let y = Y0; y < Y1; y++) for (let x = X0; x < X1; x++) {
         if (!M[y * w + x]) continue;
         let L = lum(x + .5, y + .5) + (o.lum || 0);
         if (!at(x, y + 1) || !at(x + 1, y)) L -= .16; if (!at(x, y - 1)) L += .12;
@@ -82,17 +83,17 @@ function art(w, h, fn, ol) {
       const c = Math.cos(o.rot || 0), s = Math.sin(o.rot || 0), N = (x, y) => { const a = x - cx, b = y - cy; return [(a * c + b * s) / rx, (b * c - a * s) / ry]; };
       A.part((x, y) => { const [a, b] = N(x, y); return a * a + b * b <= 1 && (!o.clip || o.clip(x, y)); }, (x, y) => {
         const a = (x - cx) / Math.max(rx, 1), b = (y - cy) / Math.max(ry, 1); return .5 - a * .22 - b * .36 + Math.sqrt(Math.max(0, 1 - Math.min(1, a * a + b * b))) * .08;
-      }, rp, o);
+      }, rp, o, o.rot ? [cx - Math.max(rx, ry), cy - Math.max(rx, ry), cx + Math.max(rx, ry), cy + Math.max(rx, ry)] : [cx - rx, cy - ry, cx + rx, cy + ry]);
     },
     poly(pts, rp, o) {
       const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), W = Math.max(...xs) - x0 || 1, H = Math.max(...ys) - y0 || 1;
       A.part((x, y) => { let q = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const [a, b] = pts[i], [c, d] = pts[j]; if ((b > y) !== (d > y) && x < (c - a) * (y - b) / (d - b) + a) q = !q; } return q; },
-        (x, y) => .82 - (x - x0) / W * .3 - (y - y0) / H * .4, rp, o);
+        (x, y) => .82 - (x - x0) / W * .3 - (y - y0) / H * .4, rp, o, [x0, y0, Math.max(...xs), Math.max(...ys)]);
     },
     box(x, y, ww, hh, rp, o) { A.poly([[x, y], [x + ww, y], [x + ww, y + hh], [x, y + hh]], rp, o); },
     limb(pts, r0, r1, rp, o) { // anggota badan: garis patah dengan tebal r0 → r1
       const n = pts.length - 1, near = (x, y) => { let best = null; for (let i = 0; i < n; i++) { const [a, b, t] = seg(x, y, pts[i], pts[i + 1]), r = r0 + (r1 - r0) * (i + t) / n, d = Math.hypot(a, b) / r; if (!best || d < best[0]) best = [d, a / r, b / r]; } return best; };
-      A.part((x, y) => near(x, y)[0] <= 1, (x, y) => { const [, a, b] = near(x, y); return .54 - a * .22 - b * .34; }, rp, o);
+      A.part((x, y) => near(x, y)[0] <= 1, (x, y) => { const [, a, b] = near(x, y); return .54 - a * .22 - b * .34; }, rp, o, [Math.min(...pts.map(p => p[0])) - Math.max(r0, r1), Math.min(...pts.map(p => p[1])) - Math.max(r0, r1), Math.max(...pts.map(p => p[0])) + Math.max(r0, r1), Math.max(...pts.map(p => p[1])) + Math.max(r0, r1)]);
     },
     p(x, y, ww, hh, col) { x = Math.round(x); y = Math.round(y); for (let j = y; j < y + hh; j++) for (let i = x; i < x + ww; i++) if (i >= 0 && j >= 0 && i < w && j < h) px[j * w + i] = col; },
     on(x, y, ww, hh, col) { x = Math.round(x); y = Math.round(y); for (let j = y; j < y + hh; j++) for (let i = x; i < x + ww; i++) if (i >= 0 && j >= 0 && i < w && j < h && px[j * w + i]) px[j * w + i] = col; }, // hanya di atas pixel yang sudah ada
