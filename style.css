@@ -29,7 +29,7 @@ body{font-family:'VT323',ui-monospace,Consolas,monospace;font-size:20px;user-sel
 #regLv{font-size:17px;color:#94b0c2}
 
 #mini{position:absolute;right:16px;top:16px;padding:4px}
-#miniCv{display:block;width:132px;height:100px;image-rendering:pixelated}
+#miniCv{display:block;width:176px;height:132px;image-rendering:pixelated}
 #coord{font-size:15px;color:#94b0c2;text-align:right;margin-top:2px}
 
 #skills{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:4px;padding:6px;max-width:calc(100vw - 32px);overflow:hidden}
@@ -81,11 +81,12 @@ body{font-family:'VT323',ui-monospace,Consolas,monospace;font-size:20px;user-sel
 
 /* Big map */
 #bigmap{position:fixed;inset:0;background:rgba(5,4,10,.7);display:flex;align-items:center;justify-content:center;padding:16px}
-.mapwrap{padding:12px;max-width:100%;max-height:100%;display:flex;flex-direction:column}
+.mapwrap{padding:12px;width:min-content;max-width:100%;max-height:100%;display:flex;flex-direction:column}
 .maphead{font-family:'Press Start 2P',monospace;font-size:11px;color:#73eff7;margin-bottom:8px;display:flex;justify-content:space-between;gap:20px}
 .maphead span{color:#94b0c2}
-#bigCv{image-rendering:pixelated;max-width:min(720px,calc(100vw - 60px));max-height:calc(100vh - 170px);width:auto;height:auto;border:2px solid #1a1c2c}
+#bigCv{align-self:center;image-rendering:pixelated;max-width:min(720px,calc(100vw - 60px));max-height:calc(100vh - 170px);width:auto;height:auto;border:2px solid #1a1c2c}
 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:8px;font-size:17px}
+.legend img{image-rendering:pixelated;vertical-align:middle;margin-right:5px}
 .legend i{display:inline-block;width:10px;height:10px;margin-right:5px;border:1px solid #000}
 
 /* Hack overlay */
@@ -164,7 +165,7 @@ body{font-family:'VT323',ui-monospace,Consolas,monospace;font-size:20px;user-sel
 #party .pn{font-size:18px}
 #party.down{border-color:#566c86}#party.down #partyCv{opacity:.35}#party.down .pn{color:#b13e53}
 /* ---- pop-up ITEM BARU (di bawah minimap) ---- */
-#newItem{position:fixed;right:16px;top:170px;width:250px;padding:8px 10px;border-color:#ffcd75;opacity:0;transform:translateX(40px);transition:opacity .3s,transform .3s;pointer-events:none;z-index:19}
+#newItem{position:fixed;right:16px;top:202px;width:250px;padding:8px 10px;border-color:#ffcd75;opacity:0;transform:translateX(40px);transition:opacity .3s,transform .3s;pointer-events:none;z-index:19}
 #newItem.show{opacity:1;transform:none}
 #newItem.t-rare{border-color:#41a6f6}#newItem.t-epic{border-color:#9d65d8}#newItem.t-mythic{border-color:#ffcd75;animation:mythic 1.6s ease-in-out infinite}
 #newItem .ni-h{font-family:'Press Start 2P',monospace;font-size:10px;color:#a7f070;letter-spacing:1px;margin-bottom:6px;animation:blink .8s step-end 3}
@@ -279,7 +280,7 @@ body.dragging,body.dragging *{cursor:grabbing!important}
 @media (max-width:640px){.sgrid{grid-template-columns:repeat(5,1fr)}}
 /* layar HP: minimap & avatar diperkecil supaya tidak menutupi panel stat */
 @media (max-width:560px){
-  #miniCv{width:88px;height:66px}
+  #miniCv{width:88px;height:66px;image-rendering:auto}
   #newItem{top:118px;right:8px;width:210px}
   #coord{font-size:13px}
   #avaCv{width:40px;height:40px}

@@ -1275,8 +1275,8 @@ function openGate(silent) {
     const i = y * OW.w + x; if (OW.tile[i] !== T.GATE) continue;
     OW.tile[i] = T.MPATH; OW.solid[i] = 0;
     drawRigid(OW.ground.getContext('2d'), OW, x, y);
-    const mc = OW.mini.getContext('2d'); mc.fillStyle = MINI_COL[T.MPATH]; mc.fillRect(x, y, 1, 1);
-  }
+      }
+  for (let x = CIT.gx - 2; x <= CIT.gx + 2; x++) for (let y = CIT.y1 - 2; y <= CIT.y1 + 1; y++) miniTile(OW.mini.getContext('2d'), OW, x, y); // tetangganya ikut, karena garis tepinya berubah
   G.flags.gateOpen = true;
   if (W === OW) buildInter(); // gerbang hilang dari daftar, portal Ruang Root muncul
   if (silent) return;
@@ -2854,15 +2854,46 @@ function drawPortal(b, x, y) {
   b.restore();
 }
 
+// ---------------- IKON PETA (minimap, peta besar, legenda) ----------------
+const MICON = (() => {
+  const pal = { k: C.k, w: C.w, o: C.o, y: C.y, r: C.r, g: C.lg, d: C.g, c: C.c, v: C.lvio, p: C.vio, s: C.lgr, b: C.br, n: C.skin, e: C.gr };
+  const mk = rows => { const c = mkCanvas(rows[0].length, rows.length); pxMap(c.getContext('2d'), 0, 0, rows, pal); return c; };
+  const up = ['....k....', '...kwk...', '...kwk...', '..kwwwk..', '..kwwwk..', '.kwwcwwk.', '.kwcccwk.', 'kwckkkcwk', 'kkk...kkk'];
+  const flip = [...up].reverse(), side = up.map((_, i) => up.map(r => r[i]).join('')); // side: ujung panah di kiri
+  return {
+    dungeon: mk(['..kkkkk..', '.ksssssk.', 'kssooossk', 'ksoyyyosk', 'ksoywyosk', 'ksoyyyosk', 'ksoyyyosk', 'ksoyyyosk', 'kkkkkkkkk']),
+    kiosk: mk(['kkkkkkk', 'kgggggk', 'kgkgggk', 'kggkkgk', 'kgggggk', 'kkkkkkk', '..kdk..', '.kkkkk.']),
+    chest: mk(['.kkkkk.', 'kyyyyyk', 'kbbwbbk', 'kybbbyk', 'kkkkkkk']),
+    box: mk(['.kkk.', 'ksssk', 'kyyyk', 'kykyk', 'kkkkk']),
+    epic: mk(['.kkkkkkk.', 'kvvvvvvvk', 'kppwwwppk', 'kppwywppk', 'kvpppppvk', 'kkkkkkkkk']),
+    epicOpen: mk(['.kkkkkkk.', 'keeeeeeek', 'kkkkkkkkk', 'keeeeeeek', 'keeeeeeek', 'kkkkkkkkk']),
+    stair: mk(['kkkkkkkkk', 'kkkkkkkgk', 'kkkkkkggk', 'kkkkkgggk', 'kkkkggggk', 'kkkgggggk', 'kkggggggk', 'kkkkkkkkk']),
+    boss: mk(['k.......k', 'krk...krk', 'krrkkkrrk', '.krrrrrk.', 'krkrrrkrk', 'krkkrkkrk', 'krrrrrrrk', '.krwrwrk.', '..kkkkk..']),
+    npc: mk(['.kkk.', 'knnnk', 'knnnk', 'kccck', 'kccck', 'kkkkk']),
+    mon: mk(['kkkk', 'krrk', 'krrk', 'kkkk']),
+    up: mk(up), down: mk(flip), left: mk(side), right: mk(side.map(r => [...r].reverse().join(''))),
+  };
+})();
+// (x, y) = titik tengah ikon di kanvas; s = pembesaran
+function mapIcon(g, name, x, y, s = 1) { const c = MICON[name]; g.drawImage(c, Math.round(x - c.width * s / 2), Math.round(y - c.height * s / 2), c.width * s, c.height * s); }
+const legIcon = name => `<img src="${MICON[name].toDataURL()}" width="${MICON[name].width * 2}" height="${MICON[name].height * 2}" alt="">`;
+
 // ---------------- PETA BESAR ----------------
 function openMap() {
   G.mode = 'map'; $('bigmap').hidden = false;
   if (G.dun && W.arena) return toast('Ruang Root', 'Tidak ada peta di sini. Fokus pada lawanmu.', 1800);
   if (G.dun) return openDungeonMap();
   $('bigmap').querySelector('.maphead').firstChild.textContent = 'PETA CYBERWORLD ';
-  const c = $('bigCv'), k = 4; c.width = MW * k; c.height = MH * k;
+  const c = $('bigCv'), k = MK; c.width = MW * k; c.height = MH * k;
   const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
   g.drawImage(W.mini, 0, 0, MW * k, MH * k);
+  // batas antar-region: garis putus-putus tipis
+  g.fillStyle = 'rgba(244,244,244,.55)';
+  for (let y = 1; y < MH - 2; y++) for (let x = 1; x < MW - 2; x++) {
+    const r = W.reg[idx(x, y)];
+    if (r !== W.reg[idx(x + 1, y)]) g.fillRect((x + 1) * k - 1, y * k, 1, 2);
+    if (r !== W.reg[idx(x, y + 1)]) g.fillRect(x * k, (y + 1) * k - 1, 2, 1);
+  }
   // penempatan label anti-tumpuk: setiap label mencoba beberapa posisi, dipilih yang tidak menabrak label/penanda lain
   const placed = [], px = G.p.x / TS * k, py = G.p.y / TS * k;
   const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -2870,9 +2901,9 @@ function openMap() {
   const cost = r => (outside(r) ? 1e6 : 0) + placed.reduce((s, p) => s + (overlap(r, p) ? 1 : 0), 0);
   const pick = cands => { let best = cands[0], bc = Infinity; for (const r of cands) { const s = cost(r); if (s === 0) return r; if (s < bc) { bc = s; best = r; } } return best; };
   // penanda titik ikut jadi penghalang, supaya teks tidak menutupi titik dungeon/checkpoint/kamu
-  for (const D of W.dungeons) placed.push({ x: D.x * k - 6, y: D.y * k - 6, w: 13, h: 13 });
-  for (const kq of W.kiosks) placed.push({ x: kq.x * k - 4, y: kq.y * k - 4, w: 9, h: 9 });
-  placed.push({ x: px - 6, y: py - 6, w: 12, h: 12 });
+  for (const D of W.dungeons) placed.push({ x: D.x * k - 8, y: D.y * k - 8, w: 20, h: 20 });
+  for (const kq of W.kiosks) placed.push({ x: kq.x * k - 6, y: kq.y * k - 7, w: 16, h: 18 });
+  placed.push({ x: px - 11, y: py - 11, w: 22, h: 22 });
   const labels = [];
   g.font = '10px "Press Start 2P", monospace';
   REGIONS.forEach((r, i) => {
@@ -2887,10 +2918,10 @@ function openMap() {
   });
   g.font = '7px "Press Start 2P", monospace';
   for (const D of W.dungeons) {
-    const x = D.x * k, y = D.y * k, w = g.measureText(D.name).width + 6, h = 11, cands = [
-      { x: x - w / 2, y: y + 7 }, { x: x - w / 2, y: y - 7 - h }, { x: x + 8, y: y - h / 2 }, { x: x - 8 - w, y: y - h / 2 },
-      { x: x + 8, y: y + 7 }, { x: x - 8 - w, y: y + 7 }, { x: x + 8, y: y - 7 - h }, { x: x - 8 - w, y: y - 7 - h },
-      { x: x - w / 2, y: y + 20 }, { x: x - w / 2, y: y - 20 - h }, { x: x - w / 2, y: y + 33 }, { x: x - w / 2, y: y - 33 - h }];
+    const x = (D.x + .5) * k, y = (D.y + .5) * k, w = g.measureText(D.name).width + 6, h = 11, cands = [
+      { x: x - w / 2, y: y + 11 }, { x: x - w / 2, y: y - 11 - h }, { x: x + 12, y: y - h / 2 }, { x: x - 12 - w, y: y - h / 2 },
+      { x: x + 12, y: y + 11 }, { x: x - 12 - w, y: y + 11 }, { x: x + 12, y: y - 11 - h }, { x: x - 12 - w, y: y - 11 - h },
+      { x: x - w / 2, y: y + 24 }, { x: x - w / 2, y: y - 24 - h }, { x: x - w / 2, y: y + 37 }, { x: x - w / 2, y: y - 37 - h }];
     const R = pick(cands.map(p => ({ ...p, w, h }))); placed.push(R); labels.push(() => {
       g.textAlign = 'left'; g.font = '7px "Press Start 2P", monospace';
       g.fillStyle = '#000a'; g.fillRect(R.x, R.y, R.w, R.h);
@@ -2899,27 +2930,27 @@ function openMap() {
   }
   labels.forEach(f => f());
   g.textAlign = 'center';
-  for (const kq of W.kiosks) { g.fillStyle = C.lg; g.fillRect(kq.x * k - 3, kq.y * k - 3, 7, 7); }
-  for (const D of W.dungeons) { g.fillStyle = C.k; g.fillRect(D.x * k - 5, D.y * k - 5, 11, 11); g.fillStyle = C.o; g.fillRect(D.x * k - 3, D.y * k - 3, 7, 7); }
-  g.fillStyle = C.k; g.fillRect(px - 5, py - 5, 10, 10); g.fillStyle = C.w; g.fillRect(px - 3, py - 3, 6, 6);
+  for (const kq of W.kiosks) mapIcon(g, 'kiosk', (kq.x + .5) * k, (kq.y + .5) * k, 2);
+  for (const D of W.dungeons) mapIcon(g, 'dungeon', (D.x + .5) * k, (D.y + .5) * k, 2);
+  mapIcon(g, G.p.dir, px, py, 2);
   $('legend').innerHTML = REGIONS.map(r => `<span><i style="background:${r.col}"></i>${r.name} <span style="color:#94b0c2">${r.lv}</span></span>`).join('') +
-    `<span><i style="background:${C.lg}"></i>Checkpoint</span><span><i style="background:${C.o}"></i>Dungeon</span><span><i style="background:#fff"></i>Kamu</span>`;
+    `<span>${legIcon('kiosk')}Checkpoint</span><span>${legIcon('dungeon')}Dungeon</span><span>${legIcon('up')}Kamu</span>`;
 }
 function openDungeonMap() {
   $('bigmap').querySelector('.maphead').firstChild.textContent = 'PETA ' + G.dun.name.toUpperCase() + ' ';
   const c = $('bigCv'), k = 8; c.width = MW * k; c.height = MH * k;
   const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
   g.drawImage(W.mini, 0, 0, MW * k, MH * k);
-  const dot = (x, y, col, r = 3) => { g.fillStyle = C.k; g.fillRect(x * k - r - 2, y * k - r - 2, r * 2 + 5, r * 2 + 5); g.fillStyle = col; g.fillRect(x * k - r, y * k - r, r * 2 + 1, r * 2 + 1); };
-  dot(W.stair[0] + .5, W.stair[1] + .5, C.lg, 4);
-  for (const ch of W.chests) if (!ch.epic && !ch.opened) dot(ch.x + .5, ch.y + .5, C.y);
-  for (const bx of W.boxes) if (!bx.opened) dot(bx.x + .5, bx.y + .5, C.o, 2);
-  const e = W.epic; dot(e.x + .5, e.y + .5, e.opened ? C.gr : C.lvio, 5);
-  if (!W.boss.dead) dot(W.boss.x / TS, W.boss.y / TS, C.r, 5);
-  const px = G.p.x / TS, py = G.p.y / TS; dot(px, py, C.w, 3);
+  const ic = (name, x, y) => mapIcon(g, name, x * k, y * k, 2);
+  ic('stair', W.stair[0] + .5, W.stair[1] + .5);
+  for (const ch of W.chests) if (!ch.epic && !ch.opened) ic('chest', ch.x + .5, ch.y + .5);
+  for (const bx of W.boxes) if (!bx.opened) ic('box', bx.x + .5, bx.y + .5);
+  const e = W.epic; ic(e.opened ? 'epicOpen' : 'epic', e.x + .5, e.y + .5);
+  if (!W.boss.dead) ic('boss', W.boss.x / TS, W.boss.y / TS);
+  ic(G.p.dir, G.p.x / TS, G.p.y / TS);
   const st = G.dun, ep = lootTaken(st.id, 'epic') ? `kosong · ${mmss(epicLeft(st.id))}` : 'tersedia', bs = W.boss.dead ? (bossDown(st.id) ? `kembali ${mmss(bossLeft(st.id))}` : 'segera kembali') : 'berjaga';
-  $('legend').innerHTML = `<span><i style="background:${C.lg}"></i>Tangga naik</span><span><i style="background:${C.y}"></i>Peti</span><span><i style="background:${C.o}"></i>Locked Box</span>` +
-    `<span><i style="background:${C.lvio}"></i>Kotak Epic: ${ep}</span><span><i style="background:${C.r}"></i>${MON[W.theme.boss].name}: ${bs}</span><span><i style="background:#fff"></i>Kamu</span>`;
+  $('legend').innerHTML = `<span>${legIcon('stair')}Tangga naik</span><span>${legIcon('chest')}Peti</span><span>${legIcon('box')}Locked Box</span>` +
+    `<span>${legIcon('epic')}Kotak Epic: ${ep}</span><span>${legIcon('boss')}${MON[W.theme.boss].name}: ${bs}</span><span>${legIcon('up')}Kamu</span>`;
 }
 // perisai kecil di lengan kiri karakter; redup & berkedip selama cooldown
 function drawShieldOn(b, cx, cy, bob) {
@@ -3542,20 +3573,22 @@ function drawLabels(cx, cy) {
 const miniCv = $('miniCv'), mctx = miniCv.getContext('2d');
 function drawMini() {
   if (G.mode === 'title') return;
-  const g = mctx; g.imageSmoothingEnabled = false;
-  const ptx = G.p.x / TS, pty = G.p.y / TS, w = 66, h = 50;
-  const sx = Math.max(0, Math.min(MW - w, ptx - w / 2)), sy = Math.max(0, Math.min(MH - h, pty - h / 2));
-  g.fillStyle = '#000'; g.fillRect(0, 0, 132, 100);
-  g.drawImage(W.mini, sx, sy, w, h, 0, 0, 132, 100);
-  const inM = (x, y) => x >= sx && x < sx + w && y >= sy && y < sy + h;
-  if (W.dungeons) for (const D of W.dungeons) if (inM(D.x, D.y)) { g.fillStyle = C.k; g.fillRect((D.x - sx) * 2 - 2, (D.y - sy) * 2 - 2, 6, 6); g.fillStyle = C.o; g.fillRect((D.x - sx) * 2 - 1, (D.y - sy) * 2 - 1, 4, 4); }
-  if (W.chests) for (const c of W.chests) if (!c.opened && inM(c.x, c.y)) { g.fillStyle = c.epic ? C.lvio : C.y; g.fillRect((c.x - sx) * 2 - (c.epic ? 1 : 0), (c.y - sy) * 2 - (c.epic ? 1 : 0), c.epic ? 4 : 2, c.epic ? 4 : 2); }
-  if (W.stair) { g.fillStyle = C.lg; g.fillRect((W.stair[0] - sx) * 2 - 1, (W.stair[1] - sy) * 2 - 1, 4, 4); }
-  for (const b of W.boxes) if (!b.opened && b.x >= sx && b.x < sx + w && b.y >= sy && b.y < sy + h) { g.fillStyle = C.y; g.fillRect((b.x - sx) * 2, (b.y - sy) * 2, 2, 2); }
-  for (const m of W.mons) if (!m.dead && !m.disguised && m.type !== 'shade') { const mx = m.x / TS, my = m.y / TS; if (mx >= sx && mx < sx + w && my >= sy && my < sy + h) { g.fillStyle = C.r; g.fillRect((mx - sx) * 2 - 1, (my - sy) * 2 - 1, 2, 2); } }
-  const bl = Math.floor(G.t * 3) % 2;
-  g.fillStyle = C.k; g.fillRect((ptx - sx) * 2 - 3, (pty - sy) * 2 - 3, 6, 6);
-  g.fillStyle = bl ? C.w : C.c; g.fillRect((ptx - sx) * 2 - 2, (pty - sy) * 2 - 2, 4, 4);
+  const g = mctx, cw = miniCv.width, ch = miniCv.height; g.imageSmoothingEnabled = false;
+  const ptx = G.p.x / TS, pty = G.p.y / TS, w = cw / MK, h = ch / MK;
+  // geseran dibulatkan ke pixel peta supaya gambar tidak bergetar; ruangan yang lebih kecil dari minimap ditaruh di tengah
+  const off = (p, v, M) => Math.round((M < v ? (M - v) / 2 : Math.max(0, Math.min(M - v, p - v / 2))) * MK);
+  const ox = off(ptx, w, MW), oy = off(pty, h, MH);
+  g.fillStyle = '#000'; g.fillRect(0, 0, cw, ch);
+  g.drawImage(W.mini, -ox, -oy);
+  const ic = (name, tx, ty) => { const x = tx * MK - ox, y = ty * MK - oy; if (x > -5 && y > -5 && x < cw + 5 && y < ch + 5) mapIcon(g, name, x, y); };
+  for (const m of W.mons) if (!m.dead && !m.disguised && m.type !== 'shade') ic('mon', m.x / TS, m.y / TS);
+  for (const n of W.npcs) ic('npc', n.x + .5, n.y + .5);
+  for (const b of W.boxes) if (!b.opened) ic('box', b.x + .5, b.y + .5);
+  for (const k of W.kiosks) ic('kiosk', k.x + .5, k.y + .5);
+  if (W.chests) for (const c of W.chests) if (!c.opened) ic(c.epic ? 'epic' : 'chest', c.x + .5, c.y + .5);
+  if (W.dungeons) for (const D of W.dungeons) ic('dungeon', D.x + .5, D.y + .5);
+  if (W.stair) ic('stair', W.stair[0] + .5, W.stair[1] + .5);
+  mapIcon(g, G.p.dir, ptx * MK - ox, pty * MK - oy, innerWidth <= 560 ? 2 : 1); // di layar HP minimap diperkecil separuh
   $('coord').textContent = `X ${Math.floor(ptx)}  Y ${Math.floor(pty)}`;
 }
 

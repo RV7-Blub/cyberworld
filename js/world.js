@@ -795,14 +795,74 @@ function bakeWorld(W) {
   if (W.dun || W.arena) bakeDun(W); else bakeOver(W);
   bakeMini(W);
 }
-function bakeMini(W) {
-  const m = mkCanvas(MW, MH), mc = m.getContext('2d');
-  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) { mc.fillStyle = MINI_COL[W.tile[idx(x, y)]]; mc.fillRect(x, y, 1, 1); }
-  for (const o of W.objects) {
-    mc.fillStyle = o.type === 'house' ? '#c2c9d6' : o.type === 'crystal' ? C.vio : o.type === 'kiosk' ? C.lg : o.type === 'tree' ? '#1f6b3e' : o.type === 'fountain' ? C.c
-      : o.type === 'dhole' ? C.o : o.type === 'stairup' ? C.lg : o.type === 'torch' ? '#4a3b28' : '#2a2a2a';
-    mc.fillRect(o.x, o.y, o.fw, o.fh);
+// ---------- peta mini: tiap petak digambar MK x MK pixel, dipakai minimap dan peta besar [M] ----------
+const MK = 4;
+const MPATHS = new Set([T.PATH_V, T.PLAZA, T.DIRT, T.CPATH, T.MPATH, T.BOARD, T.BRIDGE]), MWATER = new Set([T.STREAM, T.SWATER]);
+const mShade = (c, f) => f < 0 ? mix(c, '#0a0614', -f) : mix(c, '#ffffff', f);
+const MINI_LO = MINI_COL.map(c => mShade(c, -.18)), MINI_HI = MINI_COL.map(c => mShade(c, .14)), MINI_FACE = MINI_COL.map(c => mShade(c, .3));
+function miniTile(mc, W, x, y) {
+  const at = (a, b) => a < 0 || b < 0 || a >= W.w || b >= W.h ? -1 : W.tile[b * W.w + a];
+  const t = at(x, y), X = x * MK, Y = y * MK, h = hash2(x, y, 301), h2 = hash2(x, y, 302);
+  const p = (dx, dy, w, hh, c) => { mc.fillStyle = c; mc.fillRect(X + dx, Y + dy, w, hh); };
+  const edge = (same, c) => { // garis 1 pixel di sisi yang berbatasan dengan bahan lain
+    if (!same(at(x, y - 1))) p(0, 0, MK, 1, c); if (!same(at(x, y + 1))) p(0, MK - 1, MK, 1, c);
+    if (!same(at(x - 1, y))) p(0, 0, 1, MK, c); if (!same(at(x + 1, y))) p(MK - 1, 0, 1, MK, c);
+  };
+  const lo = MINI_LO[t], hi = MINI_HI[t], sx = h * MK | 0, sy = h2 * MK | 0;
+  p(0, 0, MK, MK, MINI_COL[t]);
+  if (MWATER.has(t)) {
+    if (h < .4) p(h2 * 3 | 0, sy, 2, 1, MINI_FACE[t]);
+    edge(q => q < 0 || MWATER.has(q) || q === T.BRIDGE || q === T.BOARD, hi);
+  } else if (t === T.BRIDGE || t === T.BOARD) { p(0, 1, MK, 1, lo); p(0, 3, MK, 1, lo); }
+  else if (WALL_F[t]) { // dinding: sisi depan terang di bawah, garis tepi di atas
+    if (h < .22) p(sx, sy, 1, 1, hi);
+    const same = q => q < 0 || !!WALL_F[q];
+    edge(same, hi);
+    if (!same(at(x, y + 1))) { p(0, 1, MK, 1, hi); p(0, 2, MK, 2, MINI_FACE[t]); }
+  } else if (MPATHS.has(t)) {
+    if (h < .5) p(sx, sy, 1, 1, h2 < .5 ? lo : hi);
+    edge(q => q < 0 || MPATHS.has(q) || q === T.GATE, lo);
+  } else if (t === T.FIRE) { p(sx, sy, 1, 1, C.y); if (h2 < .6) p(h2 * 6 | 0, h * 3 | 0, 1, 2, C.o); }
+  else if (t === T.GATE) { p(0, 0, 1, MK, C.r); p(2, 0, 1, MK, C.r); }
+  else if (t === T.DPIT) edge(q => q === t, MINI_FACE[t]);
+  else {
+    if (h < .55) p(sx, sy, 1, 1, lo); if (h2 < .3) p(sy, sx, 1, 1, hi);
+    if (t === T.TALL) { p(1, 1, 1, 2, lo); if (h < .5) p(3, 0, 1, 2, hi); }
+    else if (t === T.FLOWER) p(sy, sx, 1, 1, h < .5 ? C.y : '#f2a0b8');
   }
+}
+// gambar pixel dari baris teks: tiap huruf = satu warna di pal, titik = kosong
+function pxMap(g, x, y, rows, pal) { rows.forEach((r, j) => { for (let i = 0; i < r.length; i++) if (r[i] !== '.') { g.fillStyle = pal[r[i]]; g.fillRect(x + i, y + j, 1, 1); } }); }
+const MINI_ROOF = [[C.b, C.db], [C.r, '#7a2234'], [C.g, C.dg], [C.pu, '#3a1840'], [C.o, C.r]];
+const MINI_LEAF = [['#1f6b3e', '#123f2c', '#3f9a50'], ['#2a7a45', '#17492f', '#5cb35a'], ['#23705a', '#134438', '#46a184'], ['#4a7f35', '#2a4d22', '#86b84c']];
+// bentuk mini tiap objek: [geser x, geser y, baris]. Titik nol = pojok kiri atas petak objek.
+const MINI_OBJ = {
+  house: [0, -2, ['.hhhhhhhhhh.', 'hrrrrrrrrrrh', 'rrrrrrrrrrrr', 'dddddddddddd', 'rrrrrrrrrrrr', 'dddddddddddd', '.wwwwwwwwww.', '.wywwbbwwyw.', '.wwwwbbwwww.', '.ssssbbssss.']],
+  tree: [-1, -2, ['..ll..', '.lmmm.', 'lmmmmd', 'mmmmdd', '.dddd.', '..bb..']],
+  deadtree: [-1, -1, ['b...b.', '.b.b..', '..bb.b', '..bbb.', '..bb..']],
+  crystal: [0, -1, ['.l..', 'lmd.', 'lmdl', 'lmdm', '.md.']],
+  rock: [0, 0, ['.ll.', 'lmmd', 'mmdd', '.kk.']],
+  pillar: [0, -1, ['llll', '.lm.', '.lm.', '.lm.', 'mmmm']],
+  fountain: [0, 0, ['..kkkk..', '.kbbbbk.', 'kbbccbbk', 'kbcwwcbk', 'kbcwwcbk', 'kbbccbbk', '.kbbbbk.', '..kkkk..']],
+  kiosk: [0, -2, ['kkkk', 'kggk', 'kggk', 'kkkk', '.kk.', 'kkkk']],
+  sign: [0, 0, ['llll', 'llll', '.bb.', '.bb.']],
+  torch: [1, 0, ['yy', 'oo', 'bb']],
+  barrel: [0, 0, ['.ll.', 'lbbb', 'lbbb', '.bb.']],
+};
+function miniObj(mc, o) {
+  const S = MINI_OBJ[o.type === 'spool' ? 'barrel' : o.type]; if (!S) return; // gerbang dungeon & tangga digambar sebagai ikon
+  const leaf = MINI_LEAF[(o.v || 0) % 4], roof = MINI_ROOF[(o.v || 0) % 5];
+  const pal = o.type === 'house' ? { h: mShade(roof[0], .3), r: roof[0], d: roof[1], w: '#d3dae2', s: '#7d86a0', y: C.y, b: C.dbr }
+    : o.type === 'tree' ? { m: leaf[0], d: leaf[1], l: leaf[2], b: C.dbr }
+    : o.type === 'crystal' ? { l: C.lvio, m: C.vio, d: C.pu }
+    : { k: C.k, l: C.lgr, m: C.gr, d: C.dgr, b: C.br, g: C.lg, c: C.c, w: C.w, y: C.y, o: C.o };
+  if (o.type === 'fountain') pal.b = C.lb; if (o.type === 'deadtree') pal.b = '#1f1a1c'; if (o.type === 'barrel' || o.type === 'spool' || o.type === 'sign') pal.l = C.lbr;
+  pxMap(mc, o.x * MK + S[0], o.y * MK + S[1], S[2], pal);
+}
+function bakeMini(W) {
+  const m = mkCanvas(W.w * MK, W.h * MK), mc = m.getContext('2d');
+  for (let y = 0; y < W.h; y++) for (let x = 0; x < W.w; x++) miniTile(mc, W, x, y);
+  for (const o of [...W.objects].sort((a, b) => a.y - b.y)) miniObj(mc, o);
   W.mini = m;
 }
 
