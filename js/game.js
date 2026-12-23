@@ -1350,14 +1350,14 @@ function boxInteract(b) {
 }
 function tryTool(tool, b) {
   const ok = (LOCK_TOOLS[b.lock] || [LOCK_TOOL[b.lock]]).includes(tool);
-  runHack(tool, b, ok, () => ok ? openBoxReward(b) : boxFailed(b));
+  runHack(tool, b, ok, (win, r) => { if (!win) return boxFailed(b, r); openBoxReward(b); if (r) hkBonus(b, r); }); // r = hasil puzzle (hacking.js)
 }
 // Gagal 3 kali atau lebih di box yang sama: baru John muncul memberi petunjuk.
-function boxFailed(b) {
+function boxFailed(b, r) {
   b.fails = (b.fails || 0) + 1;
-  if (b.fails < 3) return toast(`Box masih terkunci (${b.fails}x gagal)`, 'Perhatikan jenis gemboknya, lalu coba tool lain.', 2500);
+  if (b.fails < 3) return toast(`Box masih terkunci (${b.fails}x gagal)`, r ? 'Tool-nya sudah tepat. Baca lagi petunjuk puzzlenya.' : 'Perhatikan jenis gemboknya, lalu coba tool lain.', 2500);
   if (!G.flags.john) return toast(`Sudah ${b.fails}x gagal`, 'Butuh petunjuk? Cari John the Ripper di alun-alun desa.', 3500);
-  const tool = LOCK_TOOL[b.lock], td = TOOLS.find(t => t.n === tool), pool = CLUES.box[b.lock];
+  const tool = LOCK_TOOL[b.lock], td = TOOLS.find(t => t.n === tool), pool = r ? HK_JOHN[b.lock] : CLUES.box[b.lock];
   const clue = [`Sudah ${b.fails} kali gagal, ya. Coba perhatikan: gemboknya ${LOCK_NAME[b.lock]}.`, pool[(b.fails - 3) % pool.length]];
   if (!hasTool(tool)) clue.push(CLUES.noTool(tool, td.lv));
   setTimeout(() => { if (G.mode === 'play') johnClue(clue); }, 200);
@@ -1956,10 +1956,10 @@ function killMon(m) {
   shatter(m);
   EXT.emit('kill', m);
   beep(180, .15, 'square', .04); setTimeout(() => beep(90, .2, 'square', .04), 80);
-  const exp = Math.max(1, Math.round((5 + m.lv * 3) * Math.max(.3, Math.min(1.6, 1 + (m.lv - G.lv) * .1)) * (def.mini ? 8 : m.minion ? .5 : 1)));
+  const exp = Math.max(1, Math.round((5 + m.lv * 3) * Math.max(.3, Math.min(1.6, 1 + (m.lv - G.lv) * .1)) * (def.mini ? 8 : m.minion ? .5 : 1) * cuBonus(m))); // cuBonus: +15% di malam hari (cuaca.js)
   floatText(m.x, m.y - 34, `+${exp} EXP`, C.y);
   gainExp(exp);
-  addCoin('alk', Math.round((3 + m.lv * 2) * (.8 + Math.random() * .4) * (def.boss ? 10 : def.mini ? 8 : m.minion ? .5 : 1)), m.x, m.y - 34);
+  addCoin('alk', Math.round((3 + m.lv * 2) * (.8 + Math.random() * .4) * (def.boss ? 10 : def.mini ? 8 : m.minion ? .5 : 1) * cuBonus(m)), m.x, m.y - 34);
   const btc = def.final ? 10 : def.boss ? 3 : def.mini ? 1 : m.lv >= 15 && Math.random() < .04 + (m.lv - 15) * .004 ? 1 : 0;
   if (btc) { addCoin('btc', btc, m.x, m.y - 42); if (!def.mini) { toast(`+${btc} Botcoin!`, `${def.name} menyimpan dompet kripto.`, 2200); chime(); } }
   if (def.mini) return bossKilled(m);
@@ -2036,7 +2036,7 @@ function respawnPlayer() {
 }
 
 // ---------------- ANIMASI TOOLS (buka box) ----------------
-const sleep = ms => new Promise(r => setTimeout(r, ms));
+const sleep = ms => new Promise(r => setTimeout(r, ms * sleep.k)); sleep.k = 1; // k < 1 = animasi versi ringkas setelah puzzle
 const term = $('term'), lockCv = $('lockCv'), lctx = lockCv.getContext('2d');
 let LOCK = { open: false, shake: 0, col: C.y, glow: 0 };
 function drawLock() {
@@ -2064,7 +2064,7 @@ const HACK = {
   async hydra(b) {
     tline(`hydra -l admin -P rockyou.txt box://${b.code}`, 'cmd'); await sleep(450);
     tline('[DATA] max 16 tasks, 14344399 login tries (l:1/p:14344399)', 'dim'); await sleep(400);
-    const pw = b.tut ? 's3ns3i!' : ['cyb3r2026', 'n3tw0rk', 'r00tme', 'p4ck3t', 'l0calh0st'][b.id % 5];
+    const pw = b.hk ? b.hk.pw : b.tut ? 's3ns3i!' : ['cyb3r2026', 'n3tw0rk', 'r00tme', 'p4ck3t', 'l0calh0st'][b.id % 5];
     const tries = shuffle(PWLIST).slice(0, 24);
     for (let k = 0; k < tries.length; k++) {
       tline(`[ATTEMPT] login "admin" - pass "${tries[k]}" - ${k + 1} of 14344399`, 'bad');
@@ -2076,9 +2076,10 @@ const HACK = {
   },
   async hashcat(b) { return HACK.john(b, true); },
   async john(b, hc) {
-    if (hc) { tline('hashcat -m 3200 box.hash rockyou.txt', 'cmd'); await sleep(400); tline('Hash.Mode........: 3200 (bcrypt $2*$, Blowfish (Unix))', 'dim'); await sleep(350); }
-    else { tline('john --wordlist=rockyou.txt box.hash', 'cmd'); await sleep(400); tline('Loaded 1 password hash (bcrypt [Blowfish 32/64 X3])', 'dim'); await sleep(350); }
-    const target = 'h4ckm3!', cs = 'abcdefghijklmnopqrstuvwxyz0123456789!@#$';
+    const h = b.hk || { pw: 'h4ckm3!', mode: 3200, name: 'bcrypt', fmt: 'bcrypt', cmd: hc ? 'hashcat -m 3200 box.hash rockyou.txt' : 'john --wordlist=rockyou.txt box.hash' };
+    if (hc) { tline(h.cmd, 'cmd'); await sleep(400); tline(`Hash.Mode........: ${h.mode} (${h.name})`, 'dim'); await sleep(350); }
+    else { tline(h.cmd, 'cmd'); await sleep(400); tline(`Loaded 1 password hash (${h.fmt})`, 'dim'); await sleep(350); }
+    const target = h.pw, cs = 'abcdefghijklmnopqrstuvwxyz0123456789!@#$';
     const live = tline('', 'live'); let locked = 0;
     for (let s = 0; locked < target.length; s++) {
       let rest = ''; for (let i = locked; i < target.length; i++) rest += cs[Math.random() * cs.length | 0];
@@ -2093,9 +2094,9 @@ const HACK = {
   async nmap(b) {
     tline(`nmap -sV -p- box_${b.code}`, 'cmd'); await sleep(400);
     tline('Starting Nmap 7.95 ( https://nmap.org )', 'dim'); await sleep(300);
-    const ports = shuffle([[21, 'ftp'], [22, 'ssh'], [23, 'telnet'], [25, 'smtp'], [80, 'http'], [110, 'pop3'], [443, 'https'], [3306, 'mysql'], [8080, 'http-proxy']]);
-    for (const [p, s] of ports) { tline(`${String(p).padEnd(5)}/tcp  ${Math.random() < .5 ? 'closed  ' : 'filtered'}  ${s}`, 'bad'); shakeLock(); beep(900, .02); await sleep(170); }
-    tline('1337 /tcp  open      boxd 2.0', 'good'); unlockLock();
+    const ports = b.hk ? b.hk.ports : shuffle([[21, 'ftp'], [22, 'ssh'], [23, 'telnet'], [25, 'smtp'], [80, 'http'], [110, 'pop3'], [443, 'https'], [3306, 'mysql'], [8080, 'http-proxy']]);
+    for (const [p, s, st] of ports) { tline(`${String(p).padEnd(5)}/tcp  ${st || (Math.random() < .5 ? 'closed  ' : 'filtered')}  ${s}`, 'bad'); shakeLock(); beep(900, .02); await sleep(170); }
+    tline(b.hk ? b.hk.open : '1337 /tcp  open      boxd 2.0', 'good'); unlockLock();
     tline('Nmap done: 1 IP address (1 host up) scanned', 'dim');
   },
   async sqlmap(b) {
@@ -2103,7 +2104,7 @@ const HACK = {
     const tests = ["AND boolean-based blind - WHERE or HAVING clause", "MySQL >= 5.0 error-based", "time-based blind (SLEEP)", "UNION query (NULL) - 1 to 10 columns"];
     for (const t of tests.slice(0, 3)) { tline(`[INFO] testing '${t}'`, 'dim'); await sleep(300); tline(`[WARNING] parameter 'id' not injectable with this technique`, 'bad'); shakeLock(); await sleep(250); }
     tline(`[INFO] testing '${tests[3]}'`, 'dim'); await sleep(350);
-    tline("[INFO] parameter 'id' is vulnerable!  payload: id=1' OR 1=1 -- -", 'good'); unlockLock();
+    tline(b.hk ? `[INFO] parameter '${b.hk.par}' is vulnerable!  payload: ${b.hk.payload}` : "[INFO] parameter 'id' is vulnerable!  payload: id=1' OR 1=1 -- -", 'good'); unlockLock();
     for (const l of ['+----+-----------+', '| id | loot      |', '+----+-----------+', '|  1 | box_' + b.code.padEnd(5) + ' |', '+----+-----------+']) { tline(l, 'dim'); await sleep(90); }
   },
 };
@@ -2135,19 +2136,27 @@ async function failHack(tool, b) {
     await sleep(c === 'cmd' ? 450 : 380);
   }
 }
+// Tool yang benar: pemain memecahkan puzzle dulu (hkPuzzle di hacking.js), lalu animasinya diputar ringkas.
 async function runHack(tool, b, ok, done) {
-  G.mode = 'hack'; G.hackDone = false; G.hackCb = done;
+  const run = runHack.n = (runHack.n || 0) + 1, live = () => run === runHack.n && G.mode === 'hack';
+  G.mode = 'hack'; G.hackDone = false; G.hackCb = null; b.hk = null; // hackCb baru diisi setelah selesai, jadi hadiah tidak bisa terpanggil lebih awal
   term.innerHTML = ''; LOCK = { open: false, shake: 0, col: LOCK_COL[b.lock], glow: 0 }; drawLock();
   $('htitle').textContent = `${tool.toUpperCase()} · Locked Box [${LOCK_NAME[b.lock]}]`;
-  $('hfoot').textContent = 'menjalankan ' + tool + '...';
   $('hack').hidden = false;
-  await sleep(250);
-  if (ok) await HACK[tool](b); else await failHack(tool, b);
+  const r = ok ? await hkPuzzle(tool, b) : null;
+  if ((ok && !r) || !live()) return; // keluar dengan Esc
+  const win = ok && r.win;
+  $('hfoot').textContent = 'menjalankan ' + tool + '...';
+  if (win) { sleep.k = .35; try { await HACK[tool](b); } finally { sleep.k = 1; } }
+  else if (r) await hkLose(r);
+  else { await sleep(250); await failHack(tool, b); }
+  if (r) hkTell((win ? 'Kenapa berhasil: ' : 'Kenapa gagal: ') + r.why, 'why');
   await sleep(300);
-  $('hfoot').textContent = ok ? 'BOX TERBUKA!  [E] ambil isinya' : 'GAGAL! Box masih terkunci.  [E] tutup';
-  G.hackDone = true;
+  if (!live()) return;
+  $('hfoot').textContent = r ? hkFoot(b, r) : 'GAGAL! Box masih terkunci.  [E] tutup';
+  G.hackCb = () => done(win, r); G.hackDone = true;
 }
-function closeHack() { $('hack').hidden = true; G.mode = 'play'; const cb = G.hackCb; G.hackCb = null; if (cb) cb(); }
+function closeHack() { $('hack').hidden = true; G.mode = 'play'; G.hackDone = false; const cb = G.hackCb; G.hackCb = null; if (cb) cb(); }
 
 // ---------------- DUNGEON BAWAH TANAH ----------------
 // Masuk lewat lubang tangga di overworld (2 per region tempur). Peta dungeon dibuat ulang dari seed tetap setiap kali masuk,
@@ -3140,7 +3149,7 @@ function updMonsters(dt) {
     if (m.disguised) { if (d < 26) revealTrojan(m); continue; }
     if (m.stun > 0) { m.stun -= dt; continue; }
     const def = MON[m.type];
-    const aggro = d < 72 && G.stealth <= 0 && Math.hypot(m.x - m.hx, m.y - m.hy) < 170;
+    const nb = cuBonus(m), aggro = d < (nb > 1 ? 90 : 72) && G.stealth <= 0 && Math.hypot(m.x - m.hx, m.y - m.hy) < 170;
     let tx, ty, sp = def.spd * slowK(m);
     if (aggro && G.flags.john) G.dangerT = 0;
     if (m.jAggro > 0) m.jAggro -= dt;
@@ -3164,7 +3173,7 @@ function updMonsters(dt) {
       if (Math.abs(tx) > .1) m.face = tx < 0 ? -1 : 1;
     }
     const reach = def.sz > 16 ? 18 : 13;
-    if (d < reach && m.cd <= 0 && G.stealth <= 0) { m.cd = 1.1; damagePlayer(Math.round((4 + m.lv * 2) * (def.dm || 1)), m); }
+    if (d < reach && m.cd <= 0 && G.stealth <= 0) { m.cd = 1.1; damagePlayer(Math.round((4 + m.lv * 2) * (def.dm || 1) * nb), m); }
     else if (jd > 0 && jd < reach && m.cd <= 0) { m.cd = 1.1; damageJohn(Math.round((4 + m.lv * 2) * (def.dm || 1)), m); }
   }
   if (G.dun && W.mons.some(m => m.minion && m.dead)) W.mons = W.mons.filter(m => !(m.minion && m.dead)); // minion boss tidak respawn
@@ -3576,7 +3585,7 @@ function render() {
   b.globalCompositeOperation = 'lighter';
   for (const [x, y, k] of lights) {
     const gl = SPR.glow[k], fl = .75 + Math.sin(G.t * 3 + x) * .25;
-    b.globalAlpha = fl * (k === 'yel' ? .6 : 1) * (G.dark > .1 ? 1 : .55);
+    b.globalAlpha = fl * (k === 'yel' ? .6 : 1) * (G.dark > .1 ? 1 : .55 + .45 * (G.night || 0)); // G.night 0..1 dari cuaca.js
     b.drawImage(gl, Math.round(x - gl.width / 2 - cx), Math.round(y - gl.height / 2 - cy));
   }
   b.globalAlpha = 1; b.globalCompositeOperation = 'source-over';

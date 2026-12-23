@@ -1,1 +1,66 @@
-/* CYBERWORLD - hacking */
+/* CYBERWORLD - puzzle Locked Box (jendela #hack) dan jam di panel minimap */
+#hkPz{padding:12px 14px 10px;font-size:19px;line-height:1.15;color:#94b0c2;max-height:calc(100vh - 90px);overflow-y:auto;scrollbar-color:#566c86 #0d0b16}
+#hack.hk-on .hbody{display:none}
+#hack.hk-on .hwin{width:min(860px,100%)}
+#hack.hk-on .hfoot{color:#566c86;font-size:9px;line-height:1.5}
+#hfoot{cursor:pointer}
+#hkPz i{font-style:normal}
+.hk-top{display:flex;justify-content:space-between;font-family:'Press Start 2P',monospace;font-size:9px;color:#73eff7;margin-bottom:8px}
+.hk-top .low{color:#ef7d57}
+.hk-brief{color:#f4f4f4;font-size:21px;margin-bottom:8px}
+.hk-cap{color:#94b0c2;margin:6px 0 4px;font-size:18px}
+.hk-cap.b{font-family:'Press Start 2P',monospace;font-size:9px;color:#ffcd75;margin:8px 0 4px;line-height:1.4}
+.hk-note{color:#a7f070;font-size:18px;border-left:3px solid #38b764;padding-left:8px;margin:6px 0}
+.hk-list{background:#0d0b16;border:2px solid #333c57}
+.hk-row{display:flex;gap:10px;padding:4px 10px;cursor:pointer;align-items:baseline;border-left:4px solid transparent}
+.hk-row i,.hk-chip i{color:#566c86;flex:none}
+.hk-row b{font-weight:normal;color:#f4f4f4;flex:none;overflow-wrap:anywhere}
+.hk-row:hover{background:#1a1c2c}
+.hk-row.sel{background:#16301f;border-left-color:#a7f070;color:#f4f4f4}
+.hk-row.off{opacity:.4;text-decoration:line-through}
+.hk-ports .hk-row{display:grid;grid-template-columns:14px 100px 90px 90px 1fr}
+.hk-row.head{color:#566c86;cursor:default;background:none}
+.st-open{color:#a7f070}.st-closed{color:#b13e53}.st-filtered{color:#ef7d57}
+.hk-opts .hk-row{flex-wrap:wrap;row-gap:0}
+.hk-opts .hk-row b{max-width:100%}
+.hk-hash{background:#0d0b16;border:2px solid #333c57;color:#ffcd75;padding:6px 10px;overflow-wrap:anywhere;font-size:21px;user-select:text}
+.hk-cols{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:16px}
+.hk-cols .hk-cap.b:first-child{margin-top:0}
+.hk-fact{display:flex;gap:8px;color:#f4f4f4}
+.hk-fact span{color:#566c86;width:112px;flex:none;white-space:nowrap}
+.hk-li{position:relative;padding-left:14px;color:#f4f4f4;margin-bottom:2px}
+.hk-li::before{content:'›';position:absolute;left:2px;color:#ffcd75}
+.hk-li.yes::before{content:'✓';color:#a7f070;left:-1px}.hk-li.no::before{content:'✗';color:#b13e53;left:-1px}.hk-li.no{color:#ef7d57}
+.hk-part{display:flex;flex-wrap:wrap;gap:5px;align-items:center;padding:5px 6px;border:2px solid transparent}
+.hk-part.cur{border-color:#333c57;background:#0d0b16}
+.hk-pl{font-family:'Press Start 2P',monospace;font-size:8px;width:100%;color:#566c86}
+.hk-part.cur .hk-pl{color:#73eff7}
+.hk-chip{border:2px solid #333c57;background:#1a1c2c;color:#f4f4f4;padding:2px 8px;cursor:pointer;white-space:pre}
+.hk-chip:hover{border-color:#566c86}
+.hk-chip.on{border-color:#a7f070;background:#16301f;color:#a7f070}
+.hk-chip.cur{border-color:#73eff7}
+.hk-chip.used{opacity:.4}
+.hk-chip i{margin-right:6px;font-size:15px}
+.hk-pw{font-size:28px;color:#ffcd75;text-align:center;background:#0d0b16;border:2px solid #333c57;margin:6px 0;padding:2px;overflow-wrap:anywhere}
+.hk-log{min-height:44px}
+.hk-log div{display:flex;justify-content:space-between;color:#f4f4f4}
+.hk-log div span{flex:none}.hk-log em{font-style:normal;color:#ffcd75;margin-left:auto}
+.hk-log .yes{color:#a7f070}.hk-log .no{color:#ef7d57}.hk-log .dim{color:#566c86}
+.hk-sql{background:#0d0b16;border:2px solid #333c57;padding:8px 10px;font-size:21px;white-space:pre-wrap;overflow-wrap:anywhere;min-height:62px}
+.q-n{color:#f4f4f4}.q-s{color:#a7f070}.q-c{color:#566c86;text-decoration:line-through}
+.q-in{background:#3a2a5e}.q-cur{color:#d4a8ff;border:1px dashed #9d65d8}
+.hk-slots,.hk-pcs{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.hk-slot{min-width:56px;min-height:30px;padding:2px 8px;border:2px dashed #566c86;color:#d4a8ff;white-space:pre-wrap}
+.hk-slot.on{border:2px solid #9d65d8;background:#2a1a3e;cursor:pointer}
+.hk-msg{min-height:24px;margin:6px 0;font-size:20px}
+.hk-msg.bad{color:#ef7d57}.hk-msg.ok{color:#a7f070}.hk-msg.info{color:#ffcd75}
+.hk-btns{display:flex;gap:8px}
+.hk-btns div{font-family:'Press Start 2P',monospace;font-size:9px;padding:9px 12px;border:2px solid #566c86;color:#94b0c2;background:#1a1c2c;cursor:pointer}
+.hk-btns .hk-go{color:#a7f070;border-color:#38b764}
+.hk-btns .hk-go.cur,.hk-btns div:hover{background:#16301f;border-color:#a7f070}
+@media (max-width:640px){.hk-cols{grid-template-columns:1fr;gap:4px}.hk-ports .hk-row{grid-template-columns:12px 80px 70px 1fr}.hk-ports .hk-row span:last-child{grid-column:2/5}}
+
+/* jam & cuaca: satu baris dengan koordinat di panel minimap */
+#cuJam{position:absolute;left:6px;bottom:4px;display:flex;align-items:center;gap:4px;font-size:15px;line-height:15px;color:#ffcd75}
+#cuJam canvas{width:14px;height:14px;image-rendering:pixelated}
+@media (max-width:560px){#cuJam b{display:none}#cuJam canvas{width:11px;height:11px}#cuJam{bottom:5px;gap:1px;left:4px}}
