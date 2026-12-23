@@ -1248,7 +1248,7 @@ function buildInter() {
   for (const b of W.boxes) INTER.push({ kind: 'box', ref: b, x: b.x * TS + 8, y: b.y * TS + 12, label: 'Buka' });
   for (const s of W.signs) INTER.push({ kind: 'sign', ref: s, x: s.x * TS + 8, y: s.y * TS + 12, label: 'Baca' });
   for (const k of W.kiosks) INTER.push({ kind: 'kiosk', ref: k, x: k.x * TS + 8, y: k.y * TS + 12, label: 'Simpan' });
-  for (const d of W.doors) INTER.push({ kind: 'door', ref: d, x: d.x * TS + 8, y: d.y * TS + 14, label: 'Ketuk' });
+  for (const d of W.doors) INTER.push({ kind: 'door', ref: d, x: d.x * TS + 8, y: d.y * TS + 14, label: d.label || 'Ketuk' });
   if (W === OW) {
     if (!G.flags.gateOpen) INTER.push({ kind: 'gate', x: CIT.gx * TS + 8, y: CIT.y1 * TS + 14, label: 'Periksa', r: 30 });
     else INTER.push({ kind: 'throne', x: THRONE.x * TS + 8, y: THRONE.y * TS + 12, get label() { return G.flags.bobDown ? 'Periksa' : 'Masuk'; }, r: 24 });
@@ -1294,6 +1294,7 @@ function interact() {
     chime();
   } else if (it.kind === 'crop') harvestCrop();
   else if (it.kind === 'well') canFill();
+  else if (it.kind === 'door' && EXT.emit('pintu', it.ref)) return;
   else if (it.kind === 'door' && it.ref.tukang) say('Rumah Mandor Make', 'Pintunya terkunci. Ada tulisan: "Tukang ada di samping rumah. Kalau tidak ada, berarti sedang make install di rumah orang."');
   else if (it.kind === 'door') {
     const lines = ['Terkunci. Ada tulisan: "Masuk pakai SSH key, bukan dobrakan."', 'Dari dalam terdengar: "Jangan ganggu! Lagi compile kernel!"', 'Tidak ada yang menjawab. Lampu router di jendela berkedip-kedip.', 'Ada stiker di pintu: "Password WiFi: tanya Sudo Sensei."', 'Pintunya bergetar pelan. Sepertinya ada server yang kepanasan di dalam.', 'Tertempel kertas: "Sedang update. Jangan matikan komputer."'];
@@ -3550,6 +3551,7 @@ function render() {
       b.drawImage(SPR.npc.john, Math.round(CLUE.x - 12 - cx), Math.round(CLUE.y - 28 + off - cy)); b.globalAlpha = 1;
     } });
   }
+  EXT.emit('lapis', L, b, cx, cy, lights); // benda bergerak milik sistem lain: L.push({ y, f })
   L.sort((a, c) => a.y - c.y);
   for (const e of L) e.f();
 

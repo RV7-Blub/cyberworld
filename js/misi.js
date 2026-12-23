@@ -268,6 +268,7 @@ const MISI = {
     tujuan: () => [{ t: 'boss', ulang: true, txt: 'Kalahkan mini boss mana pun' }], porsi: .2,
   },
 };
+EXT.emit('data misi'); // wilayah lain menambahkan misi dan NPC-nya di sini
 for (const id in MISI) { const M = MISI[id]; M.jenis = M.jenis || 'samping'; M.lapor = M.lapor || M.dari; if (M.jenis === 'samping') M.syarat = ['u1', ...(M.syarat || [])]; else M.syarat = M.syarat || []; }
 const MISI_UTAMA = Object.keys(MISI).filter(id => MISI[id].jenis === 'utama');
 const MISI_JENIS = { utama: ['UTAMA', C.y], samping: ['SAMPINGAN', C.c], harian: ['PAPAN BURUAN', C.lg] };

@@ -665,7 +665,7 @@ function bakeOver(W) {
 
   // d) bayangan benda & dekorasi datar
   const SHD = { tree: [21, 8, -5], deadtree: [11, 4, -3], house: [30, 7, -3], rock: [11, 4, -2], crystal: [13, 4, -2], kiosk: [11, 4, -2], pillar: [12, 4, -2], fountain: [22, 6, -2], sign: [7, 3, -2], dhole: [28, 5, -3] };
-  for (const o of W.objects) { const s = SHD[o.type]; if (s) pxEllipse(c, o.x * TS + o.fw * 8 + 2, (o.y + o.fh) * TS + s[2] + 1, s[0], s[1], 'rgba(10,10,36,.26)'); }
+  for (const o of W.objects) { const s = o.bayang || SHD[o.type]; if (s) pxEllipse(c, o.x * TS + o.fw * 8 + 2, (o.y + o.fh) * TS + s[2] + 1, s[0], s[1], 'rgba(10,10,36,.26)'); }
   for (const d of W.decos) {
     const img = SPR.deco[d.k][d.v], cc = d.k === 'lily' ? ec : c;
     if (DECO_FLAT.has(d.k)) cc.drawImage(img, Math.round(d.x - img.width / 2), d.y - img.height); else if (!DECO_CUT[d.k]) pxEllipse(c, d.x + 1, d.y - 1, Math.round(img.width * .42), 3, 'rgba(10,10,36,.24)');
@@ -858,14 +858,14 @@ function miniObj(mc, o) {
     if (o.v) return miniObj(mc, { ...o, type: 'house', v: o.v + 4 });
     mc.fillStyle = C.y; mc.fillRect(o.x * MK, o.y * MK, 12, 8); mc.fillStyle = C.lbr; mc.fillRect(o.x * MK + 1, o.y * MK + 1, 10, 6); return;
   }
-  const S = MINI_OBJ[o.type === 'spool' ? 'barrel' : o.type]; if (!S) return; // gerbang dungeon & tangga digambar sebagai ikon
+  let S = MINI_OBJ[o.type === 'spool' ? 'barrel' : o.type]; if (typeof S === 'function') S = S(o); if (!S) return; // gerbang dungeon & tangga digambar sebagai ikon
   const leaf = MINI_LEAF[(o.v || 0) % 4], roof = MINI_ROOF[(o.v || 0) % 8];
   const pal = o.type === 'house' ? { h: mShade(roof[0], .3), r: roof[0], d: roof[1], w: '#d3dae2', s: '#7d86a0', y: C.y, b: C.dbr }
     : o.type === 'tree' ? { m: leaf[0], d: leaf[1], l: leaf[2], b: C.dbr }
     : o.type === 'crystal' ? { l: C.lvio, m: C.vio, d: C.pu }
     : { k: C.k, l: C.lgr, m: C.gr, d: C.dgr, b: C.br, g: C.lg, c: C.c, w: C.w, y: C.y, o: C.o };
   if (o.type === 'fountain' || o.type === 'well') pal.b = C.lb; if (o.type === 'deadtree') pal.b = '#1f1a1c'; if (o.type === 'barrel' || o.type === 'spool' || o.type === 'sign') pal.l = C.lbr;
-  pxMap(mc, o.x * MK + S[0], o.y * MK + S[1], S[2], pal);
+  pxMap(mc, o.x * MK + S[0], o.y * MK + S[1], S[2], S[3] || pal); // S[3] = palet sendiri
 }
 function bakeMini(W) {
   const m = mkCanvas(W.w * MK, W.h * MK), mc = m.getContext('2d');
