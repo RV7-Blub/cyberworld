@@ -198,7 +198,7 @@ const TUKANG_AT = [[VIL.x - 8, VIL.y + 7], [VIL.x + 5, VIL.y + 7]];
 function tukangSpot() {
   let h = null; try { h = (JSON.parse(localStorage.getItem('cyberworld_save_v1')) || {}).home; } catch (e) { }
   if (!h || h.x == null) return TUKANG_AT[0];
-  const kebun = Object.keys(h.farm || {}).map(k => k.split(',').map(Number)); if (h.well) kebun.push(h.well);
+  const kebun = Object.keys(h.farm || {}).map(k => k.split(',').map(Number)); if (h.well) kebun.push(h.well); for (const k in h.pond || {}) kebun.push(k.split(',').map(Number));
   return TUKANG_AT.find(([x, y]) => !(h.x - 1 <= x + 3 && h.x + 3 >= x && h.y - 1 <= y + 2 && h.y + 2 >= y) && !kebun.some(([a, b]) => a >= x && a <= x + 3 && b >= y && b <= y + 2)) || TUKANG_AT[0];
 }
 const oat = (x, y) => y * OW.w + x;

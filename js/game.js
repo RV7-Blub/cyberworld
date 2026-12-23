@@ -3056,7 +3056,7 @@ function combat(dt) {
   G.lock = nl; G.lockT = (G.lockT || 0) + dt;
   // klik kiri memakai item yang dipegang. Item serang bisa ditahan, item bertahan sekali klik.
   const held = G.hot[G.sel], hg = held && GEAR[held];
-  if (hg && !G.place && G.ps.shock <= 0 && (hg.type !== 'bertahan' ? down('Mouse0') : G.press)) useGear(held);
+  if (hg && !G.place && G.ps.shock <= 0 && (hg.type !== 'bertahan' && !hg.once ? down('Mouse0') : G.press)) useGear(held);
   G.press = false;
   for (const bm of G.bombs) {
     bm.t += dt; if (bm.t < bm.dur) continue;
@@ -3227,7 +3227,7 @@ function drawHeld(b, cx, cy, bob) {
       if (g.arrow) { rot = a; px = 3; py = 7; sz = 16; if (u && k < .5) { hx -= dx * 2; hy -= dy * 2; } } // busur ditarik
       else if (u) { hy -= 1; } // ping: pinger sedikit diangkat
       break;
-    case 'farm': if (g.job === 'hoe') { hx = p.x + dx * 7 + (dy && !dx ? 7 : 0); rot = a + Math.PI / 4 + (u ? -1.4 + 2.2 * k : -.7); px = 2; py = 13; sz = 16; } else if (u) { hx += dx * 4; rot = g.job === 'water' ? (dx < 0 ? -.6 : .6) : 0; } break;
+    case 'farm': if (g.job === 'hoe' || g.job === 'dig') { hx = p.x + dx * 7 + (dy && !dx ? 7 : 0); rot = a + Math.PI / 4 + (u ? -1.4 + 2.2 * k : -.7); px = 2; py = 13; sz = 16; } else if (u) { hx += dx * 4; rot = g.job === 'water' ? (dx < 0 ? -.6 : .6) : 0; } break;
     case 'throw': if (u && k < .7) return; break; // bom sudah dilempar
     case 'shield': hx = p.x + dx * 10; hy = p.y - 9 + bob + dy * 4; sz = G.shield > 0 ? 16 : 12; break;
     case 'heal': if (u) { hx = p.x; hy = p.y - 36 - Math.sin(k * Math.PI) * 3; sz = 16; } else sz = 10; break;
