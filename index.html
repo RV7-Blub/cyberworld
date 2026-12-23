@@ -138,9 +138,21 @@
   <div class="menu">
     <button id="btnNew">MULAI BARU</button>
     <button id="btnLoad" disabled>LANJUTKAN</button>
+    <button id="btnSys">PENGATURAN &amp; DATA</button>
   </div>
   <p class="hint">ENTER untuk mulai</p>
 </div>
+
+<div id="sysMenu" hidden>
+  <div class="panel syswin" role="dialog" aria-modal="true" aria-labelledby="sysJudul">
+    <div class="shead"><b id="sysJudul"></b><span id="sysKet"></span></div>
+    <div id="sysInfo"></div>
+    <div id="sysIsi"></div>
+    <div id="sysPesan" role="status"></div>
+  </div>
+</div>
+<input type="file" id="sysFile" accept=".json,application/json" hidden>
+<div id="sysSaved"></div>
 
 <div id="flash"></div>
 <div id="cine" hidden><div class="ct"></div><div class="cs"></div></div>

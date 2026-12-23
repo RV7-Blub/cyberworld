@@ -178,14 +178,21 @@ function initMon(m) { const d = MON[m.type]; m.maxhp = Math.round((20 + m.lv * 1
 for (const m of W.mons) initMon(m);
 
 // ---------------- AUDIO ----------------
-let AC = null;
+let AC = null, SFX = null; // SFX = gain master efek suara, volumenya diatur di js/sistem.js (G.sfxVol)
+function audioCtx() {
+  if (!AC) {
+    AC = new (window.AudioContext || window.webkitAudioContext)();
+    SFX = AC.createGain(); SFX.gain.value = G.sfxVol ?? 1; SFX.connect(AC.destination);
+  }
+  return AC;
+}
 function beep(f, d = .06, type = 'square', v = .035) {
   try {
-    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    audioCtx();
     const o = AC.createOscillator(), g = AC.createGain();
     o.type = type; o.frequency.value = f; g.gain.value = v;
     g.gain.exponentialRampToValueAtTime(.0001, AC.currentTime + d);
-    o.connect(g); g.connect(AC.destination); o.start(); o.stop(AC.currentTime + d);
+    o.connect(g); g.connect(SFX); o.start(); o.stop(AC.currentTime + d);
   } catch (e) { }
 }
 const chime = () => { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => beep(f, .12, 'square', .04), i * 80)); };
@@ -262,7 +269,6 @@ function load() {
     G.playT = s.playT || 0; G.dst = s.dst || {}; G.harv = s.harv || {};
     if (applyHarv(OW)) bakeMini(OW);
     homeLoad(s.home);
-    if (hitP(G.p.x, G.p.y)) { G.p.x = VIL.x * TS + 8; G.p.y = (VIL.y + 3) * TS + 10; } // posisi di save sekarang tertutup: pindah ke alun-alun
     for (const id of s.opened || []) { const b = OW.boxes.find(b => b.id === id); if (b) b.opened = true; }
     if (!G.inv.ping) { G.inv.ping = 1; G.invOrder.unshift('ping'); }
     G.skill = s.skill || null;
@@ -280,11 +286,12 @@ function load() {
     if (G.flags.kali && !G.flags.kaliScene) whenPlay(kaliArrive, 2500); // adegan naga Kali belum pernah diputar
     if (G.flags.authorBack) spawnAuthorNPC();
     if (G.flags.bobDown) spawnVillageKali(); // naga Kali menjaga desa setelah Bob kalah
+    if (hitP(G.p.x, G.p.y)) { G.p.x = VIL.x * TS + 8; G.p.y = (VIL.y + 3) * TS + 10; } // posisi di save sekarang tertutup: pindah ke alun-alun (diperiksa setelah gerbang & NPC diatur)
     // save lama belum punya daftar item yang pernah didapat: anggap semua milik pemain sudah pernah dilihat
     G.seen = s.seen || [...Object.keys(G.inv), ...['alk', 'btc'].filter(k => G[k] > 0)];
     for (const n of Object.keys(G.inv)) if (!G.seen.includes(n)) G.seen.push(n);
     EXT.unpack(s.ext);
-  } catch (e) { }
+  } catch (e) { load.bad = true; console.warn('load', e); } // js/sistem.js mematikan autosave kalau save tidak termuat utuh
   markNew.mute = false;
 }
 
@@ -1597,7 +1604,7 @@ function useGear(n) {
       if (crit && hits) { G.shake = Math.max(G.shake, .12); floatText(p.x, p.y - 44, 'CRITICAL!', TIERS[tier].col); }
       if (s.cpuHit && hits) { G.cpu = Math.min(maxCPU(), G.cpu + s.cpuHit * hits); floatText(p.x + 10, p.y - 30, `+${s.cpuHit * hits} CPU`, C.c); }
       if (s.wave) G.shots.push({ x: ox + dx * 14, y: oy + dy * 14, vx: dx * 260, vy: dy * 260, left: 70, dmg: s.dmg * .5, col: s.col, size: 3, tool: n, wave: Math.atan2(dy, dx) });
-      beep(tier === 'mythic' ? 760 : 600, .06, 'sawtooth', .03); if (big) beep(1200, .05, 'triangle', .02); break;
+      if (!EXT.emit('slash', tier, crit && hits > 0)) { beep(tier === 'mythic' ? 760 : 600, .06, 'sawtooth', .03); if (big) beep(1200, .05, 'triangle', .02); } break;
     }
     case 'throw': { // bom dilempar ke target lock / kursor, meledak saat mendarat
       let tx, ty;
@@ -3374,7 +3381,7 @@ function drawDecos(L, lights, b, cx, cy, x0, y0, x1, y1) {
 }
 function render() {
   let cx = Math.round(G.cam.x), cy = Math.round(G.cam.y);
-  if (G.shake > 0) { cx += Math.round((Math.random() - .5) * 6); cy += Math.round((Math.random() - .5) * 6); }
+  if (G.shake > 0 && !G.noShake) { cx += Math.round((Math.random() - .5) * 6); cy += Math.round((Math.random() - .5) * 6); }
   cx = Math.max(0, Math.min(MW * TS - VW, cx)); cy = Math.max(0, Math.min(MH * TS - VH, cy));
   const b = bctx;
   b.fillStyle = '#0d0b16'; b.fillRect(0, 0, VW, VH);
