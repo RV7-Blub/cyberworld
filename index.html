@@ -33,9 +33,10 @@
   <div id="buffs"></div>
   <div id="region" class="panel"><div id="regName"></div><div id="regLv"></div></div>
   <div id="mini" class="panel"><canvas id="miniCv" width="176" height="132"></canvas><div id="coord"></div></div>
+  <div id="misiHud" class="panel" hidden></div>
   <div id="heldName"></div>
   <div id="skills" class="panel"></div>
-  <div id="help">WASD jalan · SHIFT lari · klik kiri pakai item · klik kanan / R skill · scroll / 1–0 ganti item<br>E interaksi · Q dodge · I inventory · P profile · M peta</div>
+  <div id="help">WASD jalan · SHIFT lari · klik kiri pakai item · klik kanan / R skill · scroll / 1–0 ganti item<br>E interaksi · Q dodge · I inventory · P profile · J misi · M peta</div>
 </div>
 
 <div id="newItem" class="panel"><div class="ni-h">ITEM BARU!</div><div class="ni-row"><canvas id="niCv" width="16" height="16"></canvas><div><div class="ni-n"></div><div class="ni-t"></div></div></div><div class="ni-d"></div></div>
@@ -94,6 +95,17 @@
     <div class="ibody">
       <div class="slist" id="shopList"></div>
       <div class="detail" id="shopDetail"></div>
+    </div>
+  </div>
+</div>
+
+<div id="jurnal" hidden>
+  <div class="panel invwin jurwin">
+    <div class="ihead">JURNAL MISI <span>[J] tutup · [Tab] ganti tab · panah pilih · [L] lacak · [E] aksi</span></div>
+    <div class="stabs" id="jurTabs"></div>
+    <div class="ibody">
+      <div class="slist" id="jurList"></div>
+      <div class="detail" id="jurDetail"></div>
     </div>
   </div>
 </div>

@@ -286,7 +286,7 @@ function nearRipe() { // petak siap panen terdekat dari karakter
 function harvestCrop() {
   const at = nearRipe(); if (!at) return;
   const [x, y] = at, q = plotAt(x, y), n = q.c, c = CROPS[n], k = (c.n[0] + (Math.random() * (c.n[1] - c.n[0] + 1) | 0)) * (q.f ? PUPUK[q.f].mul : 1), X = x * TS + 8, Y = y * TS + 8;
-  addItem(n, k); floatText(X, Y - 20, `+${k} ${n}`, c.col); burst(X, Y - 6, [c.col, LEAF[0][3], LEAF[0][4]], 14, 45); beep(660, .06); setTimeout(() => beep(880, .08), 70);
+  EXT.emit('panen', n, k); addItem(n, k); floatText(X, Y - 20, `+${k} ${n}`, c.col); burst(X, Y - 6, [c.col, LEAF[0][3], LEAF[0][4]], 14, 45); beep(660, .06); setTimeout(() => beep(880, .08), 70);
   q.c = null; q.g = 0; delete q.f; // tanahnya tetap gembur
 }
 

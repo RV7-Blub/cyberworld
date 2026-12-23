@@ -1276,9 +1276,10 @@ function interact() {
     n.face = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down');
     if (!EXT.emit('npc', n.id, n)) NPC_TALK[n.id]();
   } else if (it.kind === 'box') boxInteract(it.ref);
-  else if (it.kind === 'sign') say('Papan Petunjuk', it.ref.text);
+  else if (it.kind === 'sign') EXT.emit('papan', it.ref) || say('Papan Petunjuk', it.ref.text);
   else if (it.kind === 'kiosk') {
     G.hp = maxHP(); G.cpu = maxCPU(); G.flags.cp = [it.ref.x, it.ref.y + 1];
+    EXT.emit('terminal', it.ref); // sebelum save(), supaya progresnya ikut tersimpan
     const ok = save();
     say('Checkpoint Terminal', `> rsync progress ke ${it.ref.label}... ${ok ? 'OK' : 'GAGAL'}\n` + (ok ? 'Progres tersimpan. Integrity dan CPU dipulihkan.\nTitik respawn dipindah ke sini.' : 'Penyimpanan browser tidak tersedia.'));
     chime();
@@ -1304,7 +1305,7 @@ ACCESS GRANTED. Selamat datang di Kernel Citadel.` },
   else if (it.kind === 'dentr') dungeonPrompt(it.ref);
   else if (it.kind === 'dexit') leaveDungeon();
   else if (it.kind === 'home') homeDoor();
-  else if (it.kind === 'worker') workerTalk();
+  else if (it.kind === 'worker') EXT.emit('npc', 'mandor', mandorNPC()) || workerTalk();
   else if (it.kind === 'homeexit') leaveDungeon(true);
   else if (it.kind === 'bed') homeSleep();
   else if (it.kind === 'throne') thronePrompt();
@@ -2224,7 +2225,7 @@ const countList = a => Object.entries(a.reduce((o, n) => (o[n] = (o[n] || 0) + 1
 function openChest(c) {
   if (c.epic) return openEpic(c);
   if (c.opened) return;
-  c.opened = true; takeLoot(c.key);
+  c.opened = true; takeLoot(c.key); EXT.emit('chest', c);
   const D = G.dun, lv = D.lv[0] + ((Math.random() * (D.lv[1] - D.lv[0] + 1)) | 0), x = c.x * TS + 8, y = c.y * TS;
   const items = []; for (let k = Math.random() < .45 ? 2 : 1; k > 0; k--) items.push(DLOOT[(Math.random() * DLOOT.length) | 0]);
   for (const n of items) addItem(n);
@@ -2239,7 +2240,7 @@ function openEpic(c) {
   const D = G.dun, bn = MON[W.theme.boss].name;
   if (c.opened) return say('Kotak Epic', `Kotak Epic sudah kosong.\nIsinya terisi lagi dalam ${mmss(epicLeft(D.id))}, dan ${bn} akan kembali menjaganya.`);
   if (c.locked) return say('Kotak Epic', `Kotak Epic dirantai oleh ${bn}.\nKalahkan mini boss itu untuk melepas rantainya.`);
-  c.opened = true; takeLoot('epic');
+  c.opened = true; takeLoot('epic'); EXT.emit('chest', c);
   const x = c.x * TS + 8, y = c.y * TS, got = [];
   const ep = epicBox(D.theme).filter(n => !owned(n));
   if (ep.length) got.push(ep[(Math.random() * ep.length) | 0]);

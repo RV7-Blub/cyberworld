@@ -1,1 +1,38 @@
-/* CYBERWORLD - misi */
+/* CYBERWORLD - misi: jurnal [J] dan pelacak di HUD */
+#jurnal{position:fixed;inset:0;background:rgba(5,4,10,.7);display:flex;align-items:center;justify-content:center;padding:16px}
+.jurwin{width:min(860px,100%);max-height:calc(100vh - 32px);border-color:#ffcd75;display:flex;flex-direction:column}
+.jurwin .ihead{color:#ffcd75}
+.jurwin .ibody{flex-wrap:nowrap;flex:1;min-height:0}
+.jurwin .slist{flex:1 1 0;height:min(440px,calc(100vh - 150px));max-height:none;scrollbar-color:#566c86 #0d0b16}
+.jurwin .detail{flex:1.15 1 0;height:min(440px,calc(100vh - 150px));overflow-y:auto;scrollbar-color:#566c86 #0d0b16}
+.jurwin .detail .dn{line-height:1.5}
+.jurwin .srow canvas{width:30px;height:30px}
+.jurwin .srow .jj{font-size:14px;margin-top:3px}
+.jurwin .srow .jket{font-size:16px;color:#ffcd75;text-align:right;max-width:130px;line-height:1}
+.jurwin .srow.no .jket{color:#94b0c2}
+.jkosong{padding:14px 10px;color:#94b0c2;font-size:19px;line-height:1.2}
+.jsub{font-family:'Press Start 2P',monospace;font-size:8px;color:#73eff7;margin:12px 0 5px}
+.jt{display:flex;justify-content:space-between;gap:12px;font-size:19px;line-height:1.2;color:#f4f4f4}
+.jt .jn{color:#ffcd75;flex:none}
+.jt.ok,.jt.ok .jn{color:#a7f070}
+.jurwin .detail .dstat{border-top:0;margin-top:0;padding-top:0}
+.jurwin .detail .da{cursor:pointer}
+.jurwin .detail .da.info,.jurwin .detail .da.no{cursor:default}
+.jurwin .detail .da.info{color:#94b0c2}
+@media (max-width:640px){.jurwin .ibody{flex-direction:column}.jurwin .slist,.jurwin .detail{height:auto;flex:1 1 0;min-height:0}}
+
+/* pelacak: di bawah minimap, menyisakan ruang untuk jam */
+#misiHud{position:absolute;right:16px;top:236px;width:214px;padding:6px 9px 7px;background:rgba(18,14,32,.78);border-width:2px;border-color:#ffcd75;box-shadow:0 0 0 2px #1a1c2c;transition:top .25s,opacity .2s}
+#misiHud.sembunyi{opacity:0}
+#misiHud .mj{font-family:'Press Start 2P',monospace;font-size:7px;letter-spacing:1px}
+#misiHud .mn{font-size:19px;line-height:1;color:#f4f4f4;margin:4px 0 3px}
+#misiHud .mt,#misiHud .ms,#misiHud .mk{font-size:16px;line-height:1.05;color:#94b0c2;padding-left:12px;position:relative;margin-top:2px}
+#misiHud .mt::before{content:'';position:absolute;left:1px;top:5px;width:6px;height:6px;background:#1a1c2c;outline:1px solid #566c86}
+#misiHud .mt.ok{color:#a7f070}
+#misiHud .mt.ok::before{background:#a7f070;outline-color:#38b764}
+#misiHud .ms{color:#ffcd75}
+#misiHud .ms::before{content:'▶';position:absolute;left:0;top:1px;font-size:11px}
+#misiHud .mk{padding-left:0}
+/* John di party punya misi baru / siap dilaporkan */
+#party.misi::after{content:'!';font-family:'Press Start 2P',monospace;font-size:11px;color:#1a1c2c;background:#ffcd75;padding:3px 3px 2px 5px;animation:blink 1.2s steps(2) infinite}
+@media (max-width:560px){#misiHud{top:150px;right:8px;width:150px}}
