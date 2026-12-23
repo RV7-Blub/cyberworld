@@ -12,7 +12,7 @@ const CU_SKY = [[0, 92, 108, 182, 1], [3.5, 92, 108, 182, 1], [4.5, 160, 146, 19
 const CU_KIND = ['hujan', 'kabut', 'badai', 'angin'];
 const CU_NAME = { cerah: 'Cerah', hujan: 'Hujan', kabut: 'Kabut', badai: 'Badai data', angin: 'Berangin' };
 // peluang cuaca per region (urutan REGIONS). Hash Caverns ada di dalam gua, jadi tidak ada hujan.
-const CU_ODDS = [{ cerah: 62, hujan: 28, angin: 10 }, { cerah: 35, angin: 38, hujan: 27 }, { cerah: 100 }, { cerah: 20, kabut: 52, hujan: 28 }, { cerah: 45, badai: 55 }];
+const CU_ODDS = [{ cerah: 62, hujan: 28, angin: 10 }, { cerah: 35, angin: 38, hujan: 27 }, { cerah: 100 }, { cerah: 20, kabut: 52, hujan: 28 }, { cerah: 45, badai: 55 }, { cerah: 62, angin: 22, hujan: 16 }, { cerah: 58, hujan: 27, angin: 15 }];
 const CU_TINT = { hujan: [.8, .85, .94], kabut: [.93, .97, .95], badai: [.88, .8, .92], angin: [1, .98, .94] };
 const cuCalm = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
 const CU = { r: [], a: { hujan: 0, kabut: 0, badai: 0, angin: 0 }, tip: false, bolt: 0, boltT: 14, gl: 0, glT: 3, farmT: 0, hud: '', cv: null, lm: null, win: new Map() };

@@ -5,8 +5,9 @@
 //  objek (pohon, rumah, kristal), NPC, monster, dan Locked Box.
 // ============================================================
 
-// MW / MH = ukuran peta yang sedang aktif (overworld 180x140, dungeon lebih kecil). Ditukar saat masuk/keluar dungeon.
-const OW_W = 180, OW_H = 140, TS = 16;
+// MW / MH = ukuran peta yang sedang aktif (overworld 180x220, dungeon lebih kecil). Ditukar saat masuk/keluar dungeon.
+const OW_W = 180, OW_H = 220, TS = 16;
+const OW_H0 = 140; // tinggi peta utara (asli). Baris 140 ke bawah = Wilayah Selatan (js/selatan.js); koordinat dan isi peta utara tidak berubah
 let MW = OW_W, MH = OW_H;
 const T = {
   GRASS_V: 0, PATH_V: 1, PLAZA: 2, GRASS_P: 3, TALL: 4, FLOWER: 5, DIRT: 6, STREAM: 7, BRIDGE: 8,
@@ -28,6 +29,8 @@ const REGIONS = [
   { name: 'Hash Caverns', lv: 'Lv 12–18', dark: .5, col: '#d4a8ff', sub: 'Gua kristal hash yang gelap.' },
   { name: 'SQL Swamp', lv: 'Lv 18–25', dark: .32, col: '#9fd8c8', sub: 'Rawa tabel database yang bocor.' },
   { name: 'Kernel Citadel', lv: 'Lv 30+', dark: .45, col: '#ef7d57', sub: 'Benteng terakhir. Hanya Root berlencana Kali yang boleh masuk.' },
+  { name: 'Kerajaan Cipher', lv: 'Kota damai', dark: 0, col: '#ffd76a', sub: 'Ibu kota enkripsi. Rahasia dijaga matematika, bukan gembok.' },
+  { name: 'Kampung Open Source', lv: 'Kota damai', dark: 0, col: '#f2a0b8', sub: 'Semua resep, alat, dan kode dibagikan di sini.' },
 ];
 const VIL = { x: 90, y: 108, r: 13 };
 const CIT = { x0: 62, x1: 118, y0: 4, y1: 30, gx: 90 };
@@ -108,7 +111,7 @@ function fbm(x, y, s) { return vnoise(x, y, s) * .6 + vnoise(x * 2, y * 2, s + 7
 const idx = (x, y) => y * MW + x;
 const inb = (x, y) => x >= 0 && y >= 0 && x < MW && y < MH;
 
-function genWorld() {
+function genUtara() { // peta utara, dipanggil genWorld() di js/selatan.js dengan MH = OW_H0
   const N = MW * MH;
   const tile = new Uint8Array(N), reg = new Uint8Array(N), solid = new Uint8Array(N), pathM = new Uint8Array(N), occ = new Uint8Array(N);
   const rnd = rng(7331);

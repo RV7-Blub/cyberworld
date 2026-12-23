@@ -156,7 +156,7 @@ function musTema() {
   if (G.bossM && !G.bossM.dead) return 'mini';
   if (W.home) return 'desa';
   if (G.dun) return 'dun' + Math.max(1, Math.min(4, W.theme.region));
-  return ['desa', 'padang', 'gua', 'rawa', 'citadel'][G.region]; // region -1 (baru keluar dungeon): tunggu
+  return ['desa', 'padang', 'gua', 'rawa', 'citadel', MUS_LAGU.kerajaan ? 'kerajaan' : 'desa', MUS_LAGU.kampung ? 'kampung' : 'desa'][G.region]; // region -1 (baru keluar dungeon): tunggu
 }
 function musGanti(id) {
   const now = AC.currentTime;

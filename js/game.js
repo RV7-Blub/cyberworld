@@ -5,7 +5,7 @@
 //  skill tools, inventory, party John the Ripper + clue, Locked Box.
 // ============================================================
 
-buildSprites(); homeSprites(); farmSprites(); warmFx();
+buildSprites(); homeSprites(); farmSprites(); kampungSprites(); kerajaanSprites(); warmFx();
 buildTiles();
 let W = genWorld(); // dunia aktif: overworld, dungeon, atau rumah yang sedang dimasuki
 homeSetup(W);
@@ -552,6 +552,8 @@ function johnTip() {
     ['Di gua ini gelap. Rootkit Shade baru terlihat kalau dekat... atau kalau kena Bom Logika.', 'Box di sini berkunci hash. Itu wilayahku, tapi kamu harus Lv 10 dulu.'],
     ['Jalan papan di rawa ini aman. Airnya tidak bisa dilewati.', 'Phish Frog suka memancing. Jangan biarkan dia terlalu dekat.'],
     ['Kernel Citadel. Kalau kamu sudah sampai sini, aku bangga padamu.'],
+    ['Kerajaan Cipher. Di sini semua pesan dienkripsi, bahkan daftar belanja.', 'Kota ini aman. Malware tidak punya kunci untuk masuk ke dalam temboknya.'],
+    ['Kampung Open Source. Semua orang boleh membaca kodenya, jadi bug cepat ketahuan.', 'Kampung ini aman. Ambil napas dulu sebelum balik bertarung.'],
   ][r];
   johnClue(tips[(G.t * 10 | 0) % tips.length]);
 }
@@ -1978,7 +1980,7 @@ function dropBox(m) {
   const ok = (x, y) => inb(x, y) && !W.solid[idx(x, y)] && !(W === OW && (inYard(x, y) || plotAt(x, y))) && !near(x, y, G.p) && !near(x, y, JF);
   if (!ok(tx, ty)) { let f = false; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) if (ok(tx + a, ty + b)) { tx += a; ty += b; f = true; break; } if (!f) return; }
   const reg = W.reg[idx(tx, ty)];
-  const locks = [['password'], ['password', 'port', 'password'], ['hash'], ['db', 'password'], ['hash', 'db']][reg];
+  const locks = [['password'], ['password', 'port', 'password'], ['hash'], ['db', 'password'], ['hash', 'db'], ['password', 'hash'], ['password', 'port']][reg];
   const b = { id: 10000 + W.boxes.length, x: tx, y: ty, lock: locks[(Math.random() * locks.length) | 0], lv: m.lv, opened: false, drop: true, code: (0x1000 + (Math.random() * 0xEFFF | 0)).toString(16) };
   W.boxes.push(b); W.solid[idx(tx, ty)] = 1; W.occ[idx(tx, ty)] = 1;
   INTER.push({ kind: 'box', ref: b, x: tx * TS + 8, y: ty * TS + 12, label: 'Buka' });
@@ -3203,6 +3205,8 @@ const PART_DEF = [
   { col: [C.lvio, C.vio, C.c], n: 10, vy: -2, life: 1.6, blink: true },
   { col: ['#6b8250', '#9fd8c8'], n: 8, vy: -6, life: 2.4, fog: true },
   { col: [C.o, C.y, C.r], n: 14, vy: -16, life: 2 },
+  { col: [C.y, '#ffe6a8'], n: 6, vy: -5, life: 2.8, blink: true },
+  { col: [C.lg, '#f2a0b8', C.y], n: 6, vy: -4, life: 3, blink: true },
 ];
 function updParticles(dt) {
   const def = PART_DEF[G.dun ? W.theme.region : Math.max(0, G.region)];
@@ -3427,16 +3431,17 @@ function render() {
   const hid = hiddenBodies();
   for (const o of W.objects) {
     const bx = o.x * TS + o.fw * 8, by = (o.y + o.fh) * TS;
-    if (!inView(bx, by, 64)) continue;
+    if (!inView(bx, by, o.luas || 64)) continue; // o.luas = batas layar untuk bangunan besar
     if (isCut(o)) { pushStub(L, b, o, bx, by, cx, cy); continue; }
     if (o.type === 'home') fadeTree(o, bx, by - 38, 30, 32, by, hid);
+    if (o.pudar) fadeTree(o, bx, by - o.pudar[0], o.pudar[1], o.pudar[2], by, hid); // [tinggi pusat, rx, ry]
     if (o.type === 'tree') { pushTree(L, b, o, bx, by, cx, cy, hid); continue; }
     if (o.type === 'deadtree') fadeTree(o, bx, by - 30, 17, 20, by, hid);
     if (o.type === 'dhole') {
       fadeTree(o, bx, by - 36, 26, 28, by, hid);
       if (Math.random() < .12) addPart({ x: bx + (Math.random() - .5) * 20, y: by - 8 - Math.random() * 20, vx: (Math.random() - .5) * 6, vy: -14 - Math.random() * 10, life: 1.1, col: DRAMP[o.v][2 + (Math.random() * 3 | 0)], blink: true });
     }
-    const img = o.type === 'dhole' ? SPR.gate[o.v][Math.floor(G.t * 8) % 6] : o.type === 'torch' ? SPR.torch[W.theme ? W.arena ? 1 : W.dun.theme : o.v][Math.floor(G.t * 8 + o.x) & 3] : SPR.obj[o.type][(o.type === 'fountain' || o.type === 'stairup' ? Math.floor(G.t * 7) : o.v) % SPR.obj[o.type].length];
+    const img = o.type === 'dhole' ? SPR.gate[o.v][Math.floor(G.t * 8) % 6] : o.type === 'torch' ? SPR.torch[W.theme ? W.arena ? 1 : W.dun.theme : o.v][Math.floor(G.t * 8 + o.x) & 3] : SPR.obj[o.type][(o.type === 'fountain' || o.type === 'stairup' ? Math.floor(G.t * 7) : o.anim ? Math.floor(G.t * o.anim) : o.v) % SPR.obj[o.type].length];
     if (o.type === 'dhole') lights.push([bx, by - 30, DTHEME[o.v].light], [bx, by - 30, 'big']);
     if (o.fade > .01) { L.push({ y: by, f: () => { b.globalAlpha = 1 - .5 * o.fade; b.drawImage(img, Math.round(bx - img.width / 2 - cx), Math.round(by - img.height - cy)); b.globalAlpha = 1; } }); continue; }
     const shk = o.shk > G.t ? Math.round(Math.sin((o.shk - G.t) * 60) * 1.5) : 0;

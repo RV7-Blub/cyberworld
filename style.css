@@ -331,3 +331,6 @@ body.dragging,body.dragging *{cursor:grabbing!important}
 /* sinematik boss: HUD memudar supaya letterbox & kartu nama terlihat */
 #hud{transition:opacity .35s}
 body.cine #hud{opacity:0;pointer-events:none}
+
+/* peta dunia lebih tinggi daripada lebar: legenda di samping peta kalau layarnya cukup lebar */
+@media (min-width:760px){.mapwrap{display:grid!important;grid-template-columns:auto 230px;column-gap:14px;align-items:start}.mapwrap .maphead{grid-column:1/-1}#bigCv{max-height:calc(100vh - 110px)}.mapwrap .legend{flex-direction:column;align-items:flex-start;margin:0;max-width:none}}
