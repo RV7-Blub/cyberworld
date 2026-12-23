@@ -5,7 +5,7 @@
 //  skill tools, inventory, party John the Ripper + clue, Locked Box.
 // ============================================================
 
-buildSprites(); homeSprites(); warmFx();
+buildSprites(); homeSprites(); farmSprites(); warmFx();
 buildTiles();
 let W = genWorld(); // dunia aktif: overworld, dungeon, atau rumah yang sedang dimasuki
 homeSetup(W);
@@ -112,7 +112,7 @@ const SHOP = {
   ],
 };
 const owned = n => G.inv[n] > 0 || G.johnWeapon === n;
-const buyOnce = n => (!!GEAR[n] && GEAR[n].kind !== 'heal') || !!ARMOR[n];
+const buyOnce = n => (!!GEAR[n] && GEAR[n].kind !== 'heal' && !GEAR[n].stack) || !!ARMOR[n];
 // ---------------- PERLENGKAPAN (armor + shield) ----------------
 // Slot di inventory: helm, badan, celana, shield. Armor mengurangi damage yang masuk.
 // Shield bekerja otomatis: memblok penuh satu serangan, lalu menunggu cooldown.
@@ -294,11 +294,11 @@ function buildHotbar() {
     const n = G.hot[i], g = n && GEAR[n], d = document.createElement('div');
     d.className = 'sk ' + (g ? (g.type === 'serang' ? 'atk' : 'def') : 'empty') + (i === G.sel ? ' held' : '') + (g && !hasGear(n) ? ' none' : '');
     if (g) {
-      d.dataset.item = n; d.title = n + ' (' + (g.type === 'serang' ? 'serang' : 'bertahan') + ')';
+      d.dataset.item = n; d.title = n + ' (' + g.type + ')';
       const c = mkCanvas(16, 16); c.getContext('2d').drawImage(SPR.item[g.icon], 0, 0); d.appendChild(c);
     }
     d.insertAdjacentHTML('beforeend', `<span class="key">${(i + 1) % 10}</span>` +
-      (g ? `<span class="cnt">${g.kind === 'heal' ? 'x' + (G.inv[n] || 0) : g.cpu ? g.cpu : ''}</span><i class="cd" style="height:0"></i>` : '') +
+      (g ? `<span class="cnt">${g.kind === 'heal' || g.stack ? 'x' + (G.inv[n] || 0) : g.job === 'water' ? canLeft() : g.cpu ? g.cpu : ''}</span><i class="cd" style="height:0"></i>` : '') +
       (g && g.tier && g.tier !== 'common' ? `<b class="tbar t-${g.tier}"></b>` : ''));
     d.onclick = () => { if (G.mode === 'play') selectSlot(i); };
     el.appendChild(d);
@@ -947,7 +947,7 @@ addEventListener('pointerup', e => {
     else { beep(140, .08); toast(`${n} tidak cocok di slot ${EQ_NAME[t.eq]}`, ARMOR[n] ? `Item ini untuk slot ${EQ_NAME[ARMOR[n].slot]}.` : 'Slot perlengkapan hanya untuk armor dan shield.', 1800); }
   } else if (String(from).startsWith('eq:')) { if (!(t && t.eq)) unequipArmor(from.slice(3)); } // diseret keluar dari slot perlengkapan
   else if (t && t.slot !== undefined) {
-    if (!GEAR[n]) { beep(140, .08); toast(`${n} tidak bisa dipasang`, 'Hotbar hanya untuk item serang dan bertahan.', 1800); }
+    if (!GEAR[n]) { beep(140, .08); toast(`${n} tidak bisa dipasang`, 'Hotbar hanya untuk item serang, bertahan, dan alat.', 1800); }
     else if (from >= 0) { // tukar antarslot hotbar
       if (from !== t.slot) { const o = G.hot[t.slot]; G.hot[t.slot] = n; G.hot[from] = o; buildHotbar(); beep(900, .04); toast(`${n} → slot ${(t.slot + 1) % 10}`, o ? `${o} pindah ke slot ${(from + 1) % 10}.` : '', 1500); }
     } else equip(n, t.slot);
@@ -999,7 +999,7 @@ function invKey(code) {
 // ---------------- SHOP (Proxy si Pedagang) ----------------
 const SHOPS = {
   proxy: { title: 'SHOP · PROXY SI PEDAGANG', who: 'Proxy', cat: SHOP, tabs: [['buy', 'BELI'], ['sell', 'JUAL'], ['swap', 'TUKAR KOIN']] },
-  mandor: { title: 'BENGKEL · MANDOR MAKE', who: 'Mandor Make', cat: MANDOR_SHOP, tabs: [['buy', 'BELI'], ['sell', 'JUAL'], ['build', 'BANGUN']] },
+  mandor: { title: 'BENGKEL · MANDOR MAKE', who: 'Mandor Make', cat: MANDOR_SHOP, tabs: [['buy', 'BELI'], ['sell', 'JUAL'], ['farm', 'TANI'], ['build', 'BANGUN']] },
 };
 let shopNow = SHOPS.proxy;
 function openShop(id = 'proxy') {
@@ -1023,7 +1023,7 @@ function shopBlock(tab, e) {
 // bulk [X]: beli sampai 10 sekaligus / jual semua
 const bulkQty = (tab, e) => tab === 'sell' ? G.inv[e.item] || 0 : tab === 'buy' && !buyOnce(e.item) ? Math.min(10, Math.floor(G[e.cur] / e.price)) : 0;
 function shopAct(bulk) {
-  const tab = G.shopTab, e = shopNow.cat[tab][G.shopSel]; if (!e) return;
+  const tab = G.shopTab === 'farm' ? 'buy' : G.shopTab, e = shopNow.cat[G.shopTab][G.shopSel]; if (!e) return; // tab TANI = tab beli
   const why = shopBlock(tab, e);
   if (why) { toast(why, tab === 'buy' && why === 'Saldo kurang' ? `Butuh ${priceTxt(e.price, e.cur)}.` : '', 1500); beep(140, .08); return; }
   const n = bulk ? Math.max(1, bulkQty(tab, e)) : 1, nx = n > 1 ? ` x${n}` : '';
@@ -1042,7 +1042,7 @@ function shopAct(bulk) {
   chime(); renderShop();
 }
 function renderShop() {
-  const tab = G.shopTab, list = shopNow.cat[tab];
+  const tab = G.shopTab === 'farm' ? 'buy' : G.shopTab, list = shopNow.cat[G.shopTab]; // tab TANI = tab beli
   if (G.shopSel >= list.length) G.shopSel = list.length - 1;
   // saldo
   const w = $('shopWallet'); w.innerHTML = '';
@@ -1050,7 +1050,7 @@ function renderShop() {
   // tab
   const tb = $('shopTabs'); tb.innerHTML = '';
   for (const [k, l] of shopNow.tabs) {
-    const b = document.createElement('button'); b.textContent = l; if (k === tab) b.className = 'on';
+    const b = document.createElement('button'); b.textContent = l; if (k === G.shopTab) b.className = 'on';
     b.onclick = () => { G.shopTab = k; G.shopSel = 0; renderShop(); beep(700, .02); }; tb.appendChild(b);
   }
   // daftar
@@ -1191,7 +1191,7 @@ const NPC_TALK = {
       'Utara desa ada Packet Plains. Di ujung jalannya berdiri Kernel Citadel, tapi gerbangnya hanya terbuka untuk Root.',
       'Barat itu Hash Caverns, gelap dan penuh kristal hash. Timur itu SQL Swamp. Keduanya bukan tempat untuk pemula.',
       'Ingat: brute force itu bising. Di dunia nyata, IDS akan menangkapmu kalau kamu mencoba terlalu banyak password.',
-      'Di tenggara desa ada Mandor Make. Kumpulkan kayu dan batu, lalu dia membangunkanmu rumah di lokasi pilihanmu.',
+      'Mandor Make tinggal di barat daya desa. Kumpulkan kayu dan batu, lalu dia membangunkanmu rumah di lokasi pilihanmu.',
       'Cari Checkpoint Terminal (layar hijau) untuk menyimpan progres. Kalau kamu crash, kamu bangun di sana.',
     ];
     say('Sudo Sensei', tips[(G.flags.tip = ((G.flags.tip || 0) + 1)) % tips.length]);
@@ -1241,6 +1241,7 @@ function buildInter() {
     if (!G.flags.gateOpen) INTER.push({ kind: 'gate', x: CIT.gx * TS + 8, y: CIT.y1 * TS + 14, label: 'Periksa', r: 30 });
     else INTER.push({ kind: 'throne', x: THRONE.x * TS + 8, y: THRONE.y * TS + 12, get label() { return G.flags.bobDown ? 'Periksa' : 'Masuk'; }, r: 24 });
     if (OW.homeObj) INTER.push({ kind: 'home', x: HOME.x * TS + 24, y: (HOME.y + 2) * TS - 2, get label() { return G.home.job === 'build' ? 'Periksa' : 'Masuk'; }, r: 24 });
+    farmInter();
     if (TK) INTER.push({ kind: 'worker', get x() { return TK.x; }, get y() { return TK.y; }, label: 'Bicara' });
     for (const D of W.dungeons) INTER.push({ kind: 'dentr', ref: D, x: D.x * TS + 8, y: D.y * TS + 12, label: 'Turun' });
   } else if (W.home) homeInter();
@@ -1278,7 +1279,10 @@ function interact() {
     const ok = save();
     say('Checkpoint Terminal', `> rsync progress ke ${it.ref.label}... ${ok ? 'OK' : 'GAGAL'}\n` + (ok ? 'Progres tersimpan. Integrity dan CPU dipulihkan.\nTitik respawn dipindah ke sini.' : 'Penyimpanan browser tidak tersedia.'));
     chime();
-  } else if (it.kind === 'door') {
+  } else if (it.kind === 'crop') harvestCrop();
+  else if (it.kind === 'well') canFill();
+  else if (it.kind === 'door' && it.ref.tukang) say('Rumah Mandor Make', 'Pintunya terkunci. Ada tulisan: "Tukang ada di samping rumah. Kalau tidak ada, berarti sedang make install di rumah orang."');
+  else if (it.kind === 'door') {
     const lines = ['Terkunci. Ada tulisan: "Masuk pakai SSH key, bukan dobrakan."', 'Dari dalam terdengar: "Jangan ganggu! Lagi compile kernel!"', 'Tidak ada yang menjawab. Lampu router di jendela berkedip-kedip.', 'Ada stiker di pintu: "Password WiFi: tanya Sudo Sensei."', 'Pintunya bergetar pelan. Sepertinya ada server yang kepanasan di dalam.', 'Tertempel kertas: "Sedang update. Jangan matikan komputer."'];
     say('Rumah Warga', lines[it.ref.k % lines.length]);
   } else if (it.kind === 'gate') {
@@ -1353,7 +1357,7 @@ function openBoxReward(b) {
   if (b.dkey) takeLoot(b.dkey); // Locked Box dungeon ikut terisi lagi setelah 15 menit
   const exp = b.tut ? 60 : 12 + b.lv * 4;
   let item = b.tut ? 'rockyou.txt' : LOOT[(b.id * 7 + (b.drop ? 3 : 0)) % LOOT.length];
-  if (GEAR[item] && GEAR[item].kind !== 'heal' && owned(item)) item = 'Patch Kit'; // senjata yang sudah dimiliki diganti
+  if (GEAR[item] && buyOnce(item) && owned(item)) item = 'Patch Kit'; // senjata yang sudah dimiliki diganti
 
   addItem(item);
   if (!b.tut && b.lv >= SWORD_DROP.boxLv && Math.random() < SWORD_DROP.boxChance) { const rs = pickNew(SWORD_DROP.rare); if (rs) swordFound(rs, 'Locked Box'); }
@@ -1480,7 +1484,7 @@ const GEAR = {
   'Pedang Kernel Panic': { icon: 'swordPanic', type: 'serang', tier: 'epic', sword: true, cpu: 9, cd: .5, kind: 'slash', dmg: 3.3, rad: 36, col: C.o, crit: .15, wave: true, pas: 'burn', region: 4 },
   'Pedang Zettabyte': { icon: 'swordZ', type: 'serang', tier: 'mythic', sword: true, cpu: 10, cd: .45, kind: 'slash', dmg: 4, rad: 40, col: C.y, crit: .2, wave: true, cpuHit: 3, pas: 'overflow' },
   'Pedang /dev/null': { icon: 'swordNull', type: 'serang', tier: 'mythic', sword: true, cpu: 10, cd: .48, kind: 'slash', dmg: 4.2, rad: 38, col: C.vio, crit: .15, wave: true, pas: 'null' },
-  ...MAT_GEAR,
+  ...MAT_GEAR, ...FARM_GEAR,
   'Panah Paket': { icon: 'bow', type: 'serang', tier: 'common', bow: true, cpu: 8, cd: 1.1, kind: 'proj', dmg: 2.2, spd: 330, range: 210, col: C.y, size: 2, arrow: true },
   'Busur Megabit': { icon: 'bowM', type: 'serang', tier: 'rare', bow: true, cpu: 9, cd: .9, kind: 'proj', dmg: 2.8, spd: 370, range: 230, col: C.lb, size: 2, arrow: true, crit: .1 },
   'Busur Gigabit': { icon: 'bowG', type: 'serang', tier: 'epic', bow: true, cpu: 11, cd: .8, kind: 'proj', dmg: 3.4, spd: 400, range: 250, col: C.lvio, size: 2, arrow: true, crit: .15, pierce: 2 },
@@ -1496,7 +1500,7 @@ const ARROW_LOOK = {
   epic: { shaft: C.lvio, head: C.w, fl: C.pu, trail: C.vio, light: 'vio' },
   mythic: { shaft: C.y, head: C.w, fl: C.r, trail: C.o, light: 'yel' },
 };
-const USE_DUR = { proj: .15, slash: .22, throw: .3, shield: .3, heal: .45 };
+const USE_DUR = { proj: .15, slash: .22, throw: .3, shield: .3, heal: .45, farm: .28 };
 const hasGear = n => !!n && (n === 'ping' || G.inv[n] > 0);
 // Hotbar ala Minecraft: 10 slot yang diatur pemain dari inventory, satu slot dipegang (G.sel).
 function equip(name, slot) {
@@ -1511,7 +1515,7 @@ function selectSlot(i) {
   if (i === G.sel) return;
   G.sel = i; buildHotbar(); beep(820, .02, 'square', .02);
   const n = G.hot[i], el = $('heldName');
-  el.textContent = n ? n + (GEAR[n].type === 'serang' ? '  ·  serang' : '  ·  bertahan') : '(slot kosong)';
+  el.textContent = n ? n + '  ·  ' + GEAR[n].type : '(slot kosong)';
   el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
   clearTimeout(selectSlot.t); selectSlot.t = setTimeout(() => el.classList.remove('show'), 1400);
 }
@@ -1551,6 +1555,7 @@ function useGear(n) {
   const s = GEAR[n]; if (!s || (G.cds[n] || 0) > 0) return;
   if (!hasGear(n)) { toast(`${n} habis`, 'Cari lagi dari box atau monster.', 1200); G.cds[n] = .8; return; }
   if (G.cpu < s.cpu) { toast('CPU tidak cukup', 'Tunggu CPU terisi, atau pakai ransum CPU [I].', 1500); beep(120, .1); return; }
+  if (s.kind === 'farm') { farmUse(n, s); updateBars(); return; }
   const p = G.p;
   if (s.kind === 'heal') {
     if (ITEMS[n].use()) { G.inv[n]--; G.cds[n] = s.cd; p.use = { n, t: 0, dur: USE_DUR.heal }; addFx({ k: 'cast', p, col: C.lg, dur: .7 }); chime(); buildHotbar(); }
@@ -1955,7 +1960,7 @@ function killMon(m) {
 function dropBox(m) {
   let tx = Math.floor(m.x / TS), ty = Math.floor((m.y - 4) / TS);
   const near = (x, y, e) => e && Math.hypot(x * TS + 8 - e.x, y * TS + 12 - e.y) <= 12;
-  const ok = (x, y) => inb(x, y) && !W.solid[idx(x, y)] && !(W === OW && inYard(x, y)) && !near(x, y, G.p) && !near(x, y, JF);
+  const ok = (x, y) => inb(x, y) && !W.solid[idx(x, y)] && !(W === OW && (inYard(x, y) || plotAt(x, y))) && !near(x, y, G.p) && !near(x, y, JF);
   if (!ok(tx, ty)) { let f = false; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) if (ok(tx + a, ty + b)) { tx += a; ty += b; f = true; break; } if (!f) return; }
   const reg = W.reg[idx(tx, ty)];
   const locks = [['password'], ['password', 'port', 'password'], ['hash'], ['db', 'password'], ['hash', 'db']][reg];
@@ -3051,7 +3056,7 @@ function combat(dt) {
   G.lock = nl; G.lockT = (G.lockT || 0) + dt;
   // klik kiri memakai item yang dipegang. Item serang bisa ditahan, item bertahan sekali klik.
   const held = G.hot[G.sel], hg = held && GEAR[held];
-  if (hg && !G.place && G.ps.shock <= 0 && (hg.type === 'serang' ? down('Mouse0') : G.press)) useGear(held);
+  if (hg && !G.place && G.ps.shock <= 0 && (hg.type !== 'bertahan' ? down('Mouse0') : G.press)) useGear(held);
   G.press = false;
   for (const bm of G.bombs) {
     bm.t += dt; if (bm.t < bm.dur) continue;
@@ -3196,7 +3201,7 @@ function update(dt) {
   else if (G.mode === 'dialog') updDialog(dt);
   else if (G.mode === 'clue') updClue(dt);
   else if (G.mode === 'crash') { G.crashT -= dt; if (G.crashT <= 0) respawnPlayer(); }
-  if (G.mode !== 'title') { updParticles(dt); updateBars(); }
+  if (G.mode !== 'title') { updFarm(dt); updParticles(dt); updateBars(); }
   if (G.shake > 0) G.shake -= dt;
   if (G.bars > 0) G.bars -= dt;
   G.zk += (G.zt - G.zk) * Math.min(1, dt * 4);
@@ -3222,6 +3227,7 @@ function drawHeld(b, cx, cy, bob) {
       if (g.arrow) { rot = a; px = 3; py = 7; sz = 16; if (u && k < .5) { hx -= dx * 2; hy -= dy * 2; } } // busur ditarik
       else if (u) { hy -= 1; } // ping: pinger sedikit diangkat
       break;
+    case 'farm': if (g.job === 'hoe') { hx = p.x + dx * 7 + (dy && !dx ? 7 : 0); rot = a + Math.PI / 4 + (u ? -1.4 + 2.2 * k : -.7); px = 2; py = 13; sz = 16; } else if (u) { hx += dx * 4; rot = g.job === 'water' ? (dx < 0 ? -.6 : .6) : 0; } break;
     case 'throw': if (u && k < .7) return; break; // bom sudah dilempar
     case 'shield': hx = p.x + dx * 10; hy = p.y - 9 + bob + dy * 4; sz = G.shield > 0 ? 16 : 12; break;
     case 'heal': if (u) { hx = p.x; hy = p.y - 36 - Math.sin(k * Math.PI) * 3; sz = 16; } else sz = 10; break;
@@ -3434,7 +3440,7 @@ function render() {
     L.push({ y, f: () => { shadow(x - cx, y - 2 - cy, 14); b.drawImage(img, x - 10 - cx, y - 18 + hop - cy); } });
     if (!bx.opened) lights.push([x, y - 8, 'yel']);
   }
-  drawFxGround(b, cx, cy); drawWorker(L, b, cx, cy);
+  drawFarm(L, b, cx, cy); drawFxGround(b, cx, cy); drawWorker(L, b, cx, cy);
   for (const n of W.npcs) {
     if (n.gone) continue;
     const x = n.x * TS + 8, y = (n.y + 1) * TS - 2; if (!inView(x, y)) continue;
@@ -3605,7 +3611,7 @@ function drawLabels(cx, cy) {
     sctx.fillStyle = C.k; sctx.fillRect(x - 3, y - 3, w + 6, 14); sctx.fillStyle = '#3a1020'; sctx.fillRect(x, y, w, 8);
     sctx.fillStyle = bm.raged ? C.o : C.r; sctx.fillRect(x, y, w * f, 8); sctx.fillStyle = 'rgba(255,255,255,.3)'; sctx.fillRect(x, y, w * f, 2);
   }
-  drawPlaceText(cx, cy);
+  drawPlaceText(cx, cy); drawFarmText(cx, cy);
   if (G.mode !== 'play' || G.place) return;
   const it = nearestInter();
   if (it) {

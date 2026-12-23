@@ -100,6 +100,18 @@ function homeSprites() {
     }),
   ];
 
+  // rumah tukang di pemukiman: bengkel kayu beratap oranye dengan papan nama palu
+  SPR.obj.house[5] = art(64, 68, A => {
+    A.box(46, 6, 8, 16, STONE); A.box(45, 4, 10, 4, STONE);
+    A.box(8, 34, 48, 32, PLANK); for (let y = 39; y < 62; y += 5) { A.on(8, y, 48, 1, PLANK[1]); A.on(8, y + 1, 48, 1, PLANK[3]); }
+    A.box(6, 61, 52, 6, STONE); A.on(8, 38, 48, 3, PLANK[0]);
+    const roof = ramp5(C.o); A.poly([[1, 39], [12, 11], [52, 11], [63, 39]], roof);
+    for (let y = 14, k = 0; y < 38; y += 5, k++) for (let x = 1; x < 63; x++) { const q = (x + k * 3) % 6; A.on(x, y + (q ? 1 : 0), 1, 1, q ? roof[1] : roof[4]); if (!q) A.on(x, y + 2, 1, 3, roof[1]); }
+    A.box(11, 8, 42, 4, roof); A.on(1, 38, 62, 1, roof[0]);
+    A.box(23, 20, 18, 13, RP.wood); A.p(31, 22, 2, 9, C.lbr); A.p(27, 22, 10, 3, C.lgr); A.p(27, 22, 10, 1, C.w);
+    door(A, 26, 46, 12, 20); win(A, 11, 45, 10, 10, '#ffb85a'); win(A, 43, 45, 10, 10, '#ffb85a');
+  });
+
   // ---- perabot ----
   const bed = rp => art(26, 40, A => { A.box(2, 1, 22, 9, PLANK); A.box(2, 8, 22, 29, PLANK); A.box(4, 8, 18, 27, ['#7a86a0', '#a8b8cc', '#d8e4ec', '#f4f4f4', '#ffffff']); A.box(6, 9, 14, 7, ['#94b0c2', '#c8d6e0', '#f4f4f4', '#ffffff', '#ffffff']); A.box(3, 18, 20, 17, rp); A.on(3, 18, 20, 3, rp[4]); A.box(2, 35, 22, 4, PLANK); });
   SPR.obj.h_bed = [bed(ramp5(C.g)), bed(ramp5(C.r)), bed(ramp5(C.vio))];
@@ -180,7 +192,15 @@ function cutFiber(d) { if ((d.k === 'reed' || d.k === 'sreed' || d.k === 'tall')
 // G.home: { lv, x, y, job, until, clr, tk }. (x, y) = pojok kiri atas rumah, null = belum punya lokasi.
 // job tukang: 'go' berangkat, 'clear' membersihkan lahan, 'build' membangun, 'back' pulang, null = di tempatnya.
 const HOME = { x: null, y: null };
-const STALL = { x: VIL.x + 17, y: VIL.y + 15 }; // tempat Mandor Make berjualan
+const STALL = { x: VIL.x - 5, y: VIL.y + 9 }; // tempat Mandor Make berjualan, di samping rumahnya (diatur homeSetup)
+// pojok kiri atas rumah tukang di pemukiman. Yang kedua cadangan, kalau rumah pemain di save sudah menempati yang pertama.
+const TUKANG_AT = [[VIL.x - 8, VIL.y + 7], [VIL.x + 5, VIL.y + 7]];
+function tukangSpot() {
+  let h = null; try { h = (JSON.parse(localStorage.getItem('cyberworld_save_v1')) || {}).home; } catch (e) { }
+  if (!h || h.x == null) return TUKANG_AT[0];
+  const kebun = Object.keys(h.farm || {}).map(k => k.split(',').map(Number)); if (h.well) kebun.push(h.well);
+  return TUKANG_AT.find(([x, y]) => !(h.x - 1 <= x + 3 && h.x + 3 >= x && h.y - 1 <= y + 2 && h.y + 2 >= y) && !kebun.some(([a, b]) => a >= x && a <= x + 3 && b >= y && b <= y + 2)) || TUKANG_AT[0];
+}
 const oat = (x, y) => y * OW.w + x;
 const homeYard = fn => { for (let y = HOME.y - 1; y <= HOME.y + 2; y++) for (let x = HOME.x - 1; x <= HOME.x + 3; x++) fn(x, y, y >= HOME.y && y < HOME.y + 2 && x >= HOME.x && x < HOME.x + 3); };
 const inYard = (x, y) => HOME.x != null && x >= HOME.x - 1 && x <= HOME.x + 3 && y >= HOME.y - 1 && y <= HOME.y + 2;
@@ -190,8 +210,17 @@ let TK = null; // Mandor Make saat sedang keluar bekerja
 
 // Dipasang setelah dunia selesai dibuat, jadi posisi monster, box, dan dungeon tidak bergeser.
 function homeSetup(w) {
-  const { x, y } = STALL, i = y * w.w + x;
-  w.decos = w.decos.filter(d => d.tx !== x || Math.abs(d.ty - y) > 1); w.decoAt = decoIndex(w.decos);
+  const [hx, hy] = tukangSpot(), at = (x, y) => y * w.w + x, near = (x, y) => x >= hx - 1 && x <= hx + 4 && y >= hy - 1 && y <= hy + 4;
+  STALL.x = hx + 3; STALL.y = hy + 2;
+  w.objects = w.objects.filter(o => { if (!LAND_CLEAR.has(o.type) || !near(o.x, o.y)) return true; w.solid[at(o.x, o.y)] = 0; w.occ[at(o.x, o.y)] = 0; return false; });
+  w.decos = w.decos.filter(d => !near(d.tx, d.ty));
+  const house = { type: 'house', x: hx, y: hy, fw: 3, fh: 2, v: 5 }; w.objects.push(house);
+  for (let j = 0; j < 2; j++) for (let i = 0; i < 3; i++) w.solid[at(hx + i, hy + j)] = w.occ[at(hx + i, hy + j)] = 1;
+  for (const x of [hx + 1, hx + 2]) { w.tile[at(x, hy + 2)] = T.PATH_V; w.pathM[at(x, hy + 2)] = 1; }
+  w.doors.push({ x: hx + 1, y: hy + 1, house, k: 0, tukang: true });
+  for (const [k, x, y] of [['log', hx + 4, hy + 1], ['stump', hx - 1, hy + 2], ['pot', hx, hy + 2]]) w.decos.push({ k, v: 0, x: x * TS + 8, y: (y + 1) * TS - 2, tx: x, ty: y, sw: 0 });
+  w.decoAt = decoIndex(w.decos);
+  const { x, y } = STALL, i = at(x, y);
   w.npcs.push({ id: 'mandor', name: 'Mandor Make', x, y, face: 'down' }); w.solid[i] = 1; w.occ[i] = 1;
 }
 // petak yang tidak boleh ditimpa rumah: Map indeks -> alasan
@@ -270,7 +299,7 @@ function mandorTalk() {
   if (G.flags.metMandor) return openShop('mandor');
   dialog([
     { who: 'Mandor Make', text: 'Yo! Namaku Make. Apa pun yang mau kamu bangun, tinggal suruh aku. Asal dependensinya lengkap.' },
-    { who: 'Mandor Make', text: 'Mau punya rumah? Bawa material dan ongkos tukang, lalu pilih sendiri lokasinya, di Localhost Village atau Packet Plains. Aku yang datang, membersihkan lahannya, dan membangun di situ.' },
+    { who: 'Mandor Make', text: 'Mau punya rumah? Bawa material dan ongkos tukang, lalu pilih sendiri lokasinya, di Localhost Village atau Packet Plains. Aku yang datang, membersihkan lahannya, dan membangun di situ.\nSetelah punya rumah, tanah di sekitarnya bisa kamu jadikan kebun. Alat dan bijinya ada di tab TANI.' },
     { who: 'Mandor Make', text: 'Kayu dari pohon, batu dari bongkahan batu, serat dari alang-alang. Pakai pedang bisa, tapi KAPAK dan BELIUNG jauh lebih cepat.\nMaterial sisa juga kubeli.' },
   ], () => { G.flags.metMandor = true; openShop('mandor'); });
 }
@@ -310,7 +339,7 @@ function workerHome() { // kembali jadi NPC toko
   const n = mandorNPC(), i = oat(STALL.x, STALL.y); n.gone = false; OW.solid[i] = 1; OW.occ[i] = 1; TK = null; G.home.job = null; G.home.tk = null;
   if (W === OW) buildInter();
 }
-function workerJob(j) { G.home.job = j; TK.path = null; TK.act = null; TK.moving = false; }
+function workerJob(j) { G.home.job = j; TK.path = null; TK.act = null; TK.moving = false; TK.b = null; }
 // jalur terpendek (8 arah, tanpa memotong sudut) dari petak tukang ke petak yang memenuhi goal(x, y)
 function workerPath(goal) {
   const w = OW.w, s = oat(Math.floor(TK.x / TS), Math.floor((TK.y - 2) / TS)), from = new Int32Array(w * OW.h).fill(-1), q = [s]; from[s] = s;
@@ -326,14 +355,30 @@ function workerPath(goal) {
   return null;
 }
 // berjalan menuju goal; true = sudah sampai. Kalau jalannya tertutup di tengah jalan, jalur dihitung ulang.
-function workerGo(goal, dt) {
+function workerGo(goal, dt, spd = 88) {
   if (!TK.path) { TK.path = workerPath(goal) || []; TK.i = 0; }
   const k = TK.path[TK.i]; if (k == null) { TK.path = null; TK.moving = false; return true; }
   if (OW.solid[k]) { TK.path = null; return false; }
-  const gx = (k % OW.w) * TS + 8, gy = (k / OW.w | 0) * TS + 12, dx = gx - TK.x, dy = gy - TK.y, d = Math.hypot(dx, dy), v = 88 * dt;
+  const gx = (k % OW.w) * TS + 8, gy = (k / OW.w | 0) * TS + 12, dx = gx - TK.x, dy = gy - TK.y, d = Math.hypot(dx, dy), v = spd * dt;
   TK.moving = true; TK.anim += dt; if (Math.abs(dx) > 1) TK.face = dx < 0 ? -1 : 1;
   if (d <= v) { TK.x = gx; TK.y = gy; TK.i++; } else { TK.x += dx / d * v; TK.y += dy / d * v; }
   return false;
+}
+// Membangun: ambil bahan di tumpukan, bawa ke salah satu sisi rumah, palu beberapa kali, kembali lagi.
+const PILE = () => [HOME.x + 3, HOME.y + 2], BUILD_AT = [[0, 2], [-1, 1], [2, 2], [3, 0], [-1, 2], [3, 1], [1, 2], [-1, 0]]; // relatif ke pojok rumah
+function workerBuild(dt) {
+  const B = TK.b = TK.b || { s: 'take', k: 0, at: false, cd: 0, n: 0, mat: null };
+  const [gx, gy] = B.s === 'take' ? PILE() : [HOME.x + BUILD_AT[B.k][0], HOME.y + BUILD_AT[B.k][1]];
+  if (!B.at) { if (workerGo((x, y) => x === gx && y === gy, dt, B.mat ? 46 : 62)) { B.at = true; B.cd = .35; B.n = 0; } return; }
+  const mx = (HOME.x + 1.5) * TS, my = (HOME.y + 2) * TS; TK.face = B.s === 'take' ? 1 : TK.x < mx ? 1 : -1;
+  if ((B.cd -= dt) > 0) return;
+  if (B.s === 'take') { B.mat = B.k % 2 ? 'm_batu' : 'm_kayu'; B.s = 'work'; B.at = false; if (seen(TK.x, TK.y)) beep(220, .05, 'triangle', .02); return; }
+  if (B.n++ < 5) {
+    B.mat = null; B.cd = .5; TK.hit = .3;
+    if (seen(mx, my)) { burst(TK.x + TK.face * 12, TK.y - 12 - Math.random() * 8, [PLANK[3], PLANK[4], STONE[3]], 5, 30); beep(300 + Math.random() * 200, .03, 'square', .012); }
+    return;
+  }
+  B.s = 'take'; B.at = false; B.k = (B.k + 1) % BUILD_AT.length;
 }
 const seen = (x, y) => W === OW && Math.hypot(G.p.x - x, G.p.y - y) < 190;
 function updHome(dt) {
@@ -352,10 +397,7 @@ function updHome(dt) {
     }
   } else if (J === 'build') {
     if (HOME.x == null) return workerHome();
-    if ((TK.cd = (TK.cd || 0) - dt) <= 0) {
-      TK.cd = .55; TK.hit = .3; TK.face = -1; const bx = (HOME.x + 1.5) * TS, by = (HOME.y + 2) * TS;
-      if (seen(bx, by)) { burst(bx + (Math.random() - .3) * 40, by - 10 - Math.random() * 30, [PLANK[3], PLANK[4], STONE[3]], 5, 30); beep(300 + Math.random() * 200, .03, 'square', .012); }
-    }
+    workerBuild(dt);
     if (G.playT >= G.home.until) homeDone();
   } else if (J === 'back') {
     if (workerGo((x, y) => x === STALL.x && y === STALL.y, dt)) {
@@ -367,7 +409,7 @@ function updHome(dt) {
   if (OW.objects.some(o => o.rm && !(G.t - o.fallT < .75))) OW.objects = OW.objects.filter(o => !o.rm || G.t - o.fallT < .75);
 }
 function homeDone() {
-  G.home.until = null; G.home.lv++; workerJob('back'); homeRefresh(); const H = HOME_LV[G.home.lv], bx = (HOME.x + 1.5) * TS, by = (HOME.y + 2) * TS;
+  G.home.until = null; G.home.lv++; workerJob('back'); homeRefresh(); wellPlace(); const H = HOME_LV[G.home.lv], bx = (HOME.x + 1.5) * TS, by = (HOME.y + 2) * TS;
   if (W === OW) burst(bx, by - 24, [C.y, C.w, H.col], 40, 90);
   banner(`${H.name.toUpperCase()} SELESAI!`, 'Datangi pintunya untuk masuk. Lokasinya ada di peta [M]', H.col); chime();
 }
@@ -421,15 +463,22 @@ function homeLoad(h) {
   if (G.home.job === 'back') G.home.job = null;
   if (G.home.job) workerOut(G.home.job === 'build' ? [(HOME.x + 3) * TS + 8, (HOME.y + 2) * TS + 12] : G.home.tk);
   if (site) homeSite();
+  farmLoad();
   bakeMini(OW);
 }
 function drawWorker(L, b, cx, cy) {
   if (!TK || W !== OW) return;
   const F = TK.face < 0 ? (drawWorker.l = drawWorker.l || SPR.npcF.mandor.map(flipH)) : SPR.npcF.mandor, fr = TK.hit > 0 ? FR_ATK + (TK.hit < .18 ? 1 : 0) : TK.moving ? FR_WALK + Math.floor(TK.anim * 8) % 4 : Math.floor(G.t * 1.6) % 2;
+  const B = G.home.job === 'build' && TK.b;
+  if (G.home.job === 'build') { // tumpukan bahan, makin sedikit menjelang selesai
+    const [px, py] = PILE(), n = Math.max(1, Math.ceil((G.home.until - G.playT) / HOME_BUILD * 5)), X = px * TS + 11 - cx, Y = py * TS + 6 - cy;
+    L.push({ y: py * TS + 8, f: () => { shadow(X + 7, Y + 7, 20); for (let i = 0; i < n; i++) b.drawImage(SPR.item[i % 2 ? 'm_batu' : 'm_kayu'], X + [0, 7, 3, -3, 5][i], Y - 8 - [0, 0, 5, 2, 9][i], 14, 14); } });
+  }
   L.push({ y: TK.y + .3, f: () => {
     shadow(Math.round(TK.x - cx), Math.round(TK.y + 1 - cy), 14); b.drawImage(F[fr], Math.round(TK.x - 12 - cx), Math.round(TK.y - 28 - cy));
     if (G.home.job === 'back' || (TK.moving && G.home.job === 'go')) return;
-    const u = TK.hit > 0 ? 1 - TK.hit / .3 : 0, tool = G.home.job === 'clear' && TK.act && TK.act.type === 'rock' ? 'pick' : 'axe'; // alat di tangan
+    if (B && B.mat) { b.drawImage(SPR.item[B.mat], Math.round(TK.x - 7 + TK.face * 3 - cx), Math.round(TK.y - 19 - (TK.moving ? Math.floor(TK.anim * 8) % 2 : 0) - cy), 14, 14); return; } // memanggul bahan
+    const u = TK.hit > 0 ? 1 - TK.hit / .3 : 0, tool = G.home.job === 'clear' && TK.act && TK.act.type === 'rock' ? 'pick' : B ? 'hammer' : 'axe'; // alat di tangan
     b.save(); b.translate(Math.round(TK.x + TK.face * 7 - cx), Math.round(TK.y - 9 - cy)); b.scale(TK.face, 1); b.rotate(-.6 + 1.7 * u); b.drawImage(SPR.item[tool], -2, -13, 16, 16); b.restore();
   } });
 }

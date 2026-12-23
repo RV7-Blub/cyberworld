@@ -845,6 +845,7 @@ const MINI_OBJ = {
   pillar: [0, -1, ['llll', '.lm.', '.lm.', '.lm.', 'mmmm']],
   fountain: [0, 0, ['..kkkk..', '.kbbbbk.', 'kbbccbbk', 'kbcwwcbk', 'kbcwwcbk', 'kbbccbbk', '.kbbbbk.', '..kkkk..']],
   kiosk: [0, -2, ['kkkk', 'kggk', 'kggk', 'kkkk', '.kk.', 'kkkk']],
+  well: [0, -1, ['.oo.', 'oooo', 'kbbk', 'kbbk', '.kk.']],
   sign: [0, 0, ['llll', 'llll', '.bb.', '.bb.']],
   torch: [1, 0, ['yy', 'oo', 'bb']],
   barrel: [0, 0, ['.ll.', 'lbbb', 'lbbb', '.bb.']],
@@ -860,7 +861,7 @@ function miniObj(mc, o) {
     : o.type === 'tree' ? { m: leaf[0], d: leaf[1], l: leaf[2], b: C.dbr }
     : o.type === 'crystal' ? { l: C.lvio, m: C.vio, d: C.pu }
     : { k: C.k, l: C.lgr, m: C.gr, d: C.dgr, b: C.br, g: C.lg, c: C.c, w: C.w, y: C.y, o: C.o };
-  if (o.type === 'fountain') pal.b = C.lb; if (o.type === 'deadtree') pal.b = '#1f1a1c'; if (o.type === 'barrel' || o.type === 'spool' || o.type === 'sign') pal.l = C.lbr;
+  if (o.type === 'fountain' || o.type === 'well') pal.b = C.lb; if (o.type === 'deadtree') pal.b = '#1f1a1c'; if (o.type === 'barrel' || o.type === 'spool' || o.type === 'sign') pal.l = C.lbr;
   pxMap(mc, o.x * MK + S[0], o.y * MK + S[1], S[2], pal);
 }
 function bakeMini(W) {
