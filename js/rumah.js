@@ -537,7 +537,7 @@ function enterHome() {
 }
 function homeInter() {
   INTER.push({ kind: 'homeexit', x: W.door[0] * TS + 8, y: W.door[1] * TS + 14, label: 'Keluar', r: 16 });
-  INTER.push({ kind: 'bed', x: W.bed.x * TS + 8, y: W.bed.y * TS + 22, label: 'Tidur', r: 28 });
+  if (W.bed) INTER.push({ kind: 'bed', x: W.bed.x * TS + 8, y: W.bed.y * TS + 22, label: 'Tidur', r: 28 });
 }
 function homeSleep() {
   G.hp = maxHP(); G.cpu = maxCPU(); G.flags.cp = [HOME.x + 1, HOME.y + 2]; const ok = save(); G.iris = performance.now(); updateBars(); chime();

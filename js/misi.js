@@ -18,6 +18,7 @@ const MISI_NPC = {
   author: { nama: 'Author', fungsi: 'Ngobrol', sapa: 'Halo lagi, ROOT.' },
   papan: { nama: 'Papan Buruan' },
 };
+Object.assign(MISI_NPC, KER_MISI_NPC); // Kerajaan Cipher (js/kerajaan.js)
 const MISI_ULANG = 1200; // misi papan buruan muncul lagi setelah 20 menit waktu main
 
 // ---------------- DATA MISI ----------------
@@ -268,6 +269,7 @@ const MISI = {
     tujuan: () => [{ t: 'boss', ulang: true, txt: 'Kalahkan mini boss mana pun' }], porsi: .2,
   },
 };
+Object.assign(MISI, KER_MISI); // Kerajaan Cipher (js/kerajaan.js)
 for (const id in MISI) { const M = MISI[id]; M.jenis = M.jenis || 'samping'; M.lapor = M.lapor || M.dari; if (M.jenis === 'samping') M.syarat = ['u1', ...(M.syarat || [])]; else M.syarat = M.syarat || []; }
 const MISI_UTAMA = Object.keys(MISI).filter(id => MISI[id].jenis === 'utama');
 const MISI_JENIS = { utama: ['UTAMA', C.y], samping: ['SAMPINGAN', C.c], harian: ['PAPAN BURUAN', C.lg] };
@@ -421,6 +423,9 @@ const misiGerbang = () => [CIT.gx * TS + 8, CIT.y1 * TS + 14];
 function misiPos(npc) { // posisi NPC di overworld (kaki), null kalau sedang tidak ada
   if (npc === 'papan') return misiDekat(OW.signs, s => [s.x * TS + 8, s.y * TS + 12]);
   if (npc === 'mandor' && TK) return [TK.x, TK.y];
+  if (KER_DALAM.has(npc)) { // ada di Ruang Takhta: tunjuk orangnya kalau sudah di dalam, selain itu pintu istana terdekat
+    const d = W.takhta && W.npcs.find(n => n.id === npc); return d ? Object.assign(misiPetak(d), { dalam: true }) : misiDekat([KER_SPOT.pintu, KER_SPOT.gapura], misiPetak);
+  }
   const n = OW.npcs.find(n => n.id === npc && !n.gone); return n ? [n.x * TS + 8, n.y * TS + 12] : null;
 }
 function misiDekat(L, pos) { // terdekat dari pemain, dihitung dari posisi pemain di overworld
@@ -461,6 +466,7 @@ function misiArah() {
   }
   if (!q) return null;
   if (W.arena) return null;
+  if (q.dalam) return q;
   if (W !== OW) return W.home ? [W.door[0] * TS + 8, W.door[1] * TS + 14] : [W.stair[0] * TS + 8, W.stair[1] * TS + 12]; // tujuannya di luar: tunjukkan jalan keluar
   if (!G.flags.gateOpen && OW.reg[Math.floor(q[1] / TS) * OW.w + Math.floor(q[0] / TS)] === 4) return misiGerbang();
   return q;
@@ -496,13 +502,14 @@ function misiTanda(npc) {
   return misiBicara(npc) ? 'bicara' : misiBaru(npc).length ? 'baru' : null;
 }
 EXT.on('render', (b, cx, cy) => {
-  if (W !== OW || G.cine || G.mode === 'title') return;
+  if ((W !== OW && !W.takhta) || G.cine || G.mode === 'title') return;
   const gb = (t, x, y) => { // (x, y) = titik kaki; naik kalau tombol [E] sedang tampil di bawahnya
     if (!t || x < cx - 20 || x > cx + VW + 20 || y < cy - 20 || y > cy + VH + 70) return;
     const c = MISI_GBR[t], dekat = G.mode === 'play' && Math.hypot(x - G.p.x, y - G.p.y) < 30;
     b.drawImage(c, Math.round(x - c.width / 2 - cx), Math.round(y - (dekat ? 48 : 31) - c.height + Math.round(Math.sin(G.t * 4)) - cy));
   };
-  for (const n of OW.npcs) if (!n.gone) gb(MISI_VW.tanda[n.id], n.x * TS + 8, n.y * TS + 12);
+  for (const n of W.npcs) if (!n.gone) gb(MISI_VW.tanda[n.id], n.x * TS + 8, n.y * TS + 12);
+  if (W !== OW) return;
   if (TK) gb(MISI_VW.tanda.mandor, TK.x, TK.y);
   for (const s of OW.signs) gb(MISI_VW.tanda.papan, s.x * TS + 8, s.y * TS + 24);
 });
@@ -555,7 +562,7 @@ function misiHud() {
 }
 function misiSegar() { // hitung ulang semua yang tampil; dipanggil berkala dan setiap ada perubahan
   misiSegar.t = .3; misiPeriksa();
-  for (const n of [...OW.npcs.map(n => n.id), 'papan']) MISI_VW.tanda[n] = misiTanda(n);
+  for (const n of [...OW.npcs.map(n => n.id), ...KER_DALAM, 'papan']) MISI_VW.tanda[n] = misiTanda(n);
   MISI_VW.arah = misiArah(); MISI_VW.dunia = W;
   misiHud();
   // pemberitahuan siap lapor, menunggu toast lain selesai supaya tidak menimpanya

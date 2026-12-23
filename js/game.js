@@ -542,6 +542,7 @@ const CLUES = {
   low: 'Integrity-mu kritis! Buka inventory [I] dan pakai Patch Kit, atau mundur dulu ke Checkpoint Terminal.',
 };
 function johnTip() {
+  if (W.takhta) return johnClue('Ini Ruang Takhta. Bicara yang sopan, dan jangan sentuh takhtanya. Pintu keluarnya di ujung karpet.');
   if (W.home) return johnClue('Rumah sendiri, ya. Kasurnya memulihkanmu dan menyimpan progres. Aku jaga di luar saja.');
   if (G.dun && W.arena) return johnClue('Ini Ruang Root. Konsol yang dipakai untuk menulis ulang dunia kita. Jangan lengah.');
   if (G.dun) return johnClue(['Kita di bawah tanah. Peti emas bisa dibuka langsung, tanpa tool. Item yang berkilau di lantai tinggal dipungut.', `Kotak Epic ada di ruang paling ujung, dijaga ${MON[W.theme.boss].name}. Kalau HP menipis, naik dulu lewat tangga.`][(G.t * 10 | 0) % 2]);
@@ -1262,6 +1263,7 @@ function buildInter() {
     for (const c of W.chests) INTER.push({ kind: 'chest', ref: c, x: c.x * TS + 8, y: c.y * TS + 12, get label() { return c.epic ? (c.opened ? 'Periksa' : c.locked ? 'Terkunci' : 'Buka Epic') : 'Buka'; } });
   }
   for (const m of W.mons) if (m.type === 'trojan') INTER.push({ kind: 'trojan', ref: m, x: m.x, y: m.y, label: 'Buka' });
+  EXT.emit('inter', INTER); // titik interaksi tambahan: { kind, x, y, label, fn }
   if (W === OW && VK) INTER.push({ kind: 'kaliv', get x() { return VK.x; }, get y() { return VK.y + 40; }, label: 'Bicara', r: 36 });
 }
 buildInter();
@@ -1280,7 +1282,8 @@ function interact() {
   const it = nearestInter(); if (!it) return;
   beep(520, .04);
   const p = G.p;
-  if (it.kind === 'npc') {
+  if (it.fn) it.fn();
+  else if (it.kind === 'npc') {
     const n = it.ref, dx = p.x - it.x, dy = p.y - it.y;
     n.face = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down');
     if (!EXT.emit('npc', n.id, n)) NPC_TALK[n.id]();
@@ -2952,6 +2955,7 @@ const legIcon = name => `<img src="${MICON[name].toDataURL()}" width="${MICON[na
 
 // ---------------- PETA BESAR ----------------
 function openMap() {
+  if (W.takhta) return toast('Ruang Takhta', 'Keluar dulu untuk membuka peta.', 1500);
   if (W.home) return toast('Ini rumahmu', 'Keluar dulu untuk membuka peta.', 1500);
   G.mode = 'map'; $('bigmap').hidden = false;
   if (G.dun && W.arena) return toast('Ruang Root', 'Tidak ada peta di sini. Fokus pada lawanmu.', 1800);
@@ -3475,7 +3479,7 @@ function render() {
     L.push({ y, f: () => { shadow(x - cx, y - 2 - cy, 14); b.drawImage(img, x - 10 - cx, y - 18 + hop - cy); } });
     if (!bx.opened) lights.push([x, y - 8, 'yel']);
   }
-  drawFarm(L, b, cx, cy); drawFxGround(b, cx, cy); drawWorker(L, b, cx, cy);
+  drawFarm(L, b, cx, cy); drawFxGround(b, cx, cy); drawWorker(L, b, cx, cy); EXT.emit('gambar', L, lights, b, cx, cy); // benda tambahan yang ikut urutan kedalaman
   for (const n of W.npcs) {
     if (n.gone) continue;
     const x = n.x * TS + 8, y = (n.y + 1) * TS - 2; if (!inView(x, y)) continue;
