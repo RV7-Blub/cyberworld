@@ -5,10 +5,10 @@
 //  skill tools, inventory, party John the Ripper + clue, Locked Box.
 // ============================================================
 
-buildSprites(); homeSprites(); farmSprites(); kampungSprites(); kerajaanSprites(); warmFx();
+buildSprites(); homeSprites(); farmSprites(); kampungSprites(); kerajaanSprites(); ceritaSprites(); warmFx();
 buildTiles();
 let W = genWorld(); // dunia aktif: overworld, dungeon, atau rumah yang sedang dimasuki
-homeSetup(W);
+homeSetup(W); ceritaPasang(W);
 bakeWorld(W);
 const OW = W;
 
@@ -1432,10 +1432,11 @@ function cheatAll() {
   while (G.lv < 30) gainExp(expNeed(G.lv) - G.exp);
   markNew.mute = true; // tanpa banjir pop-up ITEM BARU
   for (const n of Object.keys(ITEMS)) {
-    if (n === 'ping' || n === 'John the Ripper') continue;
+    if (n === 'ping' || n === 'John the Ripper' || n === 'Pecahan Commit') continue;
     if (buyOnce(n)) { if (!owned(n)) addItem(n); }
     else { const q = MATS[n] ? 200 : 10; if ((G.inv[n] || 0) < q) addItem(n, q - (G.inv[n] || 0)); }
   }
+  for (const k of WIL_ID) if (!G.flags['pc_' + k]) { G.flags['pc_' + k] = true; addItem('Pecahan Commit'); } // portal Ruang Root langsung terbuka
   markNew.mute = false;
   if (!G.flags.john) { G.flags.john = true; addItem('John the Ripper', 1, true); removeJohnNPC(); }
   G.flags.kaliScene = true; // F9 selalu memutar adegan naga, jadi refresh tidak mengulangnya lagi
@@ -1813,6 +1814,7 @@ function hurt(m, mult, tool, crit2, noKb, from) {
   if (m.disguised) revealTrojan(m);
   if (m.type === 'warden' && !wardenIzin(m, tool)) return false; // aturan firewall (musuh.js)
   const def = MON[m.type];
+  if ((def.wil || def.kembar) && !wilIzin(m, tool)) return false; // boss wilayah (boswilayah.js)
   let d = atk() * mult * (.85 + Math.random() * .3), tag = '';
   const gt = GEAR[tool], wk = gt && gt.sword ? 'Pedang Byte' : gt && gt.bow ? 'Panah Paket' : tool; // kelemahan pedang & busur berlaku untuk semua tier
   if (def.weak === wk) { d *= 2; tag = 'WEAK '; }
@@ -2356,7 +2358,7 @@ function updBoss(m, dt) {
   }
   if (!m.fight) {
     m.fight = true; m.next = 1.2; G.bossM = m;
-    if (!m.met) { m.met = true; bossCine(m, def.final ? () => finalIntro(m) : null); }
+    if (!m.met) { m.met = true; bossCine(m, def.final ? () => finalIntro(m) : def.wil ? () => wilIntro(m) : null); }
   }
   G.dangerT = 0;
   const ph = def.final && m.hp < m.maxhp * .25 ? 3 : m.hp < m.maxhp * .5 ? 2 : 1;
@@ -2380,6 +2382,7 @@ function updBoss(m, dt) {
 function bossKilled(m) {
   killCam(m);
   EXT.emit('boss', m);
+  if (MON[m.type].wil) return wilKalah(m);
   if (W.arena) return bobDefeated(m);
   dState(G.dun.id).boss = G.playT; W.epic.locked = false; G.bossM = null; G.eshots = [];
   for (const x of W.mons) if (x.minion && !x.dead) { x.dead = true; burst(x.x, x.y - 8, [C.w, C.pu], 10, 50); }
@@ -2655,6 +2658,7 @@ const ARENA_D = { id: 'arena', x: THRONE.x, y: THRONE.y, name: 'Ruang Root', lv:
 function thronePrompt() {
   if (G.flags.bobDown) return say('Konsol Root', '> status: idle\nKonsol ini sudah sunyi. Hanya tersisa satu baris log: "bob logged out".');
   if (!G.flags.kali) return say('Konsol Root', 'ACCESS DENIED.\nPortal ini hanya terbuka untuk pemegang Lencana Kali.');
+  if (pecahanN() < WIL_N) return say('Konsol Root', `ACCESS DENIED.\nRiwayat dunia tidak lengkap: ${pecahanN()}/${WIL_N} Pecahan Commit.\nMasih ada boss wilayah yang menyimpan sisanya.`);
   dialog([{ who: 'Konsol Root', text: 'Portal ungu berdenyut pelan. Dari dalam terdengar suara berat:\n"Masuklah, NPC kecil. Sang Author menunggumu."\nLast Boss · Lv 34',
     choices: ['Masuk', 'Nanti dulu'], choose: i => { if (i === 0) enterArena(); } }]);
 }
@@ -2694,6 +2698,7 @@ function bobDefeated(m) {
     [880, 220, 660, 110].forEach((f, i) => setTimeout(() => beep(f, .08, 'square', .04), i * 70));
     dialog([
       { who: 'SYSTEM', text: '> identitas asli: BOB' },
+      { who: 'SYSTEM', text: '(Enam Pecahan Commit di tasmu menyala. Sobekannya menutup, dan semuanya menampilkan nama yang sama.)\n> Author: bob' },
       { who: 'Bob', text: 'Cih... ketahuan juga.\nJadi kalian benar-benar sadar kalau ini cuma game, ya.' },
       { who: 'Bob', text: 'Terserah. Menang atau kalah, dunia ini tetap cuma kode di laptop orang lain.\n> logout' },
     ], () => {
@@ -3055,7 +3060,7 @@ function movePlayer(dt) {
   const p = G.p; let ix = 0, iy = 0;
   if (down('ArrowLeft', 'KeyA')) ix--; if (down('ArrowRight', 'KeyD')) ix++;
   if (down('ArrowUp', 'KeyW')) iy--; if (down('ArrowDown', 'KeyS')) iy++;
-  const run = down('ShiftLeft', 'ShiftRight'), sp = (run ? 108 : 68) * (G.ps.frost > 0 ? .5 : 1);
+  const run = down('ShiftLeft', 'ShiftRight'), sp = (run ? 108 : 68) * (G.ps.frost > 0 ? .5 : G.ps.web > 0 ? .55 : 1);
   if (p.roll) { // dodge roll: meluncur cepat, kebal sesaat
     const R = p.roll; R.t += dt;
     const v = 260 * (1 - R.t / R.dur * .55) * dt; tryMove(p, R.dx * v, 0, hitP); tryMove(p, 0, R.dy * v, hitP);
@@ -3496,7 +3501,7 @@ function render() {
   }
   for (const m of W.mons) {
     if (m.dead || !inView(m.x, m.y)) continue;
-    let img, a = 1;
+    let img, a = m.alpha == null ? 1 : m.alpha;
     if (m.disguised) img = SPR.box[m.fakeLock][0];
     else {
       const set = m.hit > .05 ? SPR.monW[m.type] : SPR.mon[m.type];

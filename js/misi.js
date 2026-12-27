@@ -114,7 +114,7 @@ const MISI = {
     tujuan: [{ t: 'flag', f: 'gateOpen', txt: 'Buka gerbang Kernel Citadel', di: () => misiGerbang() }, { t: 'boss', id: 'ransomlord', txt: 'Kalahkan Ransom Overlord' }],
     mulai: ['Waktunya, ROOT. Periksa gerbang Kernel Citadel di ujung utara. Firewall Warden akan mengenali lencanamu.', 'Di dalamnya ada RANSOM OVERLORD. Dia mengenkripsi semua yang disentuhnya, lalu menagih tebusan. Membayar tidak menjamin datanya kembali, jadi jangan pernah berharap pada janjinya.', 'Kalahkan dia dulu di dungeon benteng. Aku tidak mau ada yang menyerangmu dari belakang saat kamu ke konsol utama.'],
     jalan: 'Gerbangnya di ujung utara, lurus dari desa. Ransom Overlord ada di Inti Kernel atau Ruang Swap Terlarang.',
-    tamat: ['Ransom Overlord tumbang tanpa sepeser pun tebusan. Aku bangga sekali.', 'Sekarang tidak ada lagi yang menghalangi jalan ke Ruang Root.'],
+    tamat: ['Ransom Overlord tumbang tanpa sepeser pun tebusan. Aku bangga sekali.', 'Satu hal lagi: portal ke Ruang Root hanya mengenali orang yang membawa enam Pecahan Commit dari boss tiap wilayah. Kalau masih kurang, warga di sana pasti sedang butuh bantuanmu.'],
   },
   u12: {
     nama: 'Konsol Sang Author', jenis: 'utama', dari: 'sensei', lapor: 'author', lv: 30, syarat: ['u11'], hadiah: { exp: 500, alk: 1500, btc: 3 }, lewat: () => G.flags.bobDown,
@@ -272,7 +272,7 @@ const MISI = {
 EXT.emit('data misi'); // wilayah lain menambahkan misi dan NPC-nya di sini
 Object.assign(MISI, KER_MISI); // Kerajaan Cipher (js/kerajaan.js)
 for (const id in MISI) { const M = MISI[id]; M.jenis = M.jenis || 'samping'; M.lapor = M.lapor || M.dari; if (M.jenis === 'samping') M.syarat = ['u1', ...(M.syarat || [])]; else M.syarat = M.syarat || []; }
-const MISI_UTAMA = Object.keys(MISI).filter(id => MISI[id].jenis === 'utama');
+const MISI_UTAMA = Object.keys(MISI).filter(id => MISI[id].jenis === 'utama').sort((a, b) => MISI[a].lv - MISI[b].lv); // boss wilayah (w1-w6) terselip sesuai levelnya; urutan u1-u12 tetap
 const MISI_JENIS = { utama: ['UTAMA', C.y], samping: ['SAMPINGAN', C.c], harian: ['PAPAN BURUAN', C.lg] };
 
 // ---------------- STATE ----------------
@@ -659,8 +659,8 @@ EXT.store('misi', () => MISI_S, d => {
     MISI_S.lacak = d.lacak || ''; return;
   }
   // save dari sebelum ada jurnal: jalur utama lanjut dari titik terjauh yang jelas sudah terlewati, tanpa hadiah
-  const jauh = MISI_UTAMA.reduce((m, id, i) => MISI[id].lewat() ? i : m, -1);
-  MISI_UTAMA.forEach((id, i) => { if (i <= jauh) MISI_S.selesai[id] = -1; });
+  const lama = MISI_UTAMA.filter(id => MISI[id].lewat), jauh = lama.reduce((m, id, i) => MISI[id].lewat() ? i : m, -1); // boss wilayah tidak pernah dianggap terlewati
+  lama.forEach((id, i) => { if (i <= jauh) MISI_S.selesai[id] = -1; });
   for (const id in MISI) if (MISI[id].jenis === 'samping' && MISI[id].lewat && MISI[id].lewat()) MISI_S.selesai[id] = -1;
 });
 EXT.on('start', cont => {

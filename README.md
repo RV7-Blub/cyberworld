@@ -27,7 +27,9 @@ Dibuat dengan **HTML5 Canvas + JavaScript murni**, tanpa library dan tanpa file 
 - **Gerbang Kernel Citadel** terbuka untuk Lv 30 yang memegang Lencana Kali (periksa gerbangnya dengan E). Di dalamnya ada dua dungeon dan portal ke **Ruang Root**.
 - **Last boss "Author?"** di Ruang Root: raja penyihir berjubah ungu seukuran naga Kali (mahkota emas, wajah gelap bermata ungu, tongkat ber-orb) yang mengaku wakil Sang Author. Setelah kalah, nama aslinya terungkap (Bob), lalu cutscene *15 hari kemudian* dan Author asli datang ke desa. Sejak itu **naga Kali tinggal di Localhost Village**: dia jalan-jalan di desa, bisa diajak bicara (E), dan menyerang malware yang masuk ke dalam desa.
 - **Profile:** stat, perkembangan rank, dan daftar skill beserta fungsi aslinya.
-- **Misi:** 12 misi utama menuntunmu dari tutorial sampai Ruang Root, ditambah 25 misi sampingan: 15 dari warga Localhost Village, 4 di Kampung Open Source, dan 6 di Kerajaan Cipher. Dialognya menjelaskan phishing, Trojan, hash vs enkripsi, port scanning, SQL injection, backup 3-2-1, dan least privilege. Mulai Lv 5, papan petunjuk menawarkan 4 buruan yang terisi lagi setelah 20 menit waktu main.
+- **Misi:** 18 misi utama menuntunmu dari tutorial sampai Ruang Root, ditambah 25 misi sampingan: 15 dari warga Localhost Village, 4 di Kampung Open Source, dan 6 di Kerajaan Cipher. Dialognya menjelaskan phishing, Trojan, hash vs enkripsi, port scanning, SQL injection, backup 3-2-1, dan least privilege. Mulai Lv 5, papan petunjuk menawarkan 4 buruan yang terisi lagi setelah 20 menit waktu main.
+- **6 boss wilayah sebelum last boss:** tiap daerah punya boss yang menyusahkan warganya: Baron Spam (Lv 8), Raja Tiruan (Lv 13), Laba-laba Keylogger (Lv 16), Buaya DROP TABLE (Lv 21), Si Tengah (Lv 25), dan Jenderal Botnet (Lv 28). Warga korban memberi misi utama, boss-nya muncul di sarangnya setelah anak buahnya dibersihkan, dan tiap boss punya jurus khas. Masing-masing menyimpan satu **Pecahan Commit**; enam pecahan membuka portal Ruang Root. Boss kembali 15 menit setelah dikalahkan.
+- **6 warga baru:** Pak Pos Paket, Mbak Mirror, Kang Tambang, Bu Tabel, Kurir Kilat, dan Dimas. Dialog mereka berubah setelah boss-nya kalah dan setelah cerita tamat.
 - **Jurnal & penunjuk arah:** tab Aktif, Tersedia, dan Selesai, pelacak di bawah minimap, tanda "!" dan "?" di atas NPC, penanda di peta, dan panah saat tujuannya jauh.
 - **Puzzle hacking:** setelah memilih tool yang tepat, Locked Box dibuka lewat puzzle singkat yang isinya acak, dengan 3 tingkat sesuai level box. PORT: baca hasil scan nmap. PASSWORD: simpulkan dari profil pemilik dan kebijakannya. HASH: kenali jenisnya lalu pilih strategi. DATABASE: susun payload SQL. Solusi tanpa kesalahan memberi bonus ALK, dan Esc keluar tanpa penalti.
 - **Siang-malam & cuaca:** satu hari 16 menit. Di malam hari malware di luar desa lebih berbahaya, tapi EXP dan ALK +15%. Ada hujan (ikut menyiram kebun), kabut di SQL Swamp, badai data di Kernel Citadel, dan angin di Packet Plains.
@@ -38,10 +40,11 @@ Dibuat dengan **HTML5 Canvas + JavaScript murni**, tanpa library dan tanpa file 
 ## Lore
 1. **Versi 1.0:** Author membuat Cyberworld sebagai dunia yang damai.
 2. **Update kacau:** malware tiba-tiba bermunculan. Penduduk mulai sadar bahwa mereka hidup di dalam game, dan semua orang mengira Author-nya berubah jadi jahat.
-3. **Lencana Kali:** pemain mengumpulkan semua tools hacking sampai menjadi ROOT. Naga Kali, pemilik tools itu, datang: *"Kamu selama ini menggunakan tools-ku, dan kamu sudah menguasai semuanya. Tetapi itu belum cukup untuk mengalahkan 'dia'. Aku akan membantumu bertarung."* Lalu dia menyatu menjadi Lencana Kali.
-4. **Ruang Root:** di dalam Kernel Citadel, pemain melawan **Author?**, yang mengaku wakil Sang Author. Lencana Kali bangkit menjadi naga dan ikut bertarung.
-5. **Terungkap:** setelah kalah, identitas aslinya muncul: **Bob**.
-6. **15 hari kemudian:** dunia tenang. Author asli datang (*"Kok desaku jadi aneh? Kok gameku jadi aneh?"*) dan menjelaskan bahwa Bob adalah temannya, yang diberi akses ke repo lalu mengutak-atik kode game.
+3. **Boss wilayah:** enam boss menyiksa warga di tiap daerah. Pemain mengalahkan mereka dan mengumpulkan Pecahan Commit, potongan riwayat perubahan dunia yang nama pengirimnya sobek. Warga makin yakin pelakunya Author.
+4. **Lencana Kali:** pemain mengumpulkan semua tools hacking sampai menjadi ROOT. Naga Kali, pemilik tools itu, datang: *"Kamu selama ini menggunakan tools-ku, dan kamu sudah menguasai semuanya. Tetapi itu belum cukup untuk mengalahkan 'dia'. Aku akan membantumu bertarung."* Lalu dia menyatu menjadi Lencana Kali.
+5. **Ruang Root:** di dalam Kernel Citadel, pemain melawan **Author?**, yang mengaku wakil Sang Author. Lencana Kali bangkit menjadi naga dan ikut bertarung.
+6. **Terungkap:** setelah kalah, identitas aslinya muncul: **Bob**. Sobekan di keenam Pecahan Commit menutup dan menampilkan nama yang sama.
+7. **15 hari kemudian:** dunia tenang. Author asli datang (*"Kok desaku jadi aneh? Kok gameku jadi aneh?"*) dan menjelaskan bahwa Bob adalah temannya, yang diberi akses ke repo lalu mengutak-atik kode game.
 
 ## Kontrol
 | Tombol | Aksi |
@@ -78,6 +81,8 @@ python -m http.server 5230
 - `js/rumah.js`: material, Mandor Make (toko, berjalan, membangun), dan rumah pemain
 - `js/kebun.js`: petak kebun, tanaman, pupuk, pengairan, kolam, dan sumur
 - `js/ext.js`: sistem event (`EXT.on` / `EXT.emit`) dan data save tambahan, titik sambung antara `game.js` dan file di bawah
+- `js/cerita.js`: data dan sprite boss wilayah, warga korban, dan misi w1-w6
+- `js/boswilayah.js`: pertarungan 6 boss wilayah (muncul, jurus khas, zona serangan)
 - `js/musuh.js`: gaya serang tiap malware dan boss Firewall Warden
 - `js/sistem.js`: autosave, menu pause, pengaturan, cadangan, dan ekspor/impor save
 - `js/musik.js`: musik chiptune dan efek suara

@@ -230,6 +230,7 @@ function landBlocks() {
   for (const D of OW.dungeons) for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) add(D.x + i, D.y + j, 'Terkena gerbang dungeon');
   for (const b of OW.boxes) if (!(b.drop && b.opened)) add(b.x, b.y, 'Terkena Locked Box');
   for (const m of OW.mons) if (m.disguised) add(m.tx, m.ty, 'Terkena Locked Box');
+  for (const k of WIL_ID) { const [x0, y0] = WIL[k].at || WIL[k].sarang[0]; for (let j = 0; j < WIL_H; j++) for (let i = 0; i < WIL_W; i++) add(x0 + i, y0 + j, 'Terkena sarang boss'); }
   for (const n of OW.npcs) if (!n.gone || n.id === 'mandor') add(n.x, n.y, 'Terkena NPC');
   for (const d of OW.decos) if (d.k === 'fence' || (d.k === 'pot' && OW.reg[oat(d.tx, d.ty)] === 0)) add(d.tx, d.ty, 'Terkena halaman warga');
   return B;
