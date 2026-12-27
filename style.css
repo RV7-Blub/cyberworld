@@ -49,6 +49,15 @@ body{font-family:'VT323',ui-monospace,Consolas,monospace;font-size:20px;user-sel
 #skills .sk.none canvas{opacity:.3}
 #heldName{position:absolute;left:50%;bottom:86px;transform:translateX(-50%);font-family:'Press Start 2P',monospace;font-size:10px;color:#f4f4f4;text-shadow:2px 2px 0 #000;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap}
 #heldName.show{opacity:1;transition:none}
+#skills .sk.kunci{border-color:#b13e53}
+#skills .sk.kunci canvas{opacity:.2}
+#skills .sk.kunci::after{content:attr(data-kunci);position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:'Press Start 2P',monospace;font-size:16px;color:#ff8a7a;background:#2a0a14aa;text-shadow:2px 2px 0 #000}
+#aturan{position:absolute;left:50%;bottom:108px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:8px 14px 12px;border-color:var(--ac);white-space:nowrap}
+#aturan[hidden]{display:none}
+#aturan canvas{width:32px;height:32px;image-rendering:pixelated}
+#aturan b{display:block;font-family:'Press Start 2P',monospace;font-size:12px;font-weight:400;color:var(--ac)}
+#aturan span{font-size:16px;color:#94b0c2}
+#aturan i{position:absolute;left:0;bottom:0;height:4px;background:var(--ac)}
 .slot .eq{position:absolute;left:3px;top:0;font-size:15px;color:#ffcd75;text-shadow:1px 1px 0 #000}
 .sk.on{border-color:#a7f070;background:#16301f}
 .sk.on .n{color:#a7f070}.sk.on .l{color:#94b0c2}
@@ -131,6 +140,7 @@ body{font-family:'VT323',ui-monospace,Consolas,monospace;font-size:20px;user-sel
   #help{display:none}
   #region{top:auto;bottom:80px}
   #heldName{bottom:146px}
+  #aturan{bottom:168px}
   #stat .info{width:150px}
   .sk{width:50px}
 }

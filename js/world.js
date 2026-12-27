@@ -70,7 +70,7 @@ const MON = {
   bug: { name: 'Botnet Bug', spd: 36, sz: 16, weak: 'Bom Logika', hpm: .8, dm: .9 },
   frog: { name: 'Phish Frog', spd: 28, sz: 16, weak: 'Panah Paket', hpm: 1, dm: 1 },
   golem: { name: 'Ransomware Golem', spd: 16, sz: 24, weak: 'Pedang Byte', hpm: 2, dm: 1.4 },
-  warden: { name: 'Firewall Warden', spd: 0, sz: 32, boss: true, weak: null, hpm: 10, dm: 3 },
+  warden: { name: 'Firewall Warden', spd: 24, sz: 32, boss: true, weak: null, hpm: 18, dm: 1.5, atks: ['slam', 'ring', 'spread', 'wall', 'wall'] },
   // mini boss penjaga Kotak Epic di ruang terakhir dungeon. atks = daftar serangan khusus, minion = malware yang dipanggil
   wormking: { name: 'Worm King', spd: 34, sz: 32, mini: true, weak: 'Pedang Byte', hpm: 7, dm: 1.2, atks: ['dash', 'summon', 'spread', 'cables', 'cables'], minion: 'worm' },
   crystalroot: { name: 'Crystal Rootkit', spd: 28, sz: 32, mini: true, weak: 'Bom Logika', hpm: 7, dm: 1.2, atks: ['blink', 'ring', 'summon', 'icewave', 'icewave'], minion: 'shade' },

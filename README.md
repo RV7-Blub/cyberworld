@@ -9,6 +9,8 @@ Dibuat dengan **HTML5 Canvas + JavaScript murni**, tanpa library dan tanpa file 
 - **Kampung Open Source:** pemukiman tepi danau dengan 14 bangunan, Pohon Fork yang bercabang seperti git graph, papan kanban, kincir angin, ladang, dan dermaga. Warganya menjelaskan lisensi, fork dan pull request, laporan bug, dokumentasi, supply chain, dan versi semantik. **Bengkel Bersama** menukar material atau hasil kebun jadi barang, **Warung Cache** memulihkan Integrity dan CPU. 4 misi sampingan (Lv 6–17).
 - **Kerajaan Cipher:** kota bertembok dan berparit seluas 89×56 petak dengan 39 bangunan: istana, pasar, barak, katedral, akademi, taman labirin, dan permukiman. **Ruang Takhta** Ratu Asimetri bisa dimasuki. Penghuninya menjelaskan enkripsi simetris dan asimetris, tanda tangan digital, sertifikat, hash dan salt, 2FA, zero trust, sampai kriptografi pasca-kuantum. **Kantor Sandi** berisi puzzle acak 3 tingkat dengan hadiah ALK tiap 10 menit waktu main. 6 misi sampingan mulai Lv 10, dua di antaranya terbuka setelah cerita utama tamat.
 - **Combat real-time** dengan auto-lock ke malware terdekat. Ada 8 jenis monster (Spam Slime, Worm, Trojan Horse, Rootkit Shade, Botnet Bug, Phish Frog, Ransomware Golem, Firewall Warden), masing-masing punya kelemahan.
+- **Gaya serang malware:** Spam Slime meludahkan peluru, Worm bisa membelah diri saat mati, Trojan Horse menerjang, Rootkit Shade muncul di belakangmu, Botnet Bug memanggil bug lain, Phish Frog melempar item palsu beracun, dan pukulan Ransomware Golem mengunci satu item hotbar selama 5 detik.
+- **Boss Firewall Warden:** lawan opsional di balik gerbang Kernel Citadel (E → Tantang). Dia hanya menerima satu jenis senjata sesuai aturan firewall yang berganti-ganti (pedang, panah, atau bom), menyapu arena dengan tembok api, dan kembali 15 menit setelah dikalahkan. Skill metasploit selalu tembus. Hadiahnya 3 BTC.
 - **Hotbar ala Minecraft:** 10 slot item (ping, Pedang Byte, Panah Paket, Bom Logika, Perisai Firewall, Patch Kit). Ganti item dengan scroll atau angka, dan atur isinya dari inventory. Inventory punya grid 8 kolom yang bisa di-scroll dan baris hotbar di bawahnya: **seret item ke slot** untuk memasang, seret antarslot untuk menukar, dan seret keluar untuk melepas. Karakter memegang dan memakai itemnya, lengkap dengan animasi.
 - **Slot skill:** pasang satu tool dari Profile untuk serangan unik, misalnya naga 7 kepala (hydra), radar (nmap), kucing GPU berantai (hashcat), DROP TABLE (sqlmap), dan sinar exploit (metasploit). Cooldown tiap skill sesuai bobotnya.
 - **Locked Box:** pilih sendiri tool yang cocok dengan gemboknya (PASSWORD, HASH, PORT, DATABASE). Tool yang salah gagal dan ada penjelasan kenapa, supaya pemain belajar.
@@ -76,6 +78,7 @@ python -m http.server 5230
 - `js/rumah.js`: material, Mandor Make (toko, berjalan, membangun), dan rumah pemain
 - `js/kebun.js`: petak kebun, tanaman, pupuk, pengairan, kolam, dan sumur
 - `js/ext.js`: sistem event (`EXT.on` / `EXT.emit`) dan data save tambahan, titik sambung antara `game.js` dan file di bawah
+- `js/musuh.js`: gaya serang tiap malware dan boss Firewall Warden
 - `js/sistem.js`: autosave, menu pause, pengaturan, cadangan, dan ekspor/impor save
 - `js/musik.js`: musik chiptune dan efek suara
 - `js/misi.js`: data misi, papan buruan, jurnal, pelacak, dan penunjuk arah

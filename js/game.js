@@ -537,7 +537,7 @@ const CLUES = {
     phishqueen: 'Phish Queen menembakkan umpan beracun dan memanggil anak-anaknya. Jaga jarak dan pakai busur.',
     ransomlord: 'Ransom Overlord menghantam tanah. Keluar dari lingkaran merah sebelum tinjunya jatuh! Tebasan pedang memukulnya dua kali lebih keras.',
     author: 'Itu dia... yang mengaku Author. Auranya ungu pekat. Keluar dari lingkaran merah, hindari pecahan kristalnya. Kalau Lencana Kali bersinar, biarkan nagamu bekerja.',
-    warden: 'Itu Firewall Warden. Senjata biasa tidak mempan. Hanya skill metasploit (Lv 30) di slot skill yang bisa menembusnya.',
+    warden: 'Itu Firewall Warden. Dia cuma menerima satu jenis senjata, sesuai aturan di papannya: pedang, panah, atau bom. Aturannya berganti terus, jadi siapkan ketiganya di hotbar. Skill metasploit selalu tembus.',
   },
   low: 'Integrity-mu kritis! Buka inventory [I] dan pakai Patch Kit, atau mundur dulu ke Checkpoint Terminal.',
 };
@@ -599,7 +599,7 @@ function takeJohnWeapon() {
 function johnTarget() {
   const p = G.p; let best = null, bd = 1e9;
   for (const m of W.mons) {
-    if (m.dead || m.dying || m.disguised || m.type === 'warden') continue;
+    if (m.dead || m.dying || m.disguised || (m.type === 'warden' && !m.duel)) continue;
     if (m.type === 'shade' && m.scan <= 0 && Math.hypot(m.x - p.x, m.y - p.y) > 45) continue;
     const dp = Math.hypot(m.x - p.x, m.y - p.y), dj = Math.hypot(m.x - JF.x, m.y - JF.y);
     if (dp > 120 || dj > 170) continue;
@@ -1235,7 +1235,7 @@ const NPC_TALK = {
     ];
     say('Author', lines[(G.flags.atip = ((G.flags.atip || 0) + 1)) % lines.length]);
   },
-  ani() { say('Admin Ani', 'Kudengar Firewall Warden menjaga gerbang Kernel Citadel.\nKatanya dia tidak bisa ditembus brute force biasa. Butuh exploit sungguhan.'); },
+  ani() { say('Admin Ani', 'Kudengar Firewall Warden menjaga gerbang Kernel Citadel.\nKatanya dia tidak bisa ditembus brute force biasa. Aturannya berganti terus, dan cuma exploit sungguhan yang selalu tembus.'); },
   bit() { say('Bit', 'Psst! Di Packet Plains ada box yang bisa JALAN SENDIRI.\nByte bilang itu namanya Trojan. Aku nggak percaya.'); },
   byte() { say('Byte', 'Bit penakut. Tapi serius, box yang terlalu gampang ditemukan itu mencurigakan.\nBox asli biasanya ada di tempat terpencil.'); },
 };
@@ -1551,7 +1551,7 @@ const hitH = m => m.type === 'author' ? 63 : MON[m.type].sz; // tinggi hitbox, t
 function findLock() {
   const p = G.p; let best = null, bd = LOCK_R;
   for (const m of W.mons) {
-    if (m.dead || m.dying || m.disguised || m.type === 'warden') continue;
+    if (m.dead || m.dying || m.disguised || (m.type === 'warden' && !m.duel)) continue;
     const d = Math.hypot(m.x - p.x, m.y - p.y);
     if (m.type === 'shade' && m.scan <= 0 && d > 45) continue; // Rootkit Shade baru bisa di-lock kalau dekat / sudah di-scan
     if (d < bd) { bd = d; best = m; }
@@ -1572,7 +1572,7 @@ function aimVec() {
 function faceAim(dx, dy) { G.p.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down'); G.p.aimT = .35; }
 
 function useGear(n) {
-  const s = GEAR[n]; if (!s || (G.cds[n] || 0) > 0) return;
+  const s = GEAR[n]; if (!s || (G.cds[n] || 0) > 0 || slotTerkunci(n)) return;
   if (!hasGear(n)) { toast(`${n} habis`, 'Cari lagi dari box atau monster.', 1200); G.cds[n] = .8; return; }
   if (G.cpu < s.cpu) { toast('CPU tidak cukup', 'Tunggu CPU terisi, atau pakai ransum CPU [I].', 1500); beep(120, .1); return; }
   if (s.kind === 'farm') { farmUse(n, s); updateBars(); return; }
@@ -1634,7 +1634,7 @@ const SKILLS = {
   hashcat: { name: 'Kucing GPU', cpu: 30, cd: 20, col: C.o, dmg: 3, n: 5, range: 130, desc: 'Kucing GPU melompat berantai ke 5 malware terdekat.' },
   sqlmap: { name: 'DROP TABLE', cpu: 35, cd: 22, col: C.lg, dmg: 4.5, rad: 40, range: 130, desc: 'Tabel database jatuh dari langit ke target. Damage area dan stun 1,5 detik.' },
   'aircrack-ng': { name: 'Gelombang WiFi', cpu: 40, cd: 25, col: C.c, dmg: 2.5, rad: 130, desc: 'Gelombang WiFi raksasa di sekelilingmu. Semua malware kena damage dan stun 2 detik.' },
-  metasploit: { name: 'Exploit', cpu: 60, cd: 35, col: C.r, dmg: 9, len: 230, desc: 'Mengisi daya lalu menembakkan sinar exploit raksasa. Satu-satunya serangan yang bisa melukai Firewall Warden.' },
+  metasploit: { name: 'Exploit', cpu: 60, cd: 35, col: C.r, dmg: 9, len: 230, desc: 'Mengisi daya lalu menembakkan sinar exploit raksasa. Satu-satunya skill yang menembus semua aturan Firewall Warden.' },
 };
 function useSkill() {
   if (G.ps.shock > 0) { floatText(G.p.x, G.p.y - 42, 'SETRUM!', C.c); return; }
@@ -1811,7 +1811,7 @@ const SKILL_FX = {
 function hurt(m, mult, tool, crit2, noKb, from) {
   if (m.dead || m.dying) return false;
   if (m.disguised) revealTrojan(m);
-  if (m.type === 'warden' && tool !== 'metasploit') { floatText(m.x, m.y - 34, 'IMMUNE', C.lgr); return false; } // hanya skill metasploit
+  if (m.type === 'warden' && !wardenIzin(m, tool)) return false; // aturan firewall (musuh.js)
   const def = MON[m.type];
   let d = atk() * mult * (.85 + Math.random() * .3), tag = '';
   const gt = GEAR[tool], wk = gt && gt.sword ? 'Pedang Byte' : gt && gt.bow ? 'Panah Paket' : tool; // kelemahan pedang & busur berlaku untuk semua tier
@@ -1825,7 +1825,7 @@ function hurt(m, mult, tool, crit2, noKb, from) {
   hitSpark(m, gt, tool, tag.includes('CRIT'), from);
   m.lastPas = (gt && gt.pas) || null; // dipakai Overflow: hanya kalau pukulan terakhir dari pedang berpasif itu
   if (gt && gt.pas && m.hp > 0) applyPassive(m, gt.pas, mult, from);
-  if (!noKb && !def.mini) { // knockback (ping hotbar tidak mendorong malware; mini boss terlalu berat untuk didorong)
+  if (!noKb && !def.mini && !def.boss) { // knockback (ping hotbar tidak mendorong malware; mini boss terlalu berat untuk didorong)
     const o = from || G.p, a = Math.atan2(m.y - o.y, m.x - o.x);
     for (let k = 0; k < 4; k++) { tryMove(m, Math.cos(a) * 1.5, 0, hitM); tryMove(m, 0, Math.sin(a) * 1.5, hitM); }
   }
@@ -1960,15 +1960,17 @@ function killMon(m) {
   clearStatus(m);
   m.dead = true; m.respawn = def.mini ? Infinity : 45; // mini boss kembali lewat timer 15 menit, bukan respawn biasa
   shatter(m);
-  EXT.emit('kill', m);
+  if (!m.kecil) EXT.emit('kill', m); // worm hasil belahan tidak dihitung misi
+  belahWorm(m); m.g = null; m.gcd = null; m.call = 0;
   beep(180, .15, 'square', .04); setTimeout(() => beep(90, .2, 'square', .04), 80);
-  const exp = Math.max(1, Math.round((5 + m.lv * 3) * Math.max(.3, Math.min(1.6, 1 + (m.lv - G.lv) * .1)) * (def.mini ? 8 : m.minion ? .5 : 1) * cuBonus(m))); // cuBonus: +15% di malam hari (cuaca.js)
+  const exp = Math.max(1, Math.round((5 + m.lv * 3) * Math.max(.3, Math.min(1.6, 1 + (m.lv - G.lv) * .1)) * (def.mini || def.boss ? 8 : m.minion ? .5 : 1) * cuBonus(m))); // cuBonus: +15% di malam hari (cuaca.js)
   floatText(m.x, m.y - 34, `+${exp} EXP`, C.y);
   gainExp(exp);
   addCoin('alk', Math.round((3 + m.lv * 2) * (.8 + Math.random() * .4) * (def.boss ? 10 : def.mini ? 8 : m.minion ? .5 : 1) * cuBonus(m)), m.x, m.y - 34);
   const btc = def.final ? 10 : def.boss ? 3 : def.mini ? 1 : m.lv >= 15 && Math.random() < .04 + (m.lv - 15) * .004 ? 1 : 0;
   if (btc) { addCoin('btc', btc, m.x, m.y - 42); if (!def.mini) { toast(`+${btc} Botcoin!`, `${def.name} menyimpan dompet kripto.`, 2200); chime(); } }
   if (def.mini) return bossKilled(m);
+  if (def.boss) return wardenKalah(m);
   if (m.minion) return; // minion mini boss tidak menjatuhkan box
   const reg = W.arena ? -1 : G.dun ? W.theme.region : W.reg[idx(Math.floor(m.x / TS), Math.floor(m.y / TS))];
   const es = reg > 0 && regionSword(reg);
@@ -2283,7 +2285,7 @@ function openEpic(c) {
 
 // ---- mini boss: menjaga ruang boss, menyerang dengan pola khusus (garis/lingkaran merah = peringatan) ----
 const inRoom = (m, x, y) => { const r = m.room; return x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1; };
-const BOSS_SHOT = { wormking: [C.o, 'red'], crystalroot: [C.lvio, 'vio'], phishqueen: [C.y, 'yel'], ransomlord: [C.r, 'red'], author: [C.lvio, 'vio'] };
+const BOSS_SHOT = { wormking: [C.o, 'red'], crystalroot: [C.lvio, 'vio'], phishqueen: [C.y, 'yel'], ransomlord: [C.r, 'red'], warden: [C.o, 'red'], author: [C.lvio, 'vio'] };
 const bdmg = (m, k = 1) => Math.round((4 + m.lv * 2) * MON[m.type].dm * .5 * k);
 function eshot(m, a, sp, k = 1) { const [col, light] = BOSS_SHOT[m.type]; G.eshots.push({ x: m.x, y: m.y - 14, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 3.5, dmg: bdmg(m, k), col, light }); }
 function spawnMinion(B) {
@@ -2305,7 +2307,7 @@ const BOSS_ACT = {
   } },
   summon: { dur: .9, run(m, A, dt, rage) {
     if (!once(A, .5, 's')) return;
-    const alive = W.mons.filter(x => x.minion && !x.dead).length;
+    const alive = W.mons.filter(x => x.minion && !x.kecil && !x.dead).length;
     for (let k = Math.min(rage ? 3 : 2, 5 - alive); k > 0; k--) spawnMinion(m);
     floatText(m.x, m.y - 40, 'SUMMON!', C.lvio); beep(180, .3, 'triangle', .05);
   } },
@@ -2408,7 +2410,7 @@ function drawBossWarn(b, cx, cy) {
 // ---------------- HAZARD BOSS & EFEK DRAMATIS ----------------
 // Hazard tema tiap boss. Semuanya punya fase peringatan (warn) dulu baru aktif, jadi selalu bisa dihindari (atau di-dodge dengan Q).
 // zap: kabel bertegangan (Worm King) · ice: duri es (Crystal Rootkit) · fog: kabut racun (Phish Queen) · lava: erupsi lava (Ransom Overlord)
-const BOSS_TITLE = { wormking: 'Raja Cacing Jaringan', crystalroot: 'Penyusup Gua Hash', phishqueen: 'Ratu Umpan Rawa', ransomlord: 'Penguasa Enkripsi', author: 'Penulis Ulang Dunia' };
+const BOSS_TITLE = { wormking: 'Raja Cacing Jaringan', crystalroot: 'Penyusup Gua Hash', phishqueen: 'Ratu Umpan Rawa', ransomlord: 'Penguasa Enkripsi', warden: 'Penjaga Aturan Kernel', author: 'Penulis Ulang Dunia' };
 const STATUS = {
   shock: { name: 'SETRUM', col: C.c, ic: '⚡', info: 'tidak bisa menyerang' },
   frost: { name: 'BEKU', col: C.lb, ic: '❄', info: 'gerak lambat' },
@@ -3151,15 +3153,18 @@ function updMonsters(dt) {
     const dx = p.x - m.x, dy = p.y - m.y, d = Math.hypot(dx, dy);
     if (d > 420) continue;
     if (G.flags.john && !m.disguised && d < 85 && !G.flags['seen_' + m.type]) { G.flags['seen_' + m.type] = true; johnClue(CLUES.mon[m.type]); return; }
-    if (m.type === 'warden') continue;
+    if (m.type === 'warden') { updWarden(m, dt); continue; }
     if (MON[m.type].mini) { updBoss(m, dt); continue; }
     if (m.disguised) { if (d < 26) revealTrojan(m); continue; }
     if (m.stun > 0) { m.stun -= dt; continue; }
     const def = MON[m.type];
-    const nb = cuBonus(m), aggro = d < (nb > 1 ? 90 : 72) && G.stealth <= 0 && Math.hypot(m.x - m.hx, m.y - m.hy) < 170;
+    const nb = cuBonus(m), near = G.stealth <= 0 && Math.hypot(m.x - m.hx, m.y - m.hy) < 170, lihat = near && d < (nb > 1 ? 90 : 72);
+    if (m.call > 0) m.call -= dt;
+    const aggro = lihat || (m.call > 0 && G.stealth <= 0 && d < 300 && Math.hypot(m.x - m.hx, m.y - m.hy) < 260); // m.call: dipanggil Botnet Bug lain
     let tx, ty, sp = def.spd * slowK(m);
     if (aggro && G.flags.john) G.dangerT = 0;
     if (m.jAggro > 0) m.jAggro -= dt;
+    if (gayaMusuh(m, dt, d, lihat)) continue; // gaya serang khas (musuh.js)
     const jx = JF && !JF.out ? JF.x - m.x : 0, jy = JF && !JF.out ? JF.y - m.y : 0, jd = Math.hypot(jx, jy);
     if (aggro) { tx = dx / d; ty = dy / d; sp *= 1.25; if (d < 10) { tx = 0; ty = 0; } }
     else if (m.jAggro > 0 && jd > 0 && jd < 120) { tx = jx / jd; ty = jy / jd; sp *= 1.15; if (jd < 10) { tx = 0; ty = 0; } } // balas mengejar John
@@ -3180,10 +3185,10 @@ function updMonsters(dt) {
       if (Math.abs(tx) > .1) m.face = tx < 0 ? -1 : 1;
     }
     const reach = def.sz > 16 ? 18 : 13;
-    if (d < reach && m.cd <= 0 && G.stealth <= 0) { m.cd = 1.1; damagePlayer(Math.round((4 + m.lv * 2) * (def.dm || 1) * nb), m); }
+    if (d < reach && m.cd <= 0 && G.stealth <= 0) { const h0 = G.hp; m.cd = 1.1; damagePlayer(Math.round((4 + m.lv * 2) * (def.dm || 1) * nb), m); if (m.type === 'golem' && G.hp < h0 && G.mode === 'play') kunciSlot(m); }
     else if (jd > 0 && jd < reach && m.cd <= 0) { m.cd = 1.1; damageJohn(Math.round((4 + m.lv * 2) * (def.dm || 1)), m); }
   }
-  if (G.dun && W.mons.some(m => m.minion && m.dead)) W.mons = W.mons.filter(m => !(m.minion && m.dead)); // minion boss tidak respawn
+  if (W.mons.some(m => m.minion && m.dead)) W.mons = W.mons.filter(m => !(m.minion && m.dead)); // minion boss tidak respawn
 }
 
 function updRegion(dt) {
@@ -3508,7 +3513,10 @@ function render() {
     }
     L.push({ y: m.y, f: () => {
       shadow(m.x - cx, m.y - cy, sz * .7);
-      b.globalAlpha = a; drawSpr(b, img, m.x + lx - sz / 2 - cx, m.y + ly - ih + 2 + fl - cy); b.globalAlpha = 1;
+      b.globalAlpha = a;
+      if (m.kecil) b.drawImage(img, Math.round(m.x + lx - sz * .3 - cx), Math.round(m.y + ly - ih * .6 + 2 - cy), Math.round(sz * .6), Math.round(ih * .6));
+      else drawSpr(b, img, m.x + lx - sz / 2 - cx, m.y + ly - ih + 2 + fl - cy);
+      b.globalAlpha = 1;
       if (tell && a > .4) drawTell(b, Math.round(m.x - cx), Math.round(m.y - ih - cy)); if (m.stun > .3 && !m.disguised) drawDizzy(b, m.x - cx, m.y - ih - cy, sz * .35);
       if (m.scan > 0) { b.fillStyle = C.lg; b.fillRect(Math.round(m.x - cx) - 1, Math.round(m.y - ih - 2 - cy), 3, 1); }
       if (!m.disguised && (m.frost > 0 || m.poison || m.burn > 0)) drawStatus(b, m, cx, cy, ih);
