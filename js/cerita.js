@@ -2,7 +2,7 @@
 // ============================================================
 //  CYBERWORLD - cerita.js
 //  Cerita boss wilayah: data boss, sprite, sarang di peta, 6 warga korban, Pecahan Commit,
-//  misi utama w1-w6, dan misi sampingan.
+//  misi utama w1-w6, misi sampingan, dan Easter egg.
 //  Dimuat sebelum game.js: isi fungsinya baru memakai G, W, NPC_TALK, dst. saat dipanggil.
 //  Pertarungan boss-nya ada di js/boswilayah.js.
 // ============================================================
@@ -138,6 +138,19 @@ function ceritaSprites() {
     R(3, 1, 9, 13, '#e8dcc0'); R(3, 1, 9, 1, C.w); R(11, 2, 1, 11, '#b8a888'); R(12, 3, 1, 2, '#e8dcc0'); R(12, 8, 1, 3, '#e8dcc0'); R(3, 14, 3, 1, '#e8dcc0'); R(8, 14, 2, 1, '#e8dcc0');
     R(5, 3, 5, 1, C.vio); R(5, 5, 2, 1, C.gr); R(7, 5, 4, 2, '#6a5a48'); R(5, 8, 5, 1, C.g); R(5, 10, 4, 1, C.g); R(5, 12, 5, 1, C.r);
   });
+  const nisan = v => spr(20, 24, R => { // makam fitur
+    R(4, 3, 12, 18, '#7f8a99'); R(5, 1, 10, 2, '#7f8a99'); R(4, 3, 2, 18, '#aab5c4'); R(5, 1, 9, 1, '#d3dae2'); R(14, 4, 2, 17, '#566073'); R(2, 20, 16, 3, '#5c4a3a'); R(3, 20, 14, 1, '#7a6650');
+    R(7, 6, 6, 1, C.dgr); R(7, 9, 6, 1, C.dgr); R(7, 12, 4, 1, C.dgr); if (v === 1) { R(6, 17, 2, 3, C.g); R(5, 16, 2, 2, C.r); } if (v === 2) { R(5, 18, 5, 2, C.g); R(4, 14, 1, 4, C.g); }
+  });
+  Object.assign(SPR.obj, {
+    cr_nisan: [0, 1, 2].map(nisan),
+    cr_prasasti: [spr(24, 30, R => { R(3, 3, 18, 24, '#43365c'); R(5, 1, 14, 2, '#43365c'); R(3, 3, 3, 24, '#6a5890'); R(5, 1, 13, 1, C.lvio); R(18, 4, 3, 23, '#2e2440'); R(1, 26, 22, 3, '#2e2440'); for (const [y, w] of [[7, 10], [11, 8], [15, 10], [19, 6]]) for (let i = 0; i < w; i += 2) R(7 + i, y, 1, 2, C.c); })],
+    cr_tua: [spr(24, 28, R => { R(2, 2, 20, 16, '#b8a888'); R(2, 2, 20, 2, '#e8dcc0'); R(20, 4, 2, 14, '#8a7a60'); R(5, 5, 14, 10, '#0c1a10'); R(6, 7, 7, 1, C.o); R(6, 9, 4, 1, C.o); R(11, 9, 2, 2, C.y); R(5, 18, 14, 3, '#8a7a60'); R(1, 21, 22, 5, '#b8a888'); R(2, 22, 20, 1, '#e8dcc0'); for (let i = 0; i < 9; i++) R(3 + i * 2, 24, 1, 1, '#5c4a3a'); R(16, 16, 2, 1, C.r); })],
+    cr_meja: [spr(48, 30, R => { R(1, 14, 46, 5, '#8a5a3a'); R(1, 14, 46, 1, '#b8824e'); R(3, 19, 4, 10, '#5c3a24'); R(41, 19, 4, 10, '#5c3a24'); for (const x of [6, 25]) { R(x, 1, 17, 11, C.k); R(x + 1, 2, 15, 9, '#12203a'); R(x + 7, 12, 3, 2, C.gr); } for (let i = 0; i < 4; i++) { R(8, 3 + i * 2, 4 + (i * 5) % 8, 1, [C.lg, C.c, C.y, C.lvio][i]); R(27, 3 + i * 2, 3 + (i * 7) % 9, 1, [C.c, C.o, C.lg, C.y][i]); } R(18, 16, 12, 2, C.lgr); R(33, 13, 4, 4, C.w); R(34, 12, 2, 1, '#8a5a3a'); })],
+    cr_papan: [spr(48, 34, R => { R(1, 1, 46, 26, C.gr); R(3, 3, 42, 22, C.w); R(6, 6, 14, 1, C.b); R(6, 9, 10, 1, C.b); for (const [x, y, c] of [[24, 6, C.y], [32, 6, C.lg], [24, 14, '#f2a0b8'], [32, 14, C.c]]) R(x, y, 7, 6, c); R(6, 14, 14, 8, '#dce6f0'); R(8, 20, 2, 2, C.r); R(11, 18, 2, 4, C.o); R(14, 16, 2, 6, C.g); R(8, 27, 3, 6, C.gr); R(37, 27, 3, 6, C.gr); })],
+    cr_kasur: [spr(34, 24, R => { R(1, 6, 32, 16, '#5c3a24'); R(2, 5, 30, 14, '#f4f4f4'); R(12, 5, 20, 14, C.b); R(12, 5, 20, 2, C.lb); R(3, 7, 8, 8, '#dce6f0'); R(16, 10, 3, 3, C.y); R(24, 13, 3, 3, C.y); })],
+    cr_server: [0, 1, 2, 3].map(f => spr(20, 38, R => { R(1, 1, 18, 35, C.dgr); R(1, 1, 18, 1, C.gr); for (let i = 0; i < 6; i++) { R(3, 4 + i * 5, 14, 4, '#1a1c2c'); R(5, 6 + i * 5, 5, 1, C.gr); R(12, 5 + i * 5, 2, 2, (i + f) % 3 ? C.lg : C.g); R(15, 5 + i * 5, 1, 2, (i * 2 + f) % 4 ? C.c : C.o); } })),
+  });
   // kucing Sudo Sensei: kucing kampung yang diwarnai ulang jadi abu-abu ungu
   const ku = SPR.kamKucing.right[0], c = mkCanvas(ku.width, ku.height), g = c.getContext('2d'); g.drawImage(ku, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(80,64,140,.6)'; g.fillRect(0, 0, c.width, c.height); SPR.crKucing = c;
 }
@@ -150,6 +163,7 @@ const CR_NAMA = { cr_pos: 'Pak Pos Paket', cr_mirror: 'Mbak Mirror', cr_tambang:
 const CR_TITIK = { // tempat yang bisa didatangi: barang misi sampingan
   barang0: [150, 40], barang1: [164, 48], barang2: [150, 78], barang3: [164, 92], topi0: [72, 52], kucing0: [101, 101], kucing1: [79, 125], kucing2: [90, 128],
 };
+const CR_BENDA = { nisan0: ['cr_nisan', 30, 122, 0], nisan1: ['cr_nisan', 33, 122, 1], nisan2: ['cr_nisan', 36, 122, 2], prasasti: ['cr_prasasti', 24, 44, 0], tua: ['cr_tua', 122, 96, 0] };
 function ceritaPasang(w) {
   const at = (x, y) => y * w.w + x, AIR = new Set([T.SWATER, T.CWALL, T.CWALL2, T.STREAM]), alas = [T.GRASS_V, T.GRASS_P, T.CFLOOR, T.MUD, T.METAL, T.GRASS_P, T.GRASS_P];
   // sarang boss: pohon, batu, kristal, dan air di dalamnya dibersihkan supaya cukup lega untuk bertarung
@@ -173,6 +187,7 @@ function ceritaPasang(w) {
     return [X, Y];
   };
   for (const id in CR_LUBANG) { const [x, y] = CR_AT[id] = cari(...CR_LUBANG[id], true); w.npcs.push({ id, name: CR_NAMA[id], x, y, face: 'down' }); }
+  for (const k in CR_BENDA) { const [type, X, Y, v] = CR_BENDA[k], [x, y] = CR_AT[k] = cari(X, Y, true); w.objects.push({ type, x, y, fw: 1, fh: 1, v }); }
   for (const k in CR_TITIK) CR_AT[k] = cari(...CR_TITIK[k], false);
   w.decoAt = decoIndex(w.decos);
 }
@@ -384,10 +399,100 @@ EXT.on('data misi', () => {
 });
 EXT.on('kill', m => { if (W === OW && (G.night || 0) > .5) { const r = misiRegion(m); if (r === 0 || r === 1) misiHitung('ronda', () => true); } });
 
+// ---------------- EASTER EGG ----------------
+const EGG = { konami: 'Kode Lama', sensei: 'Sepuluh Kali', bebek: 'Rubber Duck', makam: 'Makam Fitur', caesar: 'Pesan Bergeser', sudo: 'Kata Ajaib', tengah: 'NPC 404', dev: 'Ruang Developer' };
+const eggN = () => Object.keys(EGG).filter(k => G.flags['egg_' + k]).length;
+function egg(k) {
+  if (G.flags['egg_' + k]) return; G.flags['egg_' + k] = true; const n = eggN(), N = Object.keys(EGG).length;
+  addCoin('alk', 100); chime(); toast(`Rahasia ditemukan: ${EGG[k]}`, `${n} dari ${N} · +100 ALK` + (n === N - 1 && k !== 'dev' ? ' · Terminal tua di Packet Plains timur berkedip...' : ''), 4500);
+  if (W === OW) buildInter();
+}
+const eggDev = () => eggN() - (G.flags.egg_dev ? 1 : 0) >= Object.keys(EGG).length - 1;
+// 1) kode Konami saat bermain
+const KONAMI = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'KeyB', 'KeyA']; let konamiI = 0;
+EXT.on('key', code => {
+  if (G.mode !== 'play') { konamiI = 0; return; }
+  konamiI = code === KONAMI[konamiI] ? konamiI + 1 : code !== KONAMI[0] ? 0 : konamiI === 2 ? 2 : 1;
+  if (konamiI < KONAMI.length) return;
+  konamiI = 0; G.hp = maxHP(); G.cpu = maxCPU(); updateBars(); G.shake = .3;
+  dialog([{ who: 'SYSTEM', text: '> kode lama terdeteksi\n> menambahkan 30 nyawa... GAGAL\n> game ini tidak punya sistem nyawa' }, { who: 'SYSTEM', text: 'Tapi niatmu dihargai. Integrity dan CPU dipulihkan penuh.' }], () => egg('konami')); return true;
+});
+// 2) Sudo Sensei diajak bicara 10 kali berturut-turut
+let eggBicara = 0;
+EXT.on('npc', id => {
+  if (id !== 'sensei') { eggBicara = 0; return false; }
+  if (!G.flags.tutBox || misiTanda('sensei')) return false;
+  if (++eggBicara < 10) return false;
+  eggBicara = 0;
+  dialog(['Hohoho. Ada yang bisa ku... kamu lagi.', 'Sepuluh kali. Kamu bicara denganku SEPULUH KALI. Di dunia nyata, ini namanya brute force, dan akunmu sudah kukunci dari kali kelima.', 'Baiklah, kamu menang. Rahasianya: aku sebenarnya tidak botak. Rambutku cuma belum di-render.'].map(text => ({ who: 'Sudo Sensei', text })), () => egg('sensei')); return true;
+});
+// 3) bebek kampung: cerita ke bebek karet
+function eggBebek() {
+  const jawab = ['"Kwek." (Rubber menatapmu. Tiba-tiba kamu sadar: kamu belum menyimpan file-nya.)', '"Kwek kwek." (Ducky memiringkan kepala. Kamu sadar pesan error-nya sudah menyebut nomor barisnya dari tadi.)', '"..." (Debug berkedip pelan. Kamu sadar belum makan sejak pagi. Itu bug-nya.)'];
+  dialog([{ who: 'Bebek Kampung', text: 'Tiga bebek berhenti berenang dan menatapmu dengan penuh perhatian. Mau cerita apa?', choices: ['Kodeku sudah benar tapi hasilnya salah', 'Muncul error dan aku panik', 'Aku lelah'], choose: i => say(['Rubber', 'Ducky', 'Debug'][i], jawab[i], () => egg('bebek')) }]);
+}
+// 4) makam fitur yang tidak jadi dirilis
+const EGG_MAKAM = ['MODE MULTIPLAYER\n"Lahir di papan tulis, wafat di estimasi waktu."\nDi bawahnya ada bunga dan tiket yang masih berstatus In Progress.', 'SISTEM MEMANCING\n"Semua game harus punya memancing," katanya.\nAda joran kecil tertancap di tanah. Mang Pull pernah ke sini.', 'TOMBOL "PERBAIKI SEMUA BUG"\n"Ditekan sekali. Kami tidak membicarakannya lagi."'];
+function eggMakam(i) { G.flags['mk' + i] = true; say('Makam Fitur', EGG_MAKAM[i], () => { if ([0, 1, 2].every(k => G.flags['mk' + k])) egg('makam'); }); }
+// 5) prasasti sandi Caesar
+function eggCaesar() {
+  const asli = 'KATA AJAIBNYA TOLONG', tulis = kerGeser(asli, 3);
+  if (G.flags.egg_caesar) return say('Prasasti Tua', `${tulis}\nDigeser mundur 3 huruf: "${asli}".`);
+  const J = [5, 3, 13].map(k => [k, kerGeser(tulis, -k)]);
+  dialog([{ who: 'Prasasti Tua', text: `Hurufnya menyala biru:\n"${tulis}"\nDi kaki batu terukir tiga anak tangga.` }, { who: 'Prasasti Tua', text: 'Geser mundur berapa huruf?', choices: [...J.map(q => `Mundur ${q[0]}`), 'Biarkan'], choose: i => { if (!J[i]) return; say('Prasasti Tua', `"${J[i][1]}"` + (J[i][0] === 3 ? '\nTerbaca! Entah siapa yang perlu mendengarnya.' : '\nTidak masuk akal. Bu Caesar di kerajaan pasti tertawa.'), () => { if (J[i][0] === 3) egg('caesar'); }); } }]);
+}
+// 6) terminal tua yang gampang tersinggung
+function eggTua() {
+  if (eggDev()) return dialog([{ who: 'Terminal Tua', text: '> semua rahasia ditemukan\n> /home/developer: akses dibuka\nBaiklah. Masuk. Lepas sepatumu.', choices: ['Masuk', 'Nanti'], choose: i => { if (!i) devMasuk(); } }]);
+  if (G.flags.egg_sudo) return say('Terminal Tua', `> halo lagi, orang sopan\n> rahasia ditemukan: ${eggN()}/${Object.keys(EGG).length}\n> kembali kalau tinggal satu yang tersisa`);
+  const marah = ['> sudo: permintaan ditolak.\n> Kamu pikir kamu siapa? ROOT?', '> sudo sudo: menyuruh dua kali tidak membuatnya dua kali lebih sopan.\n> Kejadian ini akan dilaporkan. Ke siapa? Ke diriku sendiri. Aku kecewa.'];
+  dialog([{ who: 'Terminal Tua', text: 'Layar oranye tua menyala dengan malas.\nguest@kuno:~$ _', choices: ['sudo buka', 'sudo sudo buka', 'tolong buka'], choose: i => i < 2 ? say('Terminal Tua', marah[i]) : say('Terminal Tua', '> ...\n> Empat puluh tahun. Baru kamu yang bilang "tolong".\n> (Ada bunyi klik kecil. Kursornya berkedip lebih hangat.)', () => egg('sudo')) }]);
+}
+// 7) tengah malam (00:00-02:00) di air mancur desa
+const eggMalam = () => cuHour() < 2, EGG_HANTU = [VIL.x + 1.5, VIL.y + 1.6];
+function eggHantu() {
+  dialog([{ who: 'NPC_404', text: 'Halo! Namaku [undefined]. Selamat datang di [object Object].' }, { who: 'NPC_404', text: 'Aku karakter tes pertama di dunia ini. Harusnya aku dihapus sebelum rilis, tapi ada yang lupa. Jadi aku keluar saat sepi.' }, { who: 'NPC_404', text: 'Jangan bilang siapa-siapa, ya. Kalau ada yang bertanya, bilang saja: "di komputerku tidak muncul."' }], () => egg('tengah'));
+}
+// 8) ruang developer
+const DEV_D = { id: 'crdev', x: 0, y: 0, name: 'Ruang Developer', lv: [0, 0] };
+function genDev() {
+  const w0 = 44, h0 = 40, N = w0 * h0, w = 13, h = 9, rx = 15, ry = 16, at = (x, y) => y * w0 + x, tile = new Uint8Array(N).fill(T.DWALL1), solid = new Uint8Array(N).fill(1), objects = [];
+  for (let y = ry; y < ry + h; y++) for (let x = rx; x < rx + w; x++) { tile[at(x, y)] = T.METAL; solid[at(x, y)] = 0; }
+  const put = (type, x, y, fw = 1, o = {}) => { objects.push({ type, x: rx + x, y: ry + y, fw, fh: 1, v: 0, ...o }); for (let i = 0; i < fw; i++) solid[at(rx + x + i, ry + y)] = 1; };
+  put('cr_papan', 1, 0, 3); put('cr_meja', 5, 1, 3); put('cr_server', 10, 0, 1, { anim: 4, light: 'green', lh: 20 }); put('cr_server', 11, 0, 1, { anim: 4, light: 'cyan', lh: 20 }); put('cr_kasur', 0, 5, 2);
+  return { w: w0, h: h0, home: 9, takhta: true, dev: true, bake: devBake, room: { x: rx, y: ry, w, h }, theme: { region: 0, dark: .18, light: 'yel', col: C.lg, sub: 'Ruang Developer' }, door: [rx + 6, ry + h - 1],
+    tile, solid, reg: new Uint8Array(N), pathM: new Uint8Array(N), occ: new Uint8Array(N), objects, npcs: [], boxes: [], signs: [], kiosks: [], doors: [], mons: [], centers: [], decos: [] };
+}
+function devBake(w) {
+  const g = mkCanvas(w.w * TS, w.h * TS), c = g.getContext('2d'), { x, y, w: rw, h: rh } = w.room, X = x * TS, Y = y * TS, PW = rw * TS, PH = rh * TS, R = (a, b, ww, hh, col) => { c.fillStyle = col; c.fillRect(a, b, ww, hh); };
+  R(0, 0, g.width, g.height, '#07070d'); R(X - 8, Y - 44, PW + 16, PH + 52, '#1a1c2c'); R(X, Y - 38, PW, 38, '#333c57'); R(X, Y - 38, PW, 3, '#566c86'); R(X, Y - 5, PW, 5, '#262b44');
+  for (let i = 0; i < 14; i++) for (let j = 0; j < 3; j++) if ((i * 7 + j * 5) % 4) R(X + 88 + (i % 7) * 9, Y - 33 + j * 7 + (i > 6 ? 3 : 0), 3 + (i * 3 + j) % 6, 1, [C.g, C.dg, C.gr][(i + j) % 3]); // kode di dinding
+  for (let j = 0; j < rh; j++) for (let i = 0; i < rw * 2; i++) R(X + i * 8, Y + j * 16, 8, 16, ['#6b4836', '#785240', '#735040', '#624232'][(i * 3 + j * 5 + (i ^ j)) % 4]);
+  for (let j = 0; j <= rh * 2; j++) R(X, Y + j * 8, PW, 1, '#4e3226');
+  R(X + 64, Y + 52, 84, 48, '#3b2a5c'); R(X + 66, Y + 54, 80, 44, '#5d3a8a'); R(X + 70, Y + 58, 72, 36, '#6e489e'); for (let i = 0; i < 5; i++) { R(X + 96 + i * 2, Y + 72 - i * 2, 2, 2, C.y); R(X + 96 + i * 2, Y + 72 + i * 2, 2, 2, C.y); } R(X + 112, Y + 80, 10, 2, C.y); // karpet bergambar prompt
+  const [dx, dy] = w.door; R(dx * TS - 4, dy * TS + 13, 24, 10, '#ffe6a8'); w.ground = g;
+}
+function devMasuk() {
+  DEV_D.x = CR_AT.tua[0]; DEV_D.y = CR_AT.tua[1]; const N = genDev(); MW = N.w; MH = N.h; bakeWorld(N); G.dun = DEV_D; switchWorld(N);
+  G.p.x = N.door[0] * TS + 8; G.p.y = N.door[1] * TS + 6; G.p.dir = 'up'; G.p.inv = 1; G.cam.x = G.p.x - VW / 2; G.cam.y = G.p.y - VH / 2; G.dark = N.theme.dark;
+  banner('RUANG DEVELOPER', '/home/developer · jangan sentuh kopinya', C.lg); $('regName').textContent = 'Ruang Developer'; $('regName').style.color = C.lg; $('regLv').textContent = 'Rahasia';
+}
+const DEV_BENDA = [
+  ['cr_meja', 'Periksa', () => dialog([{ who: 'Meja Developer', text: 'Dua monitor, satu kopi dingin, 47 tab terbuka. Tab pertama: "cara keluar dari vim".' }, { who: 'Meja Developer', text: 'Di layar ada catatan:\n// TODO: tulis akhir yang bahagia\n// catatan: jangan lupa mereka bisa membaca ini' }, { who: 'Meja Developer', text: G.flags.bobDown ? 'Baris terakhir baru ditambahkan:\n// DONE. Terima kasih sudah bermain sampai ke sini.' : 'Kursornya berkedip, menunggu kalimat berikutnya.' }], () => { const b = !G.flags.egg_dev; egg('dev'); if (b) addCoin('btc', 2); })],
+  ['cr_papan', 'Baca', () => say('Papan Tulis', 'RENCANA:\n1. bikin game kecil (seminggu)\n2. tambah satu fitur lagi\n3. ulangi nomor 2')],
+  ['cr_kasur', 'Periksa', () => say('Kasur', 'Masih rapi. Kelihatannya jarang dipakai.')],
+  ['cr_server', 'Dengar', () => say('Rak Server', 'Berdengung pelan. Ada stiker: "Dunia ada di dalam sini. Jangan dicabut untuk mengecas HP."')],
+];
+
 // ---------------- INTERAKSI & GAMBAR ----------------
 EXT.on('inter', I => {
+  if (W.dev) { for (const [t, label, fn] of DEV_BENDA) { const o = W.objects.find(o => o.type === t); I.push({ kind: 'cr', x: (o.x + o.fw / 2) * TS, y: o.y * TS + 14, label, r: 26, fn }); } return; }
   if (W !== OW) return;
   const A = (k, label, fn) => { const [x, y] = crPx(k); I.push({ kind: 'cr', x, y, label, fn }); };
+  for (const i of [0, 1, 2]) A('nisan' + i, 'Baca', () => eggMakam(i)); A('prasasti', 'Baca', eggCaesar); A('tua', 'Periksa', eggTua);
+  I.push({ kind: 'cr', get x() { return eggMalam() ? EGG_HANTU[0] * TS : -1e6; }, y: EGG_HANTU[1] * TS, label: '???', r: 26, fn: eggHantu });
+  const bebek = i => { const a = G.t * .22 + i * .5; return [(i < 2 ? 11.5 : 12) * TS + Math.cos(a) * (i < 2 ? 54 : 40), (i < 2 ? 178 : 190.5) * TS + Math.sin(a) * 14 + i * 5]; }; // sama dengan gerak bebek di kampung.js
+  for (const i of [0, 1, 2]) I.push({ kind: 'cr', get x() { return bebek(i)[0]; }, get y() { return bebek(i)[1]; }, label: 'Curhat', r: 52, fn: eggBebek });
   for (const k in CR_TEMU) for (const i of crTemuSisa(k)) A(k + i, CR_TEMU[k].label, () => crTemuAmbil(k, i));
 });
 let crSig = '';
@@ -401,5 +506,9 @@ EXT.on('gambar', (L, lights, b, cx, cy) => {
   for (const k in CR_TEMU) for (const i of crTemuSisa(k)) {
     const [x, y] = crPx(k + i); if (!lihat(x, y)) continue; const im = CR_TEMU[k].img(), hop = k === 'kucing' ? 0 : Math.round(Math.abs(Math.sin(G.t * 3)) * 2);
     L.push({ y, f: () => { shadow(x - cx, y - cy, 12); b.drawImage(im, Math.round(x - im.width / 2 - cx), Math.round(y - im.height + 2 - hop - cy)); if (Math.floor(G.t * 3) % 3 === 0) { b.fillStyle = C.w; b.fillRect(Math.round(x + 5 - cx), Math.round(y - im.height + 2 - cy), 2, 2); } } }); lights.push([x, y - 8, 'yel']);
+  }
+  if (eggMalam() && lihat(EGG_HANTU[0] * TS, EGG_HANTU[1] * TS)) { // karakter tes: tembus pandang dan sering glitch
+    const x = Math.round(EGG_HANTU[0] * TS - cx), y = Math.round(EGG_HANTU[1] * TS - cy), im = SPR.npcF.bit[Math.floor(G.t * 1.6) % 2], g = Math.floor(G.t * 9) % 13 === 0 ? 3 : 0;
+    L.push({ y: EGG_HANTU[1] * TS, f: () => { b.globalAlpha = .45 + Math.sin(G.t * 5) * .15; b.drawImage(im, 0, 0, 24, 14, x - 12 + g, y - 28, 24, 14); b.drawImage(im, 0, 14, 24, 16, x - 12 - g, y - 14, 24, 16); b.globalAlpha = 1; } }); lights.push([x + cx, y + cy - 12, 'vio']);
   }
 });

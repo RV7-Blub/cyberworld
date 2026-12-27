@@ -798,7 +798,7 @@ function decoIndex(decos) { // indeks per petak supaya render hanya memeriksa ya
 
 // Gambar tanah dunia ke satu kanvas besar (sekali saja)
 function bakeWorld(W) {
-  if (W.takhta) bakeTakhta(W); else if (W.home) bakeHome(W); else if (W.dun || W.arena) bakeDun(W); else bakeOver(W);
+  if (W.bake) W.bake(W); else if (W.takhta) bakeTakhta(W); else if (W.home) bakeHome(W); else if (W.dun || W.arena) bakeDun(W); else bakeOver(W);
   bakeMini(W);
 }
 // ---------- peta mini: tiap petak digambar MK x MK pixel, dipakai minimap dan peta besar [M] ----------

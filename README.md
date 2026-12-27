@@ -30,6 +30,7 @@ Dibuat dengan **HTML5 Canvas + JavaScript murni**, tanpa library dan tanpa file 
 - **Misi:** 18 misi utama menuntunmu dari tutorial sampai Ruang Root, ditambah 31 misi sampingan: 15 dari warga Localhost Village, 6 dari cerita boss wilayah, 4 di Kampung Open Source, dan 6 di Kerajaan Cipher. Dialognya menjelaskan phishing, Trojan, hash vs enkripsi, port scanning, SQL injection, backup 3-2-1, dan least privilege. Mulai Lv 5, papan petunjuk menawarkan 4 buruan yang terisi lagi setelah 20 menit waktu main.
 - **6 boss wilayah sebelum last boss:** tiap daerah punya boss yang menyusahkan warganya: Baron Spam (Lv 8), Raja Tiruan (Lv 13), Laba-laba Keylogger (Lv 16), Buaya DROP TABLE (Lv 21), Si Tengah (Lv 25), dan Jenderal Botnet (Lv 28). Warga korban memberi misi utama, boss-nya muncul di sarangnya setelah anak buahnya dibersihkan, dan tiap boss punya jurus khas. Masing-masing menyimpan satu **Pecahan Commit**; enam pecahan membuka portal Ruang Root. Boss kembali 15 menit setelah dikalahkan.
 - **6 warga baru dan 6 misi sampingan baru:** Pak Pos Paket, Mbak Mirror, Kang Tambang, Bu Tabel, Kurir Kilat, dan Dimas. Dialog mereka berubah setelah boss-nya kalah dan setelah cerita tamat.
+- **8 Easter egg** tersembunyi di seluruh dunia. Yang kedelapan baru terbuka setelah tujuh lainnya ditemukan.
 - **Jurnal & penunjuk arah:** tab Aktif, Tersedia, dan Selesai, pelacak di bawah minimap, tanda "!" dan "?" di atas NPC, penanda di peta, dan panah saat tujuannya jauh.
 - **Puzzle hacking:** setelah memilih tool yang tepat, Locked Box dibuka lewat puzzle singkat yang isinya acak, dengan 3 tingkat sesuai level box. PORT: baca hasil scan nmap. PASSWORD: simpulkan dari profil pemilik dan kebijakannya. HASH: kenali jenisnya lalu pilih strategi. DATABASE: susun payload SQL. Solusi tanpa kesalahan memberi bonus ALK, dan Esc keluar tanpa penalti.
 - **Siang-malam & cuaca:** satu hari 16 menit. Di malam hari malware di luar desa lebih berbahaya, tapi EXP dan ALK +15%. Ada hujan (ikut menyiram kebun), kabut di SQL Swamp, badai data di Kernel Citadel, dan angin di Packet Plains.
@@ -81,7 +82,7 @@ python -m http.server 5230
 - `js/rumah.js`: material, Mandor Make (toko, berjalan, membangun), dan rumah pemain
 - `js/kebun.js`: petak kebun, tanaman, pupuk, pengairan, kolam, dan sumur
 - `js/ext.js`: sistem event (`EXT.on` / `EXT.emit`) dan data save tambahan, titik sambung antara `game.js` dan file di bawah
-- `js/cerita.js`: data dan sprite boss wilayah, warga korban, misi w1-w6, dan misi sampingan
+- `js/cerita.js`: data dan sprite boss wilayah, warga korban, misi w1-w6, misi sampingan, dan Easter egg
 - `js/boswilayah.js`: pertarungan 6 boss wilayah (muncul, jurus khas, zona serangan)
 - `js/musuh.js`: gaya serang tiap malware dan boss Firewall Warden
 - `js/sistem.js`: autosave, menu pause, pengaturan, cadangan, dan ekspor/impor save

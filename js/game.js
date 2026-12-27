@@ -542,6 +542,7 @@ const CLUES = {
   low: 'Integrity-mu kritis! Buka inventory [I] dan pakai Patch Kit, atau mundur dulu ke Checkpoint Terminal.',
 };
 function johnTip() {
+  if (W.dev) return johnClue('Tempat apa ini? Rasanya seperti... di balik layar. Jangan sentuh apa pun yang berkedip.');
   if (W.takhta) return johnClue('Ini Ruang Takhta. Bicara yang sopan, dan jangan sentuh takhtanya. Pintu keluarnya di ujung karpet.');
   if (W.home) return johnClue('Rumah sendiri, ya. Kasurnya memulihkanmu dan menyimpan progres. Aku jaga di luar saja.');
   if (G.dun && W.arena) return johnClue('Ini Ruang Root. Konsol yang dipakai untuk menulis ulang dunia kita. Jangan lengah.');
@@ -2963,7 +2964,7 @@ const legIcon = name => `<img src="${MICON[name].toDataURL()}" width="${MICON[na
 
 // ---------------- PETA BESAR ----------------
 function openMap() {
-  if (W.takhta) return toast('Ruang Takhta', 'Keluar dulu untuk membuka peta.', 1500);
+  if (W.takhta) return toast(W.dev ? 'Ruang Developer' : 'Ruang Takhta', 'Keluar dulu untuk membuka peta.', 1500);
   if (W.home) return toast('Ini rumahmu', 'Keluar dulu untuk membuka peta.', 1500);
   G.mode = 'map'; $('bigmap').hidden = false;
   if (G.dun && W.arena) return toast('Ruang Root', 'Tidak ada peta di sini. Fokus pada lawanmu.', 1800);
