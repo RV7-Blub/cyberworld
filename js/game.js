@@ -36,7 +36,7 @@ const G = {
   parts: [], shots: [], fx: [], texts: [], cds: {}, sinceHit: 99, stealth: 0, crit: false, lowClueAt: 0, invSel: 0,
   p: { x: VIL.x * TS + 8, y: (VIL.y + 3) * TS + 10, dir: 'down', moving: false, anim: 0, inv: 0, atkT: 0 },
 };
-const expNeed = lv => 40 + lv * 20;
+const expNeed = lv => 40 + lv * 20 + lv * lv * 2; // satu dungeon penuh = sekitar 2-5 level
 const maxHP = () => 90 + G.lv * 10 + (setBonus() ? setBonus().hp : 0), maxCPU = () => 45 + G.lv * 5;
 const atk = () => 8 + G.lv * 2;
 const rankOf = lv => lv < 5 ? 'Script Kiddie' : lv < 12 ? 'Pentester' : lv < 18 ? 'Red Teamer' : lv < 25 ? 'Exploit Dev' : lv < 30 ? 'Elite Hacker' : 'ROOT';
