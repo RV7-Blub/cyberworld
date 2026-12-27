@@ -2,7 +2,7 @@
 // ============================================================
 //  CYBERWORLD - cerita.js
 //  Cerita boss wilayah: data boss, sprite, sarang di peta, 6 warga korban, Pecahan Commit,
-//  dan misi utama w1-w6.
+//  misi utama w1-w6, dan misi sampingan.
 //  Dimuat sebelum game.js: isi fungsinya baru memakai G, W, NPC_TALK, dst. saat dipanggil.
 //  Pertarungan boss-nya ada di js/boswilayah.js.
 // ============================================================
@@ -138,6 +138,8 @@ function ceritaSprites() {
     R(3, 1, 9, 13, '#e8dcc0'); R(3, 1, 9, 1, C.w); R(11, 2, 1, 11, '#b8a888'); R(12, 3, 1, 2, '#e8dcc0'); R(12, 8, 1, 3, '#e8dcc0'); R(3, 14, 3, 1, '#e8dcc0'); R(8, 14, 2, 1, '#e8dcc0');
     R(5, 3, 5, 1, C.vio); R(5, 5, 2, 1, C.gr); R(7, 5, 4, 2, '#6a5a48'); R(5, 8, 5, 1, C.g); R(5, 10, 4, 1, C.g); R(5, 12, 5, 1, C.r);
   });
+  // kucing Sudo Sensei: kucing kampung yang diwarnai ulang jadi abu-abu ungu
+  const ku = SPR.kamKucing.right[0], c = mkCanvas(ku.width, ku.height), g = c.getContext('2d'); g.drawImage(ku, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(80,64,140,.6)'; g.fillRect(0, 0, c.width, c.height); SPR.crKucing = c;
 }
 
 // ---------------- LETAK DI PETA ----------------
@@ -145,6 +147,9 @@ function ceritaSprites() {
 const CR_AT = {}; // nama -> [x, y] petak
 const CR_LUBANG = { cr_pos: [98, 109], cr_mirror: [43, 184], cr_tambang: [29, 54], cr_tabel: [153, 64], cr_kurir: [126, 155], cr_dimas: [87, 97] };
 const CR_NAMA = { cr_pos: 'Pak Pos Paket', cr_mirror: 'Mbak Mirror', cr_tambang: 'Kang Tambang', cr_tabel: 'Bu Tabel', cr_kurir: 'Kurir Kilat', cr_dimas: 'Dimas' };
+const CR_TITIK = { // tempat yang bisa didatangi: barang misi sampingan
+  barang0: [150, 40], barang1: [164, 48], barang2: [150, 78], barang3: [164, 92], topi0: [72, 52], kucing0: [101, 101], kucing1: [79, 125], kucing2: [90, 128],
+};
 function ceritaPasang(w) {
   const at = (x, y) => y * w.w + x, AIR = new Set([T.SWATER, T.CWALL, T.CWALL2, T.STREAM]), alas = [T.GRASS_V, T.GRASS_P, T.CFLOOR, T.MUD, T.METAL, T.GRASS_P, T.GRASS_P];
   // sarang boss: pohon, batu, kristal, dan air di dalamnya dibersihkan supaya cukup lega untuk bertarung
@@ -168,8 +173,11 @@ function ceritaPasang(w) {
     return [X, Y];
   };
   for (const id in CR_LUBANG) { const [x, y] = CR_AT[id] = cari(...CR_LUBANG[id], true); w.npcs.push({ id, name: CR_NAMA[id], x, y, face: 'down' }); }
+  for (const k in CR_TITIK) CR_AT[k] = cari(...CR_TITIK[k], false);
   w.decoAt = decoIndex(w.decos);
 }
+const crPx = k => [CR_AT[k][0] * TS + 8, CR_AT[k][1] * TS + 12];
+
 // ---------------- DIALOG WARGA ----------------
 // [sebelum boss-nya kalah, sesudah boss-nya kalah, sesudah tamat]: masing-masing bergiliran
 const CR_OBROL = {
@@ -217,6 +225,24 @@ function wilSiap(k) {
   const id = WIL[k].misi; if (typeof MISI_S === 'undefined' || !MISI_S.aktif[id]) return false;
   const L = misiTujuan(id); return L.every((o, i) => i === L.length - 1 || misiProg(id, i, o) >= misiMaks(o));
 }
+// titik barang: selesai diambil dicatat di MISI_S.aktif[id].k, jadi ikut tersimpan
+const CR_TEMU = {
+  barang: { misi: 'cr_tabel2', i: 0, label: 'Ambil', n: 4, img: () => SPR.obj.barrel[0], kata: ['Akta kelahiran, sedikit basah. Baris namanya masih terbaca.', 'Teko warisan. Di dalamnya ada katak kecil yang tidak mau pindah.', 'Buku warga jilid 2. Bekas gigitan buayanya rapi sekali, tepat di garis kolom.', 'Sendok keluarga Bu Tabel. Ada notulen rapatnya diikat di gagang.'] },
+  topi: { misi: 'cr_john', i: 2, label: 'Periksa', n: 1, img: () => SPR.obj.barrel[0], kata: ['Sebuah peti tua berlabel "J.T.R.". Isinya topi tinggi yang sudah pudar, dan secarik kertas: "Password-nya kuganti jadi nama kita. Kamu pasti bisa menebaknya."'] },
+  kucing: { misi: 'cr_kucing', i: 0, label: 'Panggil', n: 3, urut: true, img: () => SPR.crKucing, kata: ['Kucing itu menatapmu, menguap, lalu kabur ke arah barat daya desa.', 'Dia membiarkanmu mendekat... lalu lari lagi. Kali ini ke selatan, dekat gerbang.', 'Dia duduk manis dan mengeong. Kalungnya bertuliskan: "Backup. Kalau hilang, kembalikan ke Sudo Sensei."'] },
+};
+function crTemuSisa(k) { // indeks titik yang masih bisa diambil sekarang
+  const q = CR_TEMU[k], a = typeof MISI_S !== 'undefined' && MISI_S.aktif[q.misi]; if (!a) return [];
+  if (misiTujuan(q.misi).slice(0, q.i).some((o, i) => misiProg(q.misi, i, o) < misiMaks(o))) return [];
+  const s = [...Array(q.n).keys()].filter(i => !a.k.includes(k + i)); return q.urut ? s.slice(0, 1) : s;
+}
+function crTemuAmbil(k, i) {
+  const q = CR_TEMU[k], a = MISI_S.aktif[q.misi]; if (!a || a.k.includes(k + i)) return;
+  a.k.push(k + i); a.p[q.i] = a.k.filter(s => s.startsWith(k)).length; const [x, y] = crPx(k + i); burst(x, y - 8, [C.y, C.w, C.lgr], 14, 45); chime(); misiSegar.t = 0;
+  say(k === 'kucing' ? 'Backup si Kucing' : 'Kamu menemukan sesuatu', q.kata[i], () => buildInter()); buildInter();
+}
+const crTemuDi = k => () => { const s = crTemuSisa(k); return s.length ? misiDekat(s, i => crPx(k + i)) : null; };
+
 EXT.on('data misi', () => {
   for (const id in CR_OBROL) NPC_TALK[id] = () => crObrol(id);
   const sapa = { cr_pos: 'Surat, paket, atau keluhan?', cr_mirror: 'Mau lihat-lihat? Yang asli di kiri. Kayaknya.', cr_tambang: 'Bicara saja, jangan mengetik.', cr_tabel: 'Ada apa, Nak?', cr_kurir: 'Cepat, aku sedang lari di tempat!', cr_dimas: 'Semua aman. Sejauh ini.' };
@@ -283,6 +309,66 @@ EXT.on('data misi', () => {
       jalan: 'Byte di selatan desa. Botnet Bug ada di Hash Caverns dan SQL Swamp. Jenderalnya di jalan utara, dekat gerbang. Habisi pengawalnya dulu, baru dia bisa dilukai.',
       tamat: ['Mereka bubar. Bel pintu Mandor Make pulang sendiri dan minta maaf.', 'Itu pecahan keenam, kan? Lihat, kertas-kertasnya menyatu. Bergetar ke arah Kernel Citadel.', 'Semua yang menyakiti kita ditulis dari ruangan itu. Kalau kamu sudah siap, pergilah. Biar aku yang menjaga desa malam ini.'],
     },
+    // ======== SAMPINGAN ========
+    cr_pos2: {
+      nama: 'Surat yang Terselip', dari: 'cr_pos', lv: 9, syarat: ['w1'], hadiah: { exp: 170, alk: 280, item: { 'ransum CPU': 2 } },
+      ringkas: 'Lima surat selamat dari timbunan Baron Spam. Pinggang Pak Pos Paket belum pulih, jadi kamu yang mengantar.',
+      tujuan: [
+        { t: 'bicara', npc: 'proxy', txt: 'Antar surat ke Proxy', teks: ['Surat? Untukku? "Pelanggan yang terhormat, barang Anda kami kembalikan karena terlalu jujur." ...Ini pujian, kan?'] },
+        { t: 'bicara', npc: 'bit', txt: 'Antar surat ke Bit', teks: ['Dari Nenek! "Jangan klik tautan dari orang tak dikenal, termasuk dari Nenek, sebelum kamu telepon Nenek." Nenek keren sekali.'] },
+        { t: 'bicara', npc: 'mandor', txt: 'Antar surat ke Mandor Make', teks: ['Ini... balasan surat cintaku?! "Aku mau, asal rumahnya dibangun tanpa error." YO! Aku mulai compile sekarang!'] },
+        { t: 'bicara', npc: 'kam_docy', txt: 'Antar surat ke Bu Docy', teks: ['Dari murid lamaku. "Berkat dokumentasi Ibu, saya akhirnya paham." Dua puluh tahun aku menunggu kalimat itu. Permisi, mataku kemasukan titik koma.'] },
+        { t: 'bicara', npc: 'kerprof', txt: 'Antar surat ke Profesor Salt', teks: ['Dari Bu Warti untuk anaknya, mahasiswaku. "Ibu tidak marah soal ulang tahun. Pulanglah kalau sempat." Akan kusampaikan sekarang juga. Kuliahnya bisa menunggu.'] }],
+      mulai: ['Dari semua sampah itu, lima surat selamat. Sudah telat berbulan-bulan, tapi surat tetap surat.', 'Pinggangku masih di-reboot. Kakimu muda. Tolong antarkan, ya?'],
+      jalan: 'Proxy, Bit, dan Mandor Make di desa. Bu Docy di Kampung Open Source, Profesor Salt di Kerajaan Cipher.',
+      tamat: ['Semuanya sampai? Mandor Make sampai MENARI? Aku harus lihat itu.', 'Orang bilang surat bisa diganti pesan kilat. Mungkin. Tapi tidak ada yang menyimpan pesan kilat di bawah bantal.'],
+    },
+    cr_mirror2: {
+      nama: 'Asli atau Palsu', dari: 'cr_mirror', lv: 13, syarat: ['w2'], hadiah: { exp: 210, alk: 420, item: { 'Patch Kit': 2 } },
+      ringkas: 'Sisa barang tiruan masih bercampur di toko Mbak Mirror. Bantu dia memilahnya dengan tiga pertanyaan.',
+      tujuan: [
+        { t: 'bicara', npc: 'cr_mirror', txt: 'Pilah tautan unduhan', teks: ['Barang pertama: brosur unduhan. Yang asli dibuat Kampung Open Source.'], kuis: { tanya: 'Alamat resminya kampung.dev. Unduhan mana yang asli?', pilih: ['kampung.dev.unduh-gratis.net', 'karnpung.dev/unduh', 'unduh.kampung.dev'], benar: 2, salah: 'Hm, waktu kubuka, tokoku minta nomor kartu. Coba baca dari belakang, dan eja pelan-pelan.', tepat: 'Yang ini berakhir di kampung.dev. Yang satu cuma menumpang di depan, yang satu lagi "rn" menyamar jadi "m". Licik!' } },
+        { t: 'bicara', npc: 'cr_mirror', txt: 'Pilah surat tagihan', teks: ['Barang kedua: tiga surat, semuanya mengaku dari Notaris Rantai.'], kuis: { tanya: 'Surat mana yang paling mungkin asli?', pilih: ['"Sertifikat Anda habis bulan depan. Silakan datang ke kantor kami."', '"BALAS DALAM 10 MENIT atau toko Anda DITUTUP!"', '"Kirim password Anda untuk verifikasi."'], benar: 0, salah: 'Notarisnya tidak pernah meneriaki siapa pun. Dan dia benci password orang lain.', tepat: 'Iya. Tidak mendesak, tidak minta rahasia, dan menyuruh datang lewat jalur yang sudah kukenal.' } },
+        { t: 'bicara', npc: 'cr_mirror', txt: 'Pilah pelanggan', teks: ['Terakhir... ada dua Bang Depen di depan toko. Dua-duanya mengaku asli.'], kuis: { tanya: 'Bagaimana cara memastikannya?', pilih: ['Pilih yang lebih ramah', 'Tanyakan sesuatu yang sudah disepakati berdua sebelumnya', 'Tanya nama lengkapnya'], benar: 1, salah: 'Dua-duanya bisa menjawab itu. Tiruannya bahkan lebih ramah.', tepat: 'Kutanya kata sandi kami: "reqeusts". Yang asli langsung pucat. Yang palsu bilang itu salah ketik.' } }],
+      mulai: ['Raja Tiruan sudah pecah, tapi barang-barangnya masih di rakku. Mataku juling memilahnya.', 'Bantu aku tiga kali saja. Aku tunjukkan barangnya, kamu yang menentukan. Bicara lagi denganku kalau sudah siap.'],
+      jalan: 'Bicara denganku untuk memilah barang berikutnya.',
+      tamat: ['Selesai! Semua palsunya kubuang, dan aku tetap di sini. Berarti aku asli. LEGA SEKALI.'],
+    },
+    cr_john: {
+      nama: 'Topi John', dari: 'john', lv: 15, syarat: ['john1', 'w1'], hadiah: { exp: 250, alk: 450, item: { 'exploit.py': 1 } },
+      ringkas: 'John tidak pernah bercerita kenapa dia berdiri menunggu di alun-alun. Orang-orang lama di desa mungkin tahu.',
+      tujuan: [
+        { t: 'bicara', npc: 'sensei', txt: 'Tanya Sudo Sensei soal masa lalu John', teks: ['John? Dulu dia tidak sendirian. Partnernya bernama Jane. Dia yang menulis wordlist, John yang memecahkannya.', 'Waktu update kacau itu datang, Jane pergi ke utara mencari penyebabnya. Dia bilang: "Tunggu aku di alun-alun." Jadi John menunggu.'] },
+        { t: 'bicara', npc: 'ani', txt: 'Minta Admin Ani membuka log lama', teks: ['Ini log terakhir Jane: menitipkan peti di Packet Plains, sebelah barat jalan utara. Setelah itu... namanya terhapus. Bukan logout. Dihapus.', 'Cari petinya. John berhak tahu isinya.'] },
+        { t: 'temu', n: 1, txt: 'Temukan peti titipan Jane di Packet Plains', di: crTemuDi('topi') }],
+      mulai: ['Kamu pernah bertanya kenapa aku berdiri di alun-alun? Tidak? Bagus. ...Sebenarnya, aku ingin ditanya.', 'Aku menunggu seseorang. Aku sudah lupa berapa lama, dan akhir-akhir ini aku mulai lupa wajahnya. Itu tidak wajar.', 'Tanyakan ke Sensei dan Ani. Aku... belum berani mendengar jawabannya sendiri.'],
+      jalan: 'Tanya Sensei dan Ani dulu. Petinya di Packet Plains, sebelah barat jalan utara.',
+      tamat: ['Topi ini... "Password-nya kuganti jadi nama kita." (Dia diam lama sekali.) j-o-h-n-d-a-n-j-a-n-e. Terbuka. Tentu saja terbuka.', 'Di dalamnya tertulis: "Kalau aku tidak kembali, jangan menunggu. Cari orang baru yang butuh bantuan, dan temani dia sampai utara."', 'Jadi selama ini aku sudah melakukannya tanpa tahu. Ayo. Kita punya janji di utara.'],
+    },
+    cr_tabel2: {
+      nama: 'Rumah di Perut Buaya', dari: 'cr_tabel', lv: 21, syarat: ['w4'], hadiah: { exp: 320, alk: 600, item: { 'fragmen 0-day': 1 } },
+      ringkas: 'Buaya itu memuntahkan barang warga ke seluruh rawa. Kumpulkan empat di antaranya untuk Bu Tabel.',
+      tujuan: [{ t: 'temu', n: 4, txt: 'Kumpulkan barang warga di SQL Swamp', di: crTemuDi('barang') }],
+      mulai: ['Rumah-rumah sudah kembali, tapi isinya tercecer ke mana-mana. Buaya itu tidak rapi kalau muntah.', 'Ada empat yang paling kami rindukan. Bukan yang mahal. Yang ada ceritanya.'],
+      jalan: 'Empat barang tercecer di sepanjang SQL Swamp. Bentuknya tong kecil yang berkilau.',
+      tamat: ['Sendok ini... rapat keluarga kami dimulai dari sendok ini. Terima kasih, Nak.', 'Buku warganya kutulis dua kali sekarang. Satu di sini, satu dititip di Kampung Open Source. Kalau ada buaya lagi, dia harus menelan dua tempat.'],
+    },
+    cr_kucing: {
+      nama: 'Kucing Bernama Backup', dari: 'sensei', lv: 6, syarat: ['u4'], hadiah: { exp: 90, alk: 150 },
+      ringkas: 'Kucing Sudo Sensei hilang. Dia punya 300 foto kucing itu, dan tidak satu pun menunjukkan arah perginya.',
+      tujuan: [{ t: 'temu', n: 3, txt: 'Kejar kucing Sensei di sekitar desa' }],
+      mulai: ['Gawat. Kucingku hilang. Namanya Backup. Ya, aku kehilangan Backup. Tidak, itu tidak lucu.', 'Terakhir terlihat di timur laut alun-alun. Dia suka kabur begitu didekati, jadi jangan menyerah pada kali pertama.'],
+      jalan: 'Awalnya di timur laut alun-alun. Kalau dia kabur, perhatikan arah larinya.',
+      tamat: ['BACKUP! Kamu pulang! Pelajaran hari ini: periksa Backup secara berkala, jangan cuma merasa punya.', 'Ini untukmu. Dan ini foto ke-301.'],
+    },
+    cr_dimas2: {
+      nama: 'Ronda Malam', dari: 'cr_dimas', lv: 10, syarat: ['w1'], hadiah: { exp: 200, alk: 380, item: { 'ransum CPU': 3 } },
+      ringkas: 'Dimas meronda sendirian sejak dunia ini dirilis. Temani dia menjaga sekitar desa selama malam hari.',
+      tujuan: [{ t: 'ronda', n: 8, txt: 'Kalahkan malware di sekitar desa pada malam hari' }],
+      mulai: ['Kamu masih bangun? Kebetulan. Malware lebih berani di malam hari, dan aku cuma satu orang dengan satu tongkat.', 'Kalahkan 8 malware di Localhost Village atau Packet Plains selama hari gelap. Jamnya ada di bawah minimap.'],
+      jalan: 'Hanya dihitung saat malam, di desa atau Packet Plains. Kalau masih terang, urus kebunmu dulu.',
+      tamat: ['Fajar. Tidak ada satu pun yang lolos ke desa.', 'Kamu tahu apa yang paling sepi dari jaga malam? Kalau kerjamu bagus, tidak ada yang pernah tahu. Terima kasih sudah tahu.'],
+    },
   });
   // pemain yang sudah mengalahkan Bob mendengar penutup lain, karena pelakunya sudah diketahui
   const usai = {
@@ -295,4 +381,25 @@ EXT.on('data misi', () => {
   };
   for (const id in usai) { const awal = MISI[id].tamat; Object.defineProperty(MISI[id], 'tamat', { get: () => G.flags.bobDown ? usai[id] : awal }); }
   MISI.u12.syarat = ['u11', ...WIL_ID.map(k => WIL[k].misi)];
+});
+EXT.on('kill', m => { if (W === OW && (G.night || 0) > .5) { const r = misiRegion(m); if (r === 0 || r === 1) misiHitung('ronda', () => true); } });
+
+// ---------------- INTERAKSI & GAMBAR ----------------
+EXT.on('inter', I => {
+  if (W !== OW) return;
+  const A = (k, label, fn) => { const [x, y] = crPx(k); I.push({ kind: 'cr', x, y, label, fn }); };
+  for (const k in CR_TEMU) for (const i of crTemuSisa(k)) A(k + i, CR_TEMU[k].label, () => crTemuAmbil(k, i));
+});
+let crSig = '';
+EXT.on('update', () => { // titik barang muncul begitu misinya diterima
+  if (G.mode === 'title' || W !== OW) return;
+  const s = Object.keys(CR_TEMU).map(k => crTemuSisa(k).join('')).join('|'); if (s !== crSig) { crSig = s; buildInter(); }
+});
+EXT.on('gambar', (L, lights, b, cx, cy) => {
+  if (W !== OW) return;
+  const lihat = (x, y) => x > cx - 40 && x < cx + VW + 40 && y > cy - 20 && y < cy + VH + 60;
+  for (const k in CR_TEMU) for (const i of crTemuSisa(k)) {
+    const [x, y] = crPx(k + i); if (!lihat(x, y)) continue; const im = CR_TEMU[k].img(), hop = k === 'kucing' ? 0 : Math.round(Math.abs(Math.sin(G.t * 3)) * 2);
+    L.push({ y, f: () => { shadow(x - cx, y - cy, 12); b.drawImage(im, Math.round(x - im.width / 2 - cx), Math.round(y - im.height + 2 - hop - cy)); if (Math.floor(G.t * 3) % 3 === 0) { b.fillStyle = C.w; b.fillRect(Math.round(x + 5 - cx), Math.round(y - im.height + 2 - cy), 2, 2); } } }); lights.push([x, y - 8, 'yel']);
+  }
 });
