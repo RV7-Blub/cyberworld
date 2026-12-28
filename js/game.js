@@ -3287,7 +3287,7 @@ function drawHeld(b, cx, cy, bob) {
     case 'slash': // pedang: diayun dari satu sisi ke sisi lain
       hx = p.x + dx * 7 + (dy && !dx ? 7 : 0); rot = a + Math.PI / 4 + (u ? -1.4 + 2.8 * k : -.7); px = 2; py = 13; sz = 16; break;
     case 'proj':
-      if (g.arrow) { rot = a; px = 3; py = 7; sz = 16; if (u && k < .5) { hx -= dx * 2; hy -= dy * 2; } } // busur ditarik
+      if (g.arrow) { rot = a; px = 5; py = 7; sz = 16; if (u && k < .5) { hx -= dx * 2; hy -= dy * 2; } } // busur ditarik
       else if (u) { hy -= 1; } // ping: pinger sedikit diangkat
       break;
     case 'farm': if (g.job === 'hoe' || g.job === 'dig') { hx = p.x + dx * 7 + (dy && !dx ? 7 : 0); rot = a + Math.PI / 4 + (u ? -1.4 + 2.2 * k : -.7); px = 2; py = 13; sz = 16; } else if (u) { hx += dx * 4; rot = g.job === 'water' ? (dx < 0 ? -.6 : .6) : 0; } break;
