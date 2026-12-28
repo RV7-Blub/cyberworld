@@ -310,7 +310,7 @@ EXT.on('key', (code, e) => {
     return;
   }
   if (G.mode !== 'play') return;
-  if ((code === 'Backquote' || code === 'F9') && !SYS_SET.tes) { e.preventDefault(); return true; } // cheat hanya di mode tes
+  if ((code === 'Backquote' || code === 'F9') && !SYS_SET.tes) { e.preventDefault(); toast('Mode tes masih OFF', 'Nyalakan di Esc > Pengaturan untuk memakai cheat.', 2600); return true; } // cheat hanya di mode tes
   if (code === 'Escape' && !G.place && sysJeda()) { beep(500, .04); return true; }
 });
 
