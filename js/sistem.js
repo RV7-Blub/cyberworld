@@ -209,7 +209,7 @@ function sysEkspor() {
 // ---------------- HALAMAN MENU ----------------
 const SYS_KONTROL = [
   ['WASD / panah', 'Jalan (tahan Shift: lari)'], ['Klik kiri', 'Pakai item yang dipegang'], ['Klik kanan / R', 'Pakai skill'], ['Scroll / 1–0', 'Ganti item yang dipegang'],
-  ['E / Enter / Spasi', 'Interaksi, lanjutkan dialog'], ['Q', 'Dodge (kebal sesaat)'], ['I', 'Inventory'], ['P', 'Profile & skill'], ['M', 'Peta'], ['Di peta', 'Scroll / + − zoom · seret atau WASD geser · 0 tampilan penuh'], ['J', 'Jurnal misi'], ['Esc', 'Menu pause, atau batal memilih lokasi rumah'],
+  ['E / Enter / Spasi', 'Interaksi, lanjutkan dialog'], ['Q', 'Dodge (kebal sesaat)'], ['I', 'Inventory'], ['P', 'Profile & skill'], ['M', 'Peta'], ['Di peta', 'Scroll / + − zoom · seret atau WASD geser · 0 tampilan penuh · klik patung menyala untuk teleport'], ['J', 'Jurnal misi'], ['Esc', 'Menu pause, atau batal memilih lokasi rumah'],
   ['Di Inventory', 'Panah pilih · E pakai/pasang · 1–0 pasang ke slot · X lepas · G beri pedang ke John'], ['Di Profile', 'Panah pilih · E pasang skill · X lepas'], ['Di toko', 'Tab / Q ganti tab · E beli/jual · X borong/jual semua · Esc tutup'],
 ];
 const sysSaklar = (k, teks) => ({ teks, nilai: SYS_SET[k] ? '[ON]' : '[OFF]', on: SYS_SET[k], aksi: () => sysSetel(k, !SYS_SET[k]), geser: () => sysSetel(k, !SYS_SET[k]) });

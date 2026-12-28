@@ -5,10 +5,10 @@
 //  skill tools, inventory, party John the Ripper + clue, Locked Box.
 // ============================================================
 
-buildSprites(); homeSprites(); farmSprites(); kampungSprites(); kerajaanSprites(); ceritaSprites(); warmFx();
+buildSprites(); homeSprites(); farmSprites(); kampungSprites(); kerajaanSprites(); ceritaSprites(); patungSprites(); warmFx();
 buildTiles();
 let W = genWorld(); // dunia aktif: overworld, dungeon, atau rumah yang sedang dimasuki
-homeSetup(W); ceritaPasang(W);
+homeSetup(W); ceritaPasang(W); patungPasang(W);
 bakeWorld(W);
 const OW = W;
 
@@ -1397,8 +1397,10 @@ function openBoxReward(b) {
     G.flags.tutBox = true; G.borrowed = null; updateHUD();
     setTimeout(() => dialog([
       { who: 'Sudo Sensei', text: 'Bagus! Begitulah cara kerja hydra: brute force.\nCoba satu per satu password dari wordlist sampai ada yang benar.' },
-      { who: 'Sudo Sensei', text: 'Hydra kuambil kembali, ya. Kamu akan menguasainya sendiri di Lv 8.\nBonus: Pedang Byte, sudah terpasang di hotbar slot 2. Scroll atau tekan [2] untuk memegangnya. Sekarang latihan melawan Spam Slime di luar desa!' },
-    ]), 600);
+      { who: 'Sudo Sensei', text: 'Hydra kuambil kembali, ya. Kamu akan menguasainya sendiri di Lv 8.\nBonus: Pedang Byte, sudah terpasang di hotbar slot 2. Scroll atau tekan [2] untuk memegangnya.' },
+      ...RELIK_DIALOG,
+      { who: 'Sudo Sensei', text: 'Sekarang latihan melawan Spam Slime di luar desa!' },
+    ], relikDapat), 600);
   }
 }
 
@@ -1433,11 +1435,12 @@ function cheatAll() {
   while (G.lv < 30) gainExp(expNeed(G.lv) - G.exp);
   markNew.mute = true; // tanpa banjir pop-up ITEM BARU
   for (const n of Object.keys(ITEMS)) {
-    if (n === 'ping' || n === 'John the Ripper' || n === 'Pecahan Commit') continue;
+    if (n === 'ping' || n === 'John the Ripper' || n === 'Pecahan Commit' || n === RELIK) continue;
     if (buyOnce(n)) { if (!owned(n)) addItem(n); }
     else { const q = MATS[n] ? 200 : 10; if ((G.inv[n] || 0) < q) addItem(n, q - (G.inv[n] || 0)); }
   }
   for (const k of WIL_ID) if (!G.flags['pc_' + k]) { G.flags['pc_' + k] = true; addItem('Pecahan Commit'); } // portal Ruang Root langsung terbuka
+  if (!punyaRelik()) addItem(RELIK);
   markNew.mute = false;
   if (!G.flags.john) { G.flags.john = true; addItem('John the Ripper', 1, true); removeJohnNPC(); }
   G.flags.kaliScene = true; // F9 selalu memutar adegan naga, jadi refresh tidak mengulangnya lagi
@@ -2954,6 +2957,8 @@ const MICON = (() => {
     boss: mk(['k.......k', 'krk...krk', 'krrkkkrrk', '.krrrrrk.', 'krkrrrkrk', 'krkkrkkrk', 'krrrrrrrk', '.krwrwrk.', '..kkkkk..']),
     npc: mk(['.kkk.', 'knnnk', 'knnnk', 'kccck', 'kccck', 'kkkkk']),
     mon: mk(['kkkk', 'krrk', 'krrk', 'kkkk']),
+    patung: mk(['....k....', '...kck...', '..kcwck..', '.kccwcck.', '.kccwcck.', '..kcwck..', '...kck...', '..kkkkk..', '.ksssssk.', 'kkkkkkkkk']),
+    patungOff: mk(['....k....', '...kek...', '..kesek..', '.keeseek.', '.keeseek.', '..kesek..', '...kek...', '..kkkkk..', '.keeeeek.', 'kkkkkkkkk']),
     home: mk(['....k....', '...kyk...', '..kyyyk..', '.kyyyyyk.', 'kyyyyyyyk', 'kkwwwwwkk', '.kwwbwwk.', '.kwwbwwk.', '.kkkkkkk.']),
     up: mk(up), down: mk(flip), left: mk(side), right: mk(side.map(r => [...r].reverse().join(''))),
   };
@@ -2995,6 +3000,7 @@ function gambarPeta(g, k) {
   for (const kq of W.kiosks) placed.push({ x: kq.x * k - 6, y: kq.y * k - 7, w: 16, h: 18 });
   const marks = [['npc', TK ? TK.x / TS : STALL.x + .5, TK ? TK.y / TS - .5 : STALL.y + .5]]; if (HOME.x != null) marks.push(['home', HOME.x + 1.5, HOME.y + 1]);
   for (const [, x, y] of marks) placed.push({ x: x * k - 10, y: y * k - 10, w: 20, h: 20 });
+  for (const q of PATUNG) placed.push({ x: q.px * k - 10, y: q.py * k - 12, w: 20, h: 24 });
   placed.push({ x: px - 11, y: py - 11, w: 22, h: 22 });
   const labels = [];
   g.font = '10px "Press Start 2P", monospace';
