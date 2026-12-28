@@ -1,11 +1,11 @@
 // ============================================================
 //  CYBERWORLD - selatan.js
-//  Wilayah Selatan: 80 baris tambahan di bawah peta asli (y 140-219), dicapai lewat gerbang di ujung jalan selatan desa.
+//  Wilayah Selatan: 80 baris tambahan di bawah peta asli (y 140-219), menyambung langsung dengan peta utara. Jalan utamanya dari ujung selatan desa.
 //  Barat (region 6) = Kampung Open Source (js/kampung.js), timur (region 5) = Kerajaan Cipher (js/kerajaan.js).
 //  Berkas ini membuat medan dasar, jalan utama, dan vegetasi; isi tiap pemukiman dibuat berkasnya sendiri.
 // ============================================================
 
-const SEL = { y0: OW_H0, gx: 90, jy: 150, bx: 64 }; // gx = gerbang, jy = simpang jalan, bx = batas barat-timur
+const SEL = { y0: OW_H0, gx: 90, jy: 150, bx: 64 }; // gx = jalan dari desa, jy = simpang jalan, bx = batas barat-timur
 const KAM = { x: 32, y: 180, r: 22, mx: 57, my: 176 };                              // pusat kampung, dan ujung jalan masuk (sisi timur)
 const KER = { x0: 80, y0: 158, x1: 168, y1: 213, gx: 121, gy: 158 };                // tembok kerajaan, dan gerbang utama (sisi utara)
 
@@ -24,6 +24,18 @@ function selatanBangun(o) {
     const i = idx(x, y), n = fbm(x * .15, y * .15, 21);
     reg[i] = x < SEL.bx + (vnoise(x * .15, y * .15, 703) - .5) * 8 ? 6 : 5;
     tile[i] = x < 2 || x >= MW - 2 || y >= MH - 2 ? T.FIRE : n > .64 ? T.TALL : n < .3 && hash2(x, y, 5) < .6 ? T.FLOWER : T.GRASS_P;
+  }
+
+  // sambungan utara-selatan: tembok firewall di batas peta lama (2 baris) diganti tanah, dan ujung rawa serta sungai dibuat alami
+  const b0 = y0 - 2, atas = tile.slice(idx(0, b0 - 1), idx(0, b0));
+  const isi = (x, y, t) => { const i = idx(x, y); tile[i] = t; solid[i] = SOLID_T.has(t) ? 1 : 0; };
+  for (let y = b0; y < y0; y++) for (let x = 2; x < MW - 2; x++) { const n = fbm(x * .15, y * .15, 21); isi(x, y, n > .64 ? T.TALL : n < .3 && hash2(x, y, 5) < .6 ? T.FLOWER : T.GRASS_P); }
+  const air = t => t === T.STREAM || t === T.SWATER;
+  for (let x = 2; x < MW - 2; x++) if (atas[x] === T.MUD || atas[x] === T.SWATER) for (let y = b0, d = 2 + vnoise(x * .22, 3, 811) * 6; y < b0 + d; y++) isi(x, y, T.MUD); // lumpur menjulur tidak rata
+  for (let x = 2; x < MW - 2; x++) if (air(atas[x]) && atas[x - 1] !== atas[x]) { // aliran berakhir di kolam kecil
+    let e = x; while (atas[e + 1] === atas[x]) e++;
+    const cx = (x + e) / 2, rx = (e - x + 1) / 2 + 1.2;
+    for (let y = b0; y <= b0 + 3; y++) for (let i = Math.floor(cx - rx); i <= Math.ceil(cx + rx); i++) if (y === b0 ? i >= x && i <= e : ((i - cx) / rx) ** 2 + ((y - b0 - 1.4) / 2.2) ** 2 <= 1) isi(i, y, atas[x]);
   }
 
   // 2) alat untuk membangun pemukiman
@@ -49,7 +61,7 @@ function selatanBangun(o) {
     hias(k, x, y, v = 0, ox = 0, oy = 0) { decos.push({ k, v, x: x * TS + 8 + ox, y: (y + 1) * TS - 2 + oy, tx: x, ty: y, sw: 0 }); },
   };
 
-  // 3) gerbang di tembok firewall lama, lalu jalan utama ke kedua pemukiman
+  // 3) jalan dari desa, lalu jalan utama ke kedua pemukiman
   S.kotak(SEL.gx - 1, y0 - 3, SEL.gx + 1, y0 + 1, T.DIRT, true);
   S.jalan(SEL.gx, y0, SEL.gx, SEL.jy, T.DIRT);
   S.jalan(SEL.gx, SEL.jy, KAM.mx, KAM.my, T.DIRT, 3, 1);
@@ -62,7 +74,7 @@ function selatanBangun(o) {
   // 5) vegetasi di petak yang masih kosong
   const dekatJalan = (x, y) => { for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (pathM[idx(x + i, y + j)]) return true; return false; };
   const penting = [...signs, ...kiosks, ...npcs, ...boxes, ...doors, ...mons.map(m => ({ x: m.x / TS | 0, y: m.y / TS | 0 }))].filter(q => q.y >= y0 - 4), batang = new Uint8Array(N);
-  for (let y = y0 + 2; y < MH - 3; y++) for (let x = 3; x < MW - 3; x++) {
+  for (let y = b0; y < MH - 3; y++) for (let x = 3; x < MW - 3; x++) {
     const i = idx(x, y); if (kunci[i] || occ[i] || solid[i] || pathM[i]) continue;
     const t = tile[i], h = hash2(x, y, 99), p = hash2(x, y, 63), np = dekatJalan(x, y), bebas = !penting.some(q => Math.abs(q.x - x) <= 1 && y - q.y >= -1 && y - q.y <= 3);
     let sela = true; for (let j = -1; j <= 1 && sela; j++) for (let k = -1; k <= 1; k++) if (batang[idx(x + k, y + j)]) { sela = false; break; }
