@@ -535,9 +535,9 @@ EXT.on('map', (g, k) => {
   const c = MISI_GBR.tuju, x = Math.round(q[0] / TS * k), y = Math.round(q[1] / TS * k), s = 3;
   g.strokeStyle = C.k; g.lineWidth = 5; g.beginPath(); g.arc(x, y, 17, 0, 7); g.stroke(); g.strokeStyle = C.y; g.lineWidth = 2; g.stroke();
   g.drawImage(c, x - (c.width * s >> 1), y - (c.height * s >> 1), c.width * s, c.height * s);
-  g.font = '7px "Press Start 2P", monospace'; const w = g.measureText(MISI[id].nama).width + 8, lx = Math.max(2, Math.min(g.canvas.width - w - 2, x - w / 2)), ly = y > 60 ? y - 34 : y + 22;
+  g.font = '7px "Press Start 2P", monospace'; const w = g.measureText(MISI[id].nama).width + 8, lx = Math.max(2, Math.min(MW * k - w - 2, x - w / 2)), ly = y > 60 ? y - 34 : y + 22;
   g.fillStyle = '#1a1c2ce8'; g.fillRect(lx, ly, w, 13); g.textAlign = 'left'; g.fillStyle = C.y; g.fillText(MISI[id].nama, lx + 4, ly + 10); g.textAlign = 'center';
-  queueMicrotask(() => $('legend').insertAdjacentHTML('beforeend', `<span><img src="${c.toDataURL()}" width="14" height="14" alt="">Tujuan misi</span>`)); // legenda ditulis openMap() setelah event ini
+  if (!PETA.ulang) queueMicrotask(() => $('legend').insertAdjacentHTML('beforeend', `<span><img src="${c.toDataURL()}" width="14" height="14" alt="">Tujuan misi</span>`)); // legenda ditulis openMap() setelah event ini
 });
 
 // ---------------- PELACAK DI HUD ----------------

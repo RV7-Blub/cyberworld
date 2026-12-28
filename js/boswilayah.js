@@ -247,5 +247,5 @@ const wilIkon = (g, k, x, y, s) => { if (!WB[k].dead) mapIcon(g, 'boss', x, y, s
 EXT.on('mini', (g, ox, oy) => { if (W === OW) for (const k of WIL_ID) wilIkon(g, k, WB[k].x / TS * MK - ox, WB[k].y / TS * MK - oy, 1); });
 EXT.on('map', (g, k) => {
   for (const q of WIL_ID) wilIkon(g, q, WB[q].hx / TS * k, WB[q].hy / TS * k, 2);
-  if (WIL_ID.some(q => !WB[q].dead)) queueMicrotask(() => $('legend').insertAdjacentHTML('beforeend', `<span>${legIcon('boss')}Boss wilayah</span>`));
+  if (!PETA.ulang && WIL_ID.some(q => !WB[q].dead)) queueMicrotask(() => $('legend').insertAdjacentHTML('beforeend', `<span>${legIcon('boss')}Boss wilayah</span>`));
 });

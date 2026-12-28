@@ -20,6 +20,7 @@ Dibuat dengan **HTML5 Canvas + JavaScript murni**, tanpa library dan tanpa file 
 - **Material & rumah:** tebang pohon dan tambang batu atau kristal untuk mendapat Kayu, Batu, Serat, Bijih Besi, dan Kristal Hash. Pedang bisa dipakai, tapi Kapak dan Beliung jauh lebih cepat. Mandor Make tinggal di barat daya desa, di samping rumahnya. Dia menjual alat, membeli material, dan membangun rumahmu dalam 3 tahap: Gubuk, Rumah Batu, dan Rumah Root. Lokasinya kamu pilih sendiri di Localhost Village atau Packet Plains: tukangnya datang ke sana, membersihkan pohon dan batu, lalu mondar-mandir membawa bahan dan memalu sampai rumahnya jadi. Rumah bisa dimasuki, dan kasurnya memulihkan serta menyimpan progres.
 - **Kebun:** setelah punya rumah, tanah sampai 6 petak di sekelilingnya bisa dicangkul dan ditanami Kentang Chip, Tomat Token, Cabai Overclock, atau Jagung Kernel. Tanaman hanya tumbuh selama tanahnya basah: siram dengan Gembor (isi ulang di sumur rumah, kolam, air mancur, atau sungai), pasang Sprinkler, atau gali kolam kecil dengan Sekop (5 Batu per petak, maksimal 12). Petak dalam jarak 2 blok dari kolam atau sungai selalu basah. Kompos mempercepat tumbuh 1,5x, Pupuk NPK menggandakan panen. Hasilnya bisa dimakan atau dijual. Alat dan biji ada di tab TANI toko Mandor Make.
 - **Peta detail:** minimap dan peta besar [M] digambar 4×4 pixel per petak, lengkap dengan pohon, rumah, riak air, dan dinding. Dungeon, checkpoint, peti, dan NPC punya ikon, dan panah pemain mengikuti arah hadap.
+- **Zoom peta:** peta besar dan peta dungeon bisa di-zoom 1x sampai 6x ke arah kursor, lalu digeser.
 - **Pop-up ITEM BARU:** saat pertama kali mendapat sebuah item atau koin (Alkoin, Botcoin), kartu kecil muncul di bawah minimap dengan ikon, nama berwarna tier, dan deskripsi singkat. Beberapa item baru sekaligus muncul bergantian.
 - **Party John the Ripper:** memberi petunjuk setelah kamu gagal membuka box 3 kali. Saat kamu dalam bahaya, John otomatis muncul dan ikut bertarung jarak dekat. Dia punya HP sendiri yang pulih kalau 3 detik tidak diserang; kalau tumbang, dia baru bisa membantu lagi setelah 20 detik. Tanpa senjata dia meninju, dan kamu bisa memberinya pedang dari inventory dengan tombol [G].
 - **Dungeon bawah tanah:** 8 dungeon (2 per region tempur), temanya mengikuti region: Terowongan Kabel, Tambang Hash, Saluran Database, Inti Kernel. Isinya 40+ malware, sekitar 12 peti emas, Locked Box, dan item berkilau di lantai. Di ruang terakhir, mini boss (Worm King, Crystal Rootkit, Phish Queen, Ransom Overlord) dengan serangan khusus menjaga **Kotak Epic** berisi item Epic dan BTC. Kotak Epic, mini boss, dan loot dungeon muncul lagi setelah 15 menit waktu main.
@@ -57,7 +58,7 @@ Dibuat dengan **HTML5 Canvas + JavaScript murni**, tanpa library dan tanpa file 
 | E | Interaksi |
 | I | Inventory (atur hotbar: 1–0 pasang, X lepas, G beri pedang ke John) |
 | P | Profile (E pasang skill) |
-| M | Peta |
+| M | Peta: scroll / + − zoom, seret atau WASD geser, 0 tampilan penuh |
 | J | Jurnal misi |
 | Q | Dodge |
 | Esc | Menu pause |
@@ -83,6 +84,7 @@ python -m http.server 5230
 - `js/kebun.js`: petak kebun, tanaman, pupuk, pengairan, kolam, dan sumur
 - `js/ext.js`: sistem event (`EXT.on` / `EXT.emit`) dan data save tambahan, titik sambung antara `game.js` dan file di bawah
 - `js/cerita.js`: data dan sprite boss wilayah, warga korban, misi w1-w6, misi sampingan, dan Easter egg
+- `js/peta.js`: zoom, geser, dan klik di peta besar
 - `js/boswilayah.js`: pertarungan 6 boss wilayah (muncul, jurus khas, zona serangan)
 - `js/musuh.js`: gaya serang tiap malware dan boss Firewall Warden
 - `js/sistem.js`: autosave, menu pause, pengaturan, cadangan, dan ekspor/impor save

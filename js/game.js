@@ -2967,12 +2967,16 @@ function openMap() {
   if (W.takhta) return toast(W.dev ? 'Ruang Developer' : 'Ruang Takhta', 'Keluar dulu untuk membuka peta.', 1500);
   if (W.home) return toast('Ini rumahmu', 'Keluar dulu untuk membuka peta.', 1500);
   G.mode = 'map'; $('bigmap').hidden = false;
+  petaTutup();
   if (G.dun && W.arena) return toast('Ruang Root', 'Tidak ada peta di sini. Fokus pada lawanmu.', 1800);
   if (G.dun) return openDungeonMap();
   $('bigmap').querySelector('.maphead').firstChild.textContent = 'PETA CYBERWORLD ';
-  const c = $('bigCv'), k = MK; c.width = MW * k; c.height = MH * k;
-  const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
-  g.drawImage(W.mini, 0, 0, MW * k, MH * k);
+  petaBuka(gambarPeta, MK);
+}
+// k = pixel per petak sesuai zoom. Kanvasnya sudah digeser petaGambar() (js/peta.js), jadi posisi di sini tetap petak * k
+function gambarPeta(g, k) {
+  const PW = MW * k, PH = MH * k;
+  g.drawImage(W.mini, 0, 0, PW, PH);
   // batas antar-region: garis putus-putus tipis
   g.fillStyle = 'rgba(244,244,244,.55)';
   for (let y = 1; y < MH - 2; y++) for (let x = 1; x < MW - 2; x++) {
@@ -2983,7 +2987,7 @@ function openMap() {
   // penempatan label anti-tumpuk: setiap label mencoba beberapa posisi, dipilih yang tidak menabrak label/penanda lain
   const placed = [], px = G.p.x / TS * k, py = G.p.y / TS * k;
   const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
-  const outside = r => r.x < 2 || r.y < 2 || r.x + r.w > c.width - 2 || r.y + r.h > c.height - 2;
+  const outside = r => r.x < 2 || r.y < 2 || r.x + r.w > PW - 2 || r.y + r.h > PH - 2;
   const cost = r => (outside(r) ? 1e6 : 0) + placed.reduce((s, p) => s + (overlap(r, p) ? 1 : 0), 0);
   const pick = cands => { let best = cands[0], bc = Infinity; for (const r of cands) { const s = cost(r); if (s === 0) return r; if (s < bc) { bc = s; best = r; } } return best; };
   // penanda titik ikut jadi penghalang, supaya teks tidak menutupi titik dungeon/checkpoint/kamu
@@ -3023,13 +3027,15 @@ function openMap() {
   for (const [n, x, y] of marks) mapIcon(g, n, x * k, y * k, 2);
   EXT.emit('map', g, k); // peta besar overworld: posisi = petak * k
   mapIcon(g, G.p.dir, px, py, 2);
+  if (PETA.ulang) return;
   $('legend').innerHTML = REGIONS.map(r => `<span><i style="background:${r.col}"></i>${r.name} <span style="color:#94b0c2">${r.lv}</span></span>`).join('') +
     `<span>${legIcon('kiosk')}Checkpoint</span><span>${legIcon('dungeon')}Dungeon</span>${HOME.x != null ? `<span>${legIcon('home')}Rumahmu</span>` : ''}<span>${legIcon('npc')}Mandor Make</span><span>${legIcon('up')}Kamu</span>`;
 }
 function openDungeonMap() {
   $('bigmap').querySelector('.maphead').firstChild.textContent = 'PETA ' + G.dun.name.toUpperCase() + ' ';
-  const c = $('bigCv'), k = 8; c.width = MW * k; c.height = MH * k;
-  const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+  petaBuka(gambarPetaDungeon, 8);
+}
+function gambarPetaDungeon(g, k) {
   g.drawImage(W.mini, 0, 0, MW * k, MH * k);
   const ic = (name, x, y) => mapIcon(g, name, x * k, y * k, 2);
   ic('stair', W.stair[0] + .5, W.stair[1] + .5);
@@ -3038,6 +3044,7 @@ function openDungeonMap() {
   const e = W.epic; ic(e.opened ? 'epicOpen' : 'epic', e.x + .5, e.y + .5);
   if (!W.boss.dead) ic('boss', W.boss.x / TS, W.boss.y / TS);
   ic(G.p.dir, G.p.x / TS, G.p.y / TS);
+  if (PETA.ulang) return;
   const st = G.dun, ep = lootTaken(st.id, 'epic') ? `kosong · ${mmss(epicLeft(st.id))}` : 'tersedia', bs = W.boss.dead ? (bossDown(st.id) ? `kembali ${mmss(bossLeft(st.id))}` : 'segera kembali') : 'berjaga';
   $('legend').innerHTML = `<span>${legIcon('stair')}Tangga naik</span><span>${legIcon('chest')}Peti</span><span>${legIcon('box')}Locked Box</span>` +
     `<span>${legIcon('epic')}Kotak Epic: ${ep}</span><span>${legIcon('boss')}${MON[W.theme.boss].name}: ${bs}</span><span>${legIcon('up')}Kamu</span>`;
@@ -3049,7 +3056,7 @@ function drawShieldOn(b, cx, cy, bob) {
   b.drawImage(ic, Math.round(p.x + off[0] - cx), Math.round(p.y + off[1] + bob - cy), 12, 12);
   b.globalAlpha = 1;
 }
-function closeMap() { $('bigmap').hidden = true; G.mode = 'play'; }
+function closeMap() { $('bigmap').hidden = true; petaTutup(); G.mode = 'play'; }
 
 // ---------------- UPDATE ----------------
 function blocked(x, y) { const tx = Math.floor(x / TS), ty = Math.floor(y / TS); if (!inb(tx, ty)) return true; return W.solid[idx(tx, ty)] === 1; }
