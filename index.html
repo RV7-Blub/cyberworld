@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="css/sistem.css">
 <link rel="stylesheet" href="css/misi.css">
 <link rel="stylesheet" href="css/hacking.css">
+<link rel="stylesheet" href="css/keluarga.css">
 </head>
 <body>
 <canvas id="screen"></canvas>
@@ -100,6 +101,17 @@
   </div>
 </div>
 
+<div id="peti" hidden>
+  <div class="panel invwin petiwin">
+    <div class="ihead">PETI <span>[Esc] tutup · [Tab] ganti sisi · panah pilih · [E] pindah semua · [X] pindah 1 · [R] ambil seluruh isi</span></div>
+    <div class="ibody">
+      <div class="petikol"><div class="pk">ISI PETI<em id="petiInfo"></em></div><div class="grid" id="petiIsi"></div></div>
+      <div class="petikol"><div class="pk">TAS KAMU</div><div class="grid" id="petiTas"></div></div>
+      <div class="detail" id="petiDetail"></div>
+    </div>
+  </div>
+</div>
+
 <div id="jurnal" hidden>
   <div class="panel invwin jurwin">
     <div class="ihead">JURNAL MISI <span>[J] tutup · [Tab] ganti tab · panah pilih · [L] lacak · [E] aksi</span></div>
@@ -165,6 +177,7 @@
 <script src="js/fx.js"></script>
 <script src="js/rumah.js"></script>
 <script src="js/kebun.js"></script>
+<script src="js/peti.js"></script>
 <script src="js/selatan.js"></script>
 <script src="js/kampung.js"></script>
 <script src="js/kerajaan.js"></script>
@@ -179,5 +192,6 @@
 <script src="js/misi.js"></script>
 <script src="js/hacking.js"></script>
 <script src="js/cuaca.js"></script>
+<script src="js/keluarga.js"></script>
 </body>
 </html>

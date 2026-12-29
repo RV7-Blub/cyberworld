@@ -500,6 +500,7 @@ function genHome(lv) {
   if (lv > 1) { put('h_shelf', 3, 0, 2, 1); put('h_lamp', w - 4, 0, 1, 1, { light: 'yel', lh: 34 }); put('h_plant', 0, h - 1, 1, 1, { v: 1 }); }
   if (lv > 2) { put('h_shelf', 5, 0, 2, 1); put('h_server', w - 1, 4, 1, 1, { light: 'cyan', lh: 22 }); put('h_server', w - 1, 6, 1, 1, { light: 'cyan', lh: 22 }); }
   const door = [rx + (w >> 1), ry + h - 1];
+  petiPasangSemua({ w: HMW, solid, objects, door, room: { x: rx, y: ry, w, h } });
   return { w: HMW, h: HMH, home: lv, room: { x: rx, y: ry, w, h }, theme: { region: 0, dark: .3, light: 'yel', col: HOME_LV[lv].col, sub: HOME_LV[lv].sub },
     tile, solid, reg: new Uint8Array(N), pathM: new Uint8Array(N), occ: new Uint8Array(N), objects, bed, door, npcs: [], boxes: [], signs: [], kiosks: [], doors: [], mons: [], centers: [], decos: [] };
 }

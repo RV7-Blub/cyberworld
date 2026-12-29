@@ -160,7 +160,7 @@ const ponds = () => G.home.pond || (G.home.pond = {}); // { 'x,y': petak asal },
 const inZone = (x, y) => HOME.x != null && x >= HOME.x - ZONE && x <= HOME.x + 2 + ZONE && y >= HOME.y - ZONE && y <= HOME.y + 1 + ZONE;
 const plotRipe = q => !!q && !!q.c && q.g >= 1;
 const isWet = q => q.wet > G.playT;
-const farmHeld = () => { const n = G.hot[G.sel]; return n && FARM_GEAR[n] && G.inv[n] > 0 ? n : null; };
+const farmHeld = () => { const n = G.hot[G.sel]; return n && FARM_GEAR[n] && FARM_GEAR[n].kind === 'farm' && G.inv[n] > 0 ? n : null; };
 
 // '' = petak boleh dicangkul
 function landTill(x, y, B) {

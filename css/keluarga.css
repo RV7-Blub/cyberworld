@@ -1,0 +1,14 @@
+/* CYBERWORLD - keluarga: layar Peti */
+#peti{position:fixed;inset:0;background:rgba(5,4,10,.7);display:flex;align-items:center;justify-content:center;padding:16px}
+#peti[hidden]{display:none}
+.petiwin{width:min(1020px,100%);max-height:calc(100vh - 32px);overflow-y:auto;border-color:#b8824e}
+.petiwin .ihead{color:#ffcd75}
+.petiwin .ibody{align-items:stretch}
+.petikol .pk{font-family:'Press Start 2P',monospace;font-size:9px;color:#73eff7;margin-bottom:8px}
+.petikol .pk em{font-style:normal;color:#94b0c2;margin-left:8px}
+.petikol .grid{grid-template-columns:repeat(5,56px);grid-auto-rows:56px;max-height:242px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#566c86 #0d0b16;padding-right:4px}
+.petikol .slot canvas{width:40px;height:40px}
+.petiwin .detail{min-width:200px}
+.petiwin .detail button.da{display:block;background:none;border:0;padding:0;text-align:left;cursor:pointer}
+.petiwin .detail button.da:hover{color:#ffcd75}
+@media (max-width:720px){.petikol{width:100%}.petikol .grid{grid-template-columns:repeat(auto-fill,56px);max-height:180px}}

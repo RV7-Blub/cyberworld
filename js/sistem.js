@@ -7,7 +7,7 @@
 const SYS_SET_KEY = 'cyberworld_setelan_v1', SYS_BAK_KEY = 'cyberworld_cadangan_v1';
 const SYS_BAK_MAX = 3; // jumlah cadangan save yang disimpan
 const SYS_AUTO = 60, SYS_JEDA = 5; // autosave berkala, dan jarak minimal antar autosave (detik waktu main)
-const SYS_AMAN = new Set(['play', 'pause', 'inv', 'prof', 'shop', 'map', 'jurnal']); // layar yang boleh autosave
+const SYS_AMAN = new Set(['play', 'pause', 'inv', 'prof', 'shop', 'map', 'jurnal', 'peti']); // layar yang boleh autosave
 
 const SYS = {
   hal: null, tumpuk: [], pilih: 0, tanya: null, // halaman menu yang terbuka

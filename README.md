@@ -83,6 +83,8 @@ python -m http.server 5230
 - `js/kerajaan.js`: Kerajaan Cipher (kota, istana, penghuni, Kantor Sandi, misi, musik)
 - `js/rumah.js`: material, Mandor Make (toko, berjalan, membangun), dan rumah pemain
 - `js/kebun.js`: petak kebun, tanaman, pupuk, pengairan, kolam, dan sumur
+- `js/peti.js`: item Peti (pasang, simpan, ambil, angkat) dan layarnya
+- `js/keluarga.js`: cerita keluarga setelah tamat (cutscene alun-alun, tiga calon istri, pernikahan) dan bantuan otomatis istri di kebun
 - `js/ext.js`: sistem event (`EXT.on` / `EXT.emit`) dan data save tambahan, titik sambung antara `game.js` dan file di bawah
 - `js/cerita.js`: data dan sprite boss wilayah, warga korban, misi w1-w6, misi sampingan, dan Easter egg
 - `js/patung.js`: Patung Migrasi, Relik Migrasi, dan teleport

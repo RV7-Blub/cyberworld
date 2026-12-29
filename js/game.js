@@ -5,7 +5,7 @@
 //  skill tools, inventory, party John the Ripper + clue, Locked Box.
 // ============================================================
 
-buildSprites(); homeSprites(); farmSprites(); kampungSprites(); kerajaanSprites(); ceritaSprites(); patungSprites(); warmFx();
+buildSprites(); homeSprites(); farmSprites(); petiSprites(); kampungSprites(); kerajaanSprites(); ceritaSprites(); patungSprites(); warmFx();
 buildTiles();
 let W = genWorld(); // dunia aktif: overworld, dungeon, atau rumah yang sedang dimasuki
 homeSetup(W); ceritaPasang(W); patungPasang(W);
@@ -1581,6 +1581,7 @@ function useGear(n) {
   if (!hasGear(n)) { toast(`${n} habis`, 'Cari lagi dari box atau monster.', 1200); G.cds[n] = .8; return; }
   if (G.cpu < s.cpu) { toast('CPU tidak cukup', 'Tunggu CPU terisi, atau pakai ransum CPU [I].', 1500); beep(120, .1); return; }
   if (s.kind === 'farm') { farmUse(n, s); updateBars(); return; }
+  if (s.kind === 'peti') return petiPakai(n, s);
   const p = G.p;
   if (s.kind === 'heal') {
     if (ITEMS[n].use()) { G.inv[n]--; G.cds[n] = s.cd; p.use = { n, t: 0, dur: USE_DUR.heal }; addFx({ k: 'cast', p, col: C.lg, dur: .7 }); chime(); buildHotbar(); }
