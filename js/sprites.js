@@ -142,10 +142,11 @@ function human(dir, fr, s) {
         if (Lg) { A.p(x - 1, 23 - (l >> 1), 2, 2, Lg.l); A.p(x - 1, 23 - (l >> 1), 1, 1, Lg.h); }
       }
       if (Lg && Lg.id === 'hon' || Lg && Lg.id === 'enc') { if (side) A.poly([[8, 21 + y], [16, 21 + y], [17, 25 + y], [7, 25 + y]], leg); else { A.poly([[6.4, 21 + y], [11, 21 + y], [10.5, 25.4 + y], [5, 24.6 + y]], leg); A.poly([[13, 21 + y], [17.6, 21 + y], [19, 24.6 + y], [13.5, 25.4 + y]], leg); } } // pelindung paha
+      if (Lg && Lg.kaki) Lg.kaki(A, side, up, y, F);
     };
     const arm = (x0, x1, yy, far) => { A.limb([[x0, 18 + y], [x1, yy + y]], 1.9, 1.5, coat, { lum: far ? -.2 : .04 }); A.ell(x1, yy + 1.2 + y, 1.7, 1.6, glove, { lum: far ? -.15 : .05 }); };
     const pauldron = (x, dirx) => {
-      if (!B) return; const rp = rampOf(B), yy = 17 + y;
+      if (!B) return; const rp = rampOf(B), yy = 17 + y; if (B.pundak) return B.pundak(A, x, yy, dirx, rp); // armor berfragmen (fragmenseni.js)
       if (B.id === 'av') A.ell(x, yy, 2.6, 2.1, rp, { lum: .1 });
       if (B.id === 'enc') { A.box(x - 2.8, yy - 2.6, 5.6, 5, rp, { lum: .06 }); A.p(x - 1, yy - 1, 1, 1, B.a); }
       if (B.id === 'hon') { A.poly([[x - 2.8, yy - 2], [x + 2.8, yy - 2], [x + 3 + dirx, yy + 1], [x - 3 + dirx, yy + 1]], rp, { lum: .1 }); A.poly([[x - 2.4 + dirx, yy + .6], [x + 2.4 + dirx, yy + .6], [x + 2 + dirx, yy + 3], [x - 2 + dirx, yy + 3]], ramp5(C.r)); }
@@ -175,6 +176,7 @@ function human(dir, fr, s) {
         A.on(6, 21 + y, 12, 1, s.belt || coat[0]); A.p(11, 21 + y, 2, 1, C.y);
       }
     }
+    if (B && B.badan) { B.badan(A, side, up, y); if (!side && !up) B.dada((x, yy, w, h, c) => A.p(x, yy, w, h, c), 10, 17 + y); }
     if (up) drawCape();
     // ---- lengan ----
     if (side) { if (F.atk) arm(11, F.atk === 1 ? 15 : 18, F.atk === 1 ? 16 : 19); else arm(11, 11 + F.arm * 1.8, 21.8); pauldron(11, -1); }
@@ -221,6 +223,7 @@ function human(dir, fr, s) {
 function helm(A, dir, H, y, F) {
   const rp = rampOf(H), side = dir === 'side', up = dir === 'up', v = H.v, dark = '#0c0a18';
   const slit = (x, yy, w) => { A.p(x, yy, w, 2, dark); A.p(x + 1, yy, w - 2, 1, v); };
+  if (H.helm) return H.helm(A, side, up, y, rp, F); // armor berfragmen (fragmenseni.js)
   if (H.id === 'av') { // Antivirus: helm bulat aerodinamis, sirip telinga & centang hijau
     A.poly(side ? [[8, 9 + y], [11, 9 + y], [6, 1 + y]] : [[3, 10 + y], [6, 9 + y], [3, 2 + y]], rp); if (!side) A.poly([[18, 9 + y], [21, 10 + y], [21, 2 + y]], rp);
     A.ell(12, 9.8 + y, 7.2, 7.2, rp);
@@ -1444,7 +1447,7 @@ function shieldIcon(P, emb) {
 const SANDBOX_EMB = (R, x, y) => { R(x, y, 4, 4, '#b07a4a'); R(x + 1, y + 1, 2, 2, C.y); R(x + 1, y + 2, 1, 1, C.r); R(x + 2, y + 1, 1, 1, C.r); };
 function armorIcons(o) {
   for (const k in ARMOR_PAL) {
-    const P = ARMOR_PAL[k];
+    const P = ARMOR_PAL[k]; if (P.helm) continue; // ikon armor berfragmen dibuat fragIkon()
     o['arm_' + k + '_helm'] = helmIcon(P); o['arm_' + k + '_badan'] = bodyIcon(P, k); o['arm_' + k + '_celana'] = legsIcon(P);
     o['arm_' + k + '_shield'] = shieldIcon(P, k === 'av' ? SANDBOX_EMB : ARMOR_EMB_BIG[k]);
   }

@@ -93,6 +93,7 @@ python -m http.server 5230
 - `js/peta.js`: zoom, geser, dan klik di peta besar
 - `js/boswilayah.js`: pertarungan 6 boss wilayah (muncul, jurus khas, zona serangan)
 - `js/bob.js`: jurus khas last boss dan tanding ulang setelah tamat
+- `js/fragmenseni.js`: gambar armor bertema tujuh boss
 - `js/musuh.js`: gaya serang tiap malware dan boss Firewall Warden
 - `js/sistem.js`: autosave, menu pause, pengaturan, cadangan, dan ekspor/impor save
 - `js/musik.js`: musik chiptune dan efek suara
