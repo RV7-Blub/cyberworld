@@ -33,6 +33,7 @@ const MASAKAN = {
   'Popcorn Cache': { icon: 'm12', bahan: { [J_]: 3, [B_]: 1 }, buff: ['cpu', 1, 240, 'CPU pulih 2x lebih cepat'], khas: 'nova', desc: 'Meletup sekali, dinikmati berkali-kali. Itu gunanya cache.' },
   'Kodok Goreng Phish': { icon: 'm13', bahan: { [S_K]: 2, [C_]: 1, [B_]: 1 }, buff: ['crit', .1, 180, 'Peluang CRITICAL +10%'], desc: 'Selamat! Anda memenangkan lauk! Yang ini sungguhan.' },
   'Sop Regenerasi': { icon: 'm14', bahan: { [S_J]: 2, [W_]: 1, [K_]: 1, [B_]: 1 }, buff: ['regen', .01, 120, 'Integrity pulih 1% per detik'], khas: 'selena', desc: 'Resep dari jilid ketujuh. Lukamu dipulihkan dari cadangan, sedikit demi sedikit.' },
+  'Bento Keluarga': { icon: 'm15', bahan: { [P_]: 2, [S_K]: 1, [W_]: 1, [T_]: 1 }, buff: ['rezeki', .15, 300, 'EXP dan ALK dari malware +15%'], desc: 'Ada catatan kecil di dalamnya: "Hati-hati di jalan. Jangan lupa commit."' },
 };
 const MASAK_ID = Object.keys(MASAKAN);
 const persen = v => Math.round(v * 100) + '%';
@@ -165,6 +166,7 @@ function masakSprites() {
   buat('m12', A => { A.poly([[3, 7], [13, 7], [12, 15], [4, 15]], PT); for (const x of [5, 8, 11]) A.on(x, 7, 1, 8, C.r); for (const [x, y] of [[4, 5], [7, 4], [10, 4], [12, 6], [6, 6], [9, 6]]) A.ell(x, y, 1.9, 1.7, ['#c89038', '#f0c860', '#fff0b8', '#ffffff', '#ffffff']); A.p(7, 1, 1, 1, '#fff0b8'); });
   buat('m13', A => { piring(A); const F = ramp5('#c87830'); for (const [x, y, r] of [[5, 8, .6], [11, 7, -.6]]) { A.ell(x, y, 3.6, 2.6, F, { rot: r }); A.p(x + (r > 0 ? 3 : -4), y + 2, 2, 1, '#ffffff'); } titik(A, [[4, 7], [10, 6], [12, 8]], '#ffd890'); A.p(7, 10, 3, 1, L[4]); });
   buat('m14', A => { mangkuk(A, '#6a4a9a', '#7ad890'); A.p(5, 7, 2, 1, '#f08030'); A.p(9, 8, 2, 1, '#e8c890'); A.p(8, 2, 1, 4, C.lg); A.p(7, 3, 3, 1, C.lg); });
+  buat('m15', A => { A.box(1, 4, 14, 10, ramp5('#a8342c')); A.p(2, 5, 6, 8, '#f4f8fc'); A.p(4, 8, 2, 2, C.r); A.p(9, 5, 5, 3, '#c87830'); A.p(9, 9, 2, 4, '#f08030'); A.p(12, 9, 2, 4, '#d8353c'); A.p(9, 8, 5, 1, L[3]); A.p(8, 5, 1, 8, '#6a1c1c'); });
 
   // tanaman 5 tahap, kanvas 30x44, tanah di y = 41
   const GY = 41, tahap = fn => [0, 1, 2, 3, 4].map(s => art(30, 44, A => fn(A, s)));
