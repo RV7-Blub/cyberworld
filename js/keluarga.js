@@ -28,7 +28,7 @@ const CALON = {
     terima: ['Pertanyaanmu sudah kuverifikasi. Pengirimnya asli, isinya utuh.', 'Jawabanku: ya. Tanpa enkripsi, supaya semua orang bisa membacanya.'],
     janji: 'Aku janji menyimpan rahasiamu, dan mengingatkanmu makan sebelum berangkat.',
     malam: ['Satu bab lagi, lalu tidur. Aku sudah bilang begitu empat bab yang lalu.', 'Lampunya kubiarkan menyala. Kamu suka menabrak meja.'],
-    rumah: ['Rak bukumu kususun ulang. Jangan khawatir, ada indeksnya. Indeksnya dua ratus halaman.', 'Aku menemukan catatan kakimu dari zaman Script Kiddie. Tulisannya "jangan panik". Manis sekali.'],
+    rumah: ['Rak bukumu kususun ulang. Jangan khawatir, ada indeksnya. Indeksnya dua ratus halaman.', 'Aku menemukan catatan kakimu dari zaman Script Kiddie. Tulisannya "jangan panik". Manis sekali.', 'Sop Regenerasi itu resep dari jilid ketujuh. Kubantu mengaduk, ya. Khasiatnya jadi lebih lama.'],
   },
   nova: {
     nama: 'Nova', asal: 'Localhost Village', kerja: 'teknisi', bonus: 'Sesekali menaruh material sisa proyeknya di peti.',

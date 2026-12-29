@@ -32,6 +32,7 @@ const MASAKAN = {
   'Jus Bandwidth': { icon: 'm11', bahan: { [W_]: 3, [T_]: 1 }, buff: ['lari', .15, 240, 'Kecepatan +15%'], desc: 'Sekali teguk, ping turun jadi satu digit.' },
   'Popcorn Cache': { icon: 'm12', bahan: { [J_]: 3, [B_]: 1 }, buff: ['cpu', 1, 240, 'CPU pulih 2x lebih cepat'], khas: 'nova', desc: 'Meletup sekali, dinikmati berkali-kali. Itu gunanya cache.' },
   'Kodok Goreng Phish': { icon: 'm13', bahan: { [S_K]: 2, [C_]: 1, [B_]: 1 }, buff: ['crit', .1, 180, 'Peluang CRITICAL +10%'], desc: 'Selamat! Anda memenangkan lauk! Yang ini sungguhan.' },
+  'Sop Regenerasi': { icon: 'm14', bahan: { [S_J]: 2, [W_]: 1, [K_]: 1, [B_]: 1 }, buff: ['regen', .01, 120, 'Integrity pulih 1% per detik'], khas: 'selena', desc: 'Resep dari jilid ketujuh. Lukamu dipulihkan dari cadangan, sedikit demi sedikit.' },
 };
 const MASAK_ID = Object.keys(MASAKAN);
 const persen = v => Math.round(v * 100) + '%';
@@ -163,6 +164,7 @@ function masakSprites() {
   buat('m11', A => { A.poly([[4, 4], [12, 4], [11, 15], [5, 15]], ['#a85018', '#d87020', '#f89838', '#ffc070', '#fff0d0']); A.on(4, 4, 8, 1, '#ffffff'); A.ln(9, 4, 12, 0, C.r); A.on(5, 6, 1, 7, '#fff0d0'); A.p(3, 2, 3, 3, '#f08030'); });
   buat('m12', A => { A.poly([[3, 7], [13, 7], [12, 15], [4, 15]], PT); for (const x of [5, 8, 11]) A.on(x, 7, 1, 8, C.r); for (const [x, y] of [[4, 5], [7, 4], [10, 4], [12, 6], [6, 6], [9, 6]]) A.ell(x, y, 1.9, 1.7, ['#c89038', '#f0c860', '#fff0b8', '#ffffff', '#ffffff']); A.p(7, 1, 1, 1, '#fff0b8'); });
   buat('m13', A => { piring(A); const F = ramp5('#c87830'); for (const [x, y, r] of [[5, 8, .6], [11, 7, -.6]]) { A.ell(x, y, 3.6, 2.6, F, { rot: r }); A.p(x + (r > 0 ? 3 : -4), y + 2, 2, 1, '#ffffff'); } titik(A, [[4, 7], [10, 6], [12, 8]], '#ffd890'); A.p(7, 10, 3, 1, L[4]); });
+  buat('m14', A => { mangkuk(A, '#6a4a9a', '#7ad890'); A.p(5, 7, 2, 1, '#f08030'); A.p(9, 8, 2, 1, '#e8c890'); A.p(8, 2, 1, 4, C.lg); A.p(7, 3, 3, 1, C.lg); });
 
   // tanaman 5 tahap, kanvas 30x44, tanah di y = 41
   const GY = 41, tahap = fn => [0, 1, 2, 3, 4].map(s => art(30, 44, A => fn(A, s)));
