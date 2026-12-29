@@ -2,13 +2,13 @@
 // ============================================================
 //  CYBERWORLD - peti.js
 //  Item Peti: dibeli di Mandor Make, dipasang di dalam rumah, menyimpan item.
-//  Istri (js/keluarga.js) juga menaruh hasil kerjanya di sini.
+//  Istri dan anak (js/keluarga.js) juga menaruh hasil kerjanya di sini.
 //  Dimuat setelah kebun.js dan sebelum game.js: isi fungsinya baru memakai G, W, ITEMS, dst. saat dipanggil.
 //  Isi peti disimpan lewat EXT.store('peti'), bukan G.home, supaya ikut terbawa saat ekspor / impor save.
 // ============================================================
 const PETI_MAX = 3, PETI_JENIS = 20; // jumlah peti di rumah, dan jenis item per peti
-// list: [{ x, y, isi: { nama: jumlah } }], x / y = petak dihitung dari pojok kiri atas ruangan.
-const PETI = { list: [], buka: null, sisi: 0, sel: [0, 0] };
+// list: [{ x, y, isi: { nama: jumlah } }], x / y = petak dihitung dari pojok kiri atas ruangan. alk = koin titipan anak.
+const PETI = { list: [], alk: 0, buka: null, sisi: 0, sel: [0, 0] };
 
 FARM_GEAR['Peti'] = { icon: 'peti', type: 'alat', cpu: 0, cd: .4, kind: 'peti', job: 'peti', stack: true };
 MAT_ITEMS['Peti'] = { icon: 'peti', type: 'Perabot · item hotbar', desc: `Peti kayu untuk menyimpan item, muat ${PETI_JENIS} jenis.\nPegang di hotbar, lalu pakai di lantai rumahmu. Maksimal ${PETI_MAX} peti. Bisa diangkat lagi kalau isinya kosong.` };
@@ -97,6 +97,7 @@ function petiKeTas(n, k) { // bukan barang baru: tidak dihitung misi 'kumpul' da
 }
 function petiBuka(p) {
   PETI.buka = p; PETI.sisi = petiJenis(p) ? 0 : 1; PETI.sel = [0, 0]; G.mode = 'peti'; $('peti').hidden = false; petiGambar(); beep(260, .08, 'triangle', .05); setTimeout(() => beep(420, .08, 'triangle', .04), 70);
+  if (PETI.alk > 0) { addCoin('alk', PETI.alk); toast(`+${PETI.alk} ALK`, 'Koin yang ditemukan anakmu saat beres-beres.', 2200); PETI.alk = 0; }
 }
 function petiTutup() { $('peti').hidden = true; PETI.buka = null; G.mode = 'play'; buildHotbar(); beep(220, .07, 'triangle', .05); save(); }
 function petiPindah(semua) {
@@ -156,9 +157,10 @@ EXT.on('key', (code, e) => {
 });
 
 // ---------------- SAVE ----------------
-EXT.store('peti', () => ({ list: PETI.list.map(p => ({ x: p.x, y: p.y, isi: p.isi })) }), s => {
-  PETI.list = []; if (!s || typeof s !== 'object') return;
+EXT.store('peti', () => ({ list: PETI.list.map(p => ({ x: p.x, y: p.y, isi: p.isi })), alk: PETI.alk }), s => {
+  PETI.list = []; PETI.alk = 0; if (!s || typeof s !== 'object') return;
   const bil = (v, b) => Number.isFinite(v) ? Math.max(0, Math.min(b, Math.floor(v))) : 0;
+  PETI.alk = bil(s.alk, 1e6);
   for (const p of Array.isArray(s.list) ? s.list.slice(0, PETI_MAX) : []) {
     if (!p) continue; const isi = {};
     for (const n of Object.keys(p.isi || {})) if (Object.prototype.hasOwnProperty.call(ITEMS, n)) { const k = bil(p.isi[n], 1e6); if (k) isi[n] = k; }

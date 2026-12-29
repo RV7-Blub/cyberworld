@@ -2,13 +2,14 @@
 // ============================================================
 //  CYBERWORLD - keluarga.js
 //  Setelah Bob kalah dan pemain punya rumah: cutscene alun-alun, tiga calon istri, pernikahan,
-//  lalu istri mengurus kebun sendiri dan mengisi peti.
+//  pilihan punya anak, lalu istri (kebun) dan anak (beres-beres) bekerja sendiri dan mengisi peti.
 //  Dimuat paling akhir. Peti ada di js/peti.js.
 // ============================================================
 
 // ---------------- DATA ----------------
 // tahap: 0 belum, 1 calon menunggu di alun-alun, 2 sudah menikah
-const KEL = { tahap: 0, tunda: false, hint: false, kenal: {}, istri: null, nikahT: 0, libur: false, bekalT: 0, novaT: 0, hasil: {}, obrol: 0 };
+const KEL = { tahap: 0, tunda: false, hint: false, kenal: {}, istri: null, nikahT: 0, tanya: false, anak: null, libur: false, bekalT: 0, anakT: 0, novaT: 0, hasil: {}, obrol: 0 };
+const KEL_ANAK = { l: { nama: 'Kilo', sebut: 'anak laki-laki' }, p: { nama: 'Nanda', sebut: 'anak perempuan' } };
 const KEL_ID = ['ruby', 'selena', 'nova'];
 const CALON = {
   ruby: {
@@ -58,6 +59,22 @@ const kelAcak = L => L[Math.random() * L.length | 0];
     SPR.npcF['kel_' + id] = person({ ...baju[id], ...R0[id] }); SPR.npc['kel_' + id] = SPR.npcF['kel_' + id][0];
     SPR.kelNikah[id] = person({ ...R0[id], band: '#ffb0c8', robe: true, coat: ['#8a7a9a', '#c8c0d8', '#ece8f4', '#ffffff', '#ffffff'], trim: '#ffb0c8', pants: RP.pants });
   }
+  // anak: kepala besar, badan pendek. Urutan frame sama dengan person(): 0-1 napas, 2-5 jalan, 6-7 menyapu
+  const kecil = (hair, coat, p) => [0, 1, 2, 3, 4, 5, 6, 7].map(f => art(20, 22, A => {
+    const y = f === 1 || f === 3 || f === 5 ? 1 : 0, l = f === 2 ? 2 : 0, r = f === 4 ? 2 : 0, a = f > 5 ? (f === 6 ? -1 : 1) : 0, sk = RP.skin;
+    if (p) for (const s of [-1, 1]) A.ell(10 + s * 7.4, 9 + y, 2, 3, hair); // kuncir dua
+    A.box(6, 16, 3, 4 - l, ramp5('#3a4a70')); A.box(11, 16, 3, 4 - r, ramp5('#3a4a70')); A.p(6, 19 - l, 3, 2, C.dbr); A.p(11, 19 - r, 3, 2, C.dbr);
+    A.poly([[6, 12 + y], [14, 12 + y], [15, 17 + y], [5, 17 + y]], coat); A.on(5, 15 + y, 10, 1, coat[4]);
+    for (const s of [-1, 1]) { A.limb([[10 + s * 4, 13 + y], [10 + s * 6 + a * 2, 16 + y]], 1.3, 1.1, coat); A.p(10 + s * 6 + a * 2 - 1, 16 + y, 2, 2, sk[2]); }
+    A.ell(10, 7.6 + y, 6, 5.6, [mix(sk[1], sk[2], .55), sk[2], sk[2], sk[3], sk[4]], { lum: .14, sep: sk[0] });
+    for (const x of [6, 12]) { A.p(x, 7 + y, 2, 3, C.w); A.p(x + (x === 6 ? 1 : 0), 7 + y, 1, 3, '#24304e'); }
+    A.p(5, 10 + y, 1, 1, '#f09a86'); A.p(14, 10 + y, 1, 1, '#f09a86'); A.p(9, 11 + y, 2, 1, sk[0]);
+    A.ell(10, 5 + y, 6.8, 4.6, hair, { clip: (x, yy) => yy < 5.4 + y || x < 5 && yy < 9 + y || x > 15 && yy < 9 + y }); A.p(8, 2 + y, 3, 1, hair[4]);
+    if (p) { A.p(2, 7 + y, 2, 1, C.r); A.p(16, 7 + y, 2, 1, C.r); } else A.p(10, y, 1, 1, hair[3]);
+  }));
+  // warna rambut anak mengikuti ibunya
+  SPR.kelAnak = {}; for (const id of KEL_ID) SPR.kelAnak[id] = { l: kecil(R0[id].hair, ramp5('#3b8bd0'), false), p: kecil(R0[id].hair, ramp5('#e8a03c'), true) };
+  SPR.item.sapu = spr(16, 16, R => { for (let i = 0; i < 9; i++) R(4 + i, 11 - i, 1, 2, C.lbr); R(1, 11, 5, 4, '#e0b85a'); R(1, 14, 5, 1, '#a8782c'); R(4, 10, 2, 2, C.r); });
   // gapura bunga pernikahan
   SPR.kelGapura = spr(72, 60, R => {
     for (const x of [4, 64]) { R(x, 14, 4, 46, C.br); R(x, 14, 1, 46, C.lbr); }
@@ -109,7 +126,7 @@ NPC_TALK.sensei = () => {
     else if (KEL.tunda) return dialog([{ who: 'Sudo Sensei', text: 'Soal keluarga itu, kamu sudah siap bertemu mereka?', choices: ['Aku siap', 'Nanti dulu'], choose: i => i ? say('Sudo Sensei', 'Baik. Tidak ada tenggat waktunya.') : kelJawab(0) }]);
   }
   if (KEL.tahap === 1 && !(NPC_TALK.sensei.n = !NPC_TALK.sensei.n)) return say('Sudo Sensei', KEL_ID.every(k => KEL.kenal[k]) ? 'Sudah mengobrol dengan ketiganya? Kalau hatimu sudah memilih, katakan langsung pada orangnya.' : 'Kenalan dulu dengan Ruby, Selena, dan Nova. Mereka ada di sekitar sini.');
-  if (KEL.tahap === 2 && Math.random() < .3) return say('Sudo Sensei', `Bagaimana kabar ${kelIstri().nama}? Ingat, komunikasi itu dua arah. Jangan cuma ping, balas juga.`);
+  if (KEL.tahap === 2 && Math.random() < .3) return say('Sudo Sensei', KEL.anak ? `${KEL.anak.nama} kemarin bertanya kenapa jenggotku putih. Kubilang itu mode terang. Dia percaya.` : `Bagaimana kabar ${kelIstri().nama}? Ingat, komunikasi itu dua arah. Jangan cuma ping, balas juga.`);
   kelSenseiLama();
 };
 
@@ -162,7 +179,7 @@ function kelNikah(id) {
     { who: 'SYSTEM', text: '> ya' },
     ...(G.flags.john ? [{ who: 'John the Ripper', text: 'Aku tidak menangis. Ada debu di hash-ku.' }] : []),
     S_('Dengan ini kalian resmi terhubung. Koneksinya permanen, jadi rawat kabelnya baik-baik.'),
-    S_('Ini hadiah dariku: sebuah PETI. Pasang di dalam rumahmu.\nHasil kebunmu akan disimpan di sana.'),
+    S_('Ini hadiah dariku: sebuah PETI. Pasang di dalam rumahmu.\nHasil kebun dan barang yang dibereskan keluargamu akan disimpan di sana.'),
   ], () => {
     KEL.tahap = 2; KEL.istri = id; KEL.nikahT = KEL.bekalT = KEL.novaT = G.playT; ADG = null; kelReset();
     addItem('Peti'); save(); chime(); G.iris = performance.now();
@@ -171,13 +188,41 @@ function kelNikah(id) {
   }));
 }
 
+// ---------------- ANAK ----------------
+function kelTanyaAnak() {
+  const q = kelIstri(), T0 = text => ({ who: q.nama, text });
+  dialog([T0('Hei, duduk sebentar. Aku mau membicarakan sesuatu.'), T0('Rumah ini sudah hangat. Kadang aku membayangkan ada suara kaki kecil berlarian di papan lantainya.'),
+    { who: q.nama, text: 'Menurutmu bagaimana? Kamu mau kita punya anak? Aku bahagia apa pun jawabanmu.', choices: ['Ya, aku mau', 'Tidak, kita berdua saja', 'Nanti kita bicarakan'], choose: i => {
+      KEL.tanya = true;
+      if (i === 1) return dialog([T0('Berdua saja juga keluarga yang lengkap. Artinya jatah kuenya lebih besar.'), T0('Kalau suatu hari kamu berubah pikiran, bilang saja.')], save);
+      if (i === 2) return dialog([T0('Tentu. Tidak perlu buru-buru. Bicaralah padaku kalau kamu sudah siap.')], save);
+      dialog([{ who: q.nama, text: 'Sungguh? Aku senang sekali! Dalam hatimu, kamu membayangkan anak laki-laki atau perempuan?', choices: ['Laki-laki', 'Perempuan'], choose: k => kelLahir(k ? 'p' : 'l') }]);
+    } }]);
+}
+function kelLahir(jk) {
+  const q = kelIstri(), a = KEL_ANAK[jk];
+  cinema('BEBERAPA TAHUN KEMUDIAN...', `Rumahmu tidak pernah sepi lagi.`, () => {
+    KEL.anak = { jk, nama: a.nama }; KEL.anakT = G.playT; kelReset(); G.hp = maxHP(); G.cpu = maxCPU();
+    if (W.home) { const [x, y] = kelDepan(1), [u, v] = kelDepan(-1); Object.assign(IST, { x, y, tunggu: 6 }); Object.assign(ANK, { x: u, y: v, tunggu: 6 }); }
+  }, () => dialog([
+    { who: a.nama, text: jk === 'l' ? 'AYAH PULANG! Ayah, lihat! Aku sudah bisa buka box! Isinya kaus kaki!' : 'Ayah! Aku membuat daftar semua barang di rumah. Ada 214. Yang hilang 3, semuanya punya Ayah.' },
+    { who: q.nama, text: `Kami menamainya ${a.nama}, ingat? ${jk === 'l' ? 'Karena waktu lahir beratnya pas tiga kilo, dan dia baru belajar seribu kata.' : 'Diambil dari gerbang NAND. Dari satu gerbang itu, semua yang lain bisa dibangun.'}` },
+    { who: a.nama, text: 'Mulai sekarang aku yang beres-beres rumah! Barang yang kutemukan kumasukkan ke peti, ya!' },
+  ], () => { save(); banner('KELUARGA BERTAMBAH', `${a.nama} sekarang membantu di rumah`, '#ffcd75'); chime(); }));
+}
+
 // ---------------- GERAK ----------------
 // Satu entitas bisa ada di luar (kebun) atau di dalam rumah. x / y berlaku untuk dunia tempat dia berada.
 const kelBaru = () => ({ di: 'dalam', x: 0, y: 0, face: 1, anim: 0, moving: false, jalur: null, i: 0, aksi: null, tunggu: 0, diam: 0 });
-let IST = kelBaru(), kelDunia = null, kelScan = 0, kelTugas = null, kelJeda = 0, kelSiapT = 0, kelTegurT = -999;
-function kelReset() { IST = kelBaru(); kelDunia = null; kelTugas = null; }
-const kelAda = E => KEL.tahap === 2 && (W === OW ? E.di === 'luar' : !!W.home && E.di === 'dalam');
+let IST = kelBaru(), ANK = kelBaru(), kelDunia = null, kelScan = 0, kelTugas = null, kelJeda = 0, kelMasukT = 0, kelSiapT = 0, kelTegurT = -999;
+function kelReset() { IST = kelBaru(); ANK = kelBaru(); kelDunia = null; kelTugas = null; }
+const kelAda = E => KEL.tahap === 2 && (E === IST || !!KEL.anak) && (W === OW ? E.di === 'luar' : !!W.home && E.di === 'dalam');
 const kelPintuLuar = () => [(HOME.x + 1) * TS + 8, (HOME.y + 2) * TS + 12];
+function kelDepan(s) { // petak kosong di samping pemain
+  const X = Math.floor(G.p.x / TS), Y = Math.floor((G.p.y - 2) / TS);
+  for (const [i, j] of [[s, 0], [s, -1], [2 * s, 0], [s, 1], [0, -1], [0, 1], [-s, 0], [-s, -1]]) if (!W.solid[(Y + j) * W.w + X + i]) return [(X + i) * TS + 8, (Y + j) * TS + 12];
+  return [G.p.x, G.p.y];
+}
 function kelAcakPetak() { const r = W.room; for (let n = 0; n < 60; n++) { const x = r.x + (Math.random() * r.w | 0), y = r.y + (Math.random() * r.h | 0); if (!W.solid[y * W.w + x] && !(x === W.door[0] && y >= W.door[1] - 1)) return [x, y]; } return W.door; }
 // jalur terpendek ke petak yang memenuhi tuju(x, y), dicari paling jauh 30 petak dari E
 function kelCari(E, tuju) {
@@ -256,19 +301,28 @@ function kelIstriUpd(dt) {
 }
 function kelSantai(E, dt, jeda) { // berjalan pelan ke petak acak di dalam rumah
   if (!E.tuju) { E.tuju = kelAcakPetak(); E.jalur = null; }
-  const [gx, gy] = E.tuju; if (kelJalan(E, (x, y) => x === gx && y === gy, dt, 34) === false) return false;
+  const [gx, gy] = E.tuju; if (kelJalan(E, (x, y) => x === gx && y === gy, dt, E === ANK ? 58 : 34) === false) return false;
   E.tuju = null; E.tunggu = jeda + Math.random() * jeda; return true;
 }
 
-// ---------------- BONUS ISTRI ----------------
-const KEL_NOVA_T = 240, KEL_BEKAL_T = 300; // detik waktu main
+// ---------------- KERJA ANAK: BERES-BERES ----------------
+const KEL_TEMUAN = [['Serat', 1, 3], ['Kayu', 1, 2], ['Batu', 1, 2], ['Biji Kentang', 1, 2], ['Biji Tomat', 1, 1], ['alk', 8, 20], ['Serat', 1, 2]];
+const KEL_ANAK_T = 150, KEL_NOVA_T = 240, KEL_BEKAL_T = 300; // detik waktu main
 const KEL_SISA = [['Kayu', 2, 4], ['Batu', 2, 4], ['Bijih Besi', 1, 1], ['Serat', 2, 4]];
 const kelUndi = L => { const [n, a, b] = kelAcak(L); return [n, a + (Math.random() * (b - a + 1) | 0)]; };
 function kelTemu(L, E) {
-  const [n, k] = kelUndi(L); if (!petiMasuk(n, k)) return;
+  const [n, k] = kelUndi(L); if (!PETI.list.length) return;
+  if (n === 'alk') PETI.alk += k; else if (!petiMasuk(n, k)) return;
   KEL.hasil[n] = (KEL.hasil[n] || 0) + k;
-  if (E && kelAda(E)) { floatText(E.x, E.y - 26, `+${k} ${n} ke peti`, C.y); beep(760, .05, 'square', .02); }
+  if (E && kelAda(E)) { floatText(E.x, E.y - 26, `+${k} ${n === 'alk' ? 'ALK' : n} ke peti`, C.y); beep(760, .05, 'square', .02); }
 }
+function kelAnakUpd(dt) {
+  if (G.playT - KEL.anakT > KEL_ANAK_T) { KEL.anakT = G.playT; if (!kelMalam()) kelTemu(KEL_TEMUAN, ANK); }
+  ANK.moving = false; if (!W.home) return;
+  if (ANK.tunggu > 0) { ANK.tunggu -= dt; if (ANK.sapu && Math.random() < dt * 9) addPart({ x: ANK.x + ANK.face * 9 + (Math.random() - .5) * 6, y: ANK.y - 1, vx: ANK.face * 14, vy: -8, life: .45, col: '#b8a888', s: 1 }); return; }
+  ANK.sapu = false; if (kelSantai(ANK, dt, kelMalam() ? 5 : 2)) ANK.sapu = !kelMalam();
+}
+
 // ---------------- LOOP ----------------
 EXT.on('update', dt => {
   if (ADG && ADG.pesta && Math.random() < dt * 40) G.parts.push({ x: G.cam.x + Math.random() * VW, y: G.cam.y + Math.random() * VH * .5, vx: (Math.random() - .5) * 20, vy: 22 + Math.random() * 22, life: 2.6, max: 2.6, col: kelAcak(['#ffb0c8', C.w, C.y, C.r]), s: 2 });
@@ -281,20 +335,22 @@ EXT.on('update', dt => {
   }
   if (KEL.tahap !== 2) return;
   if (W !== kelDunia) { // pindah dunia: posisi lama tidak berlaku lagi
-    kelDunia = W; Object.assign(IST, { jalur: null, aksi: null, tuju: null, tunggu: 0 }); kelTugas = null; kelScan = 0;
-    if (W.home) { const [x, y] = kelAcakPetak(); IST.x = x * TS + 8; IST.y = y * TS + 12; }
+    kelDunia = W; kelMasukT = 0; for (const E of [IST, ANK]) Object.assign(E, { jalur: null, aksi: null, tuju: null, tunggu: 0, sapu: false }); kelTugas = null; kelScan = 0;
+    if (W.home) { for (const E of [IST, ANK]) { const [x, y] = kelAcakPetak(); E.x = x * TS + 8; E.y = y * TS + 12; } if (!KEL.anak && !KEL.tanya && G.playT - KEL.nikahT > 40) IST.di = 'dalam'; }
     else if (W === OW) { [IST.x, IST.y] = kelPintuLuar(); if (kelKerja()) IST.di = 'luar'; }
   }
-  kelIstriUpd(dt);
+  if (W.home && (kelMasukT += dt) > 1.2 && !KEL.anak && !KEL.tanya && G.playT - KEL.nikahT > 40 && !kelHalang()) { IST.di = 'dalam'; [IST.x, IST.y] = kelDepan(1); IST.jalur = null; IST.tunggu = 3; IST.face = -1; return kelTanyaAnak(); }
+  kelIstriUpd(dt); if (KEL.anak) kelAnakUpd(dt);
   if (KEL.istri === 'nova' && G.playT - KEL.novaT > KEL_NOVA_T) { KEL.novaT = G.playT; kelTemu(KEL_SISA, IST); }
   if (!KEL.libur && G.t - kelTegurT > 300 && (W === OW || W.home) && Object.values(plots()).some(plotRipe)) { // hasil panen menunggu tempat
     const m = kelPetiMasalah(); if (m) { kelTegurT = G.t; toast(m === 'penuh' ? 'Peti di rumah penuh' : 'Belum ada peti di rumah', `${kelIstri().nama} tidak bisa menyimpan hasil panen. ${m === 'penuh' ? 'Kosongkan petinya.' : 'Pasang Peti di dalam rumah.'}`, 4500); }
   }
 });
+const kelHalang = () => !!(G.place || G.cine || ADG);
 
 // ---------------- BICARA ----------------
 function kelKabar() { // laporan kebun dan peti, lalu catatan hasilnya dikosongkan
-  const F = Object.values(plots()).filter(q => !q.s), n = f => F.filter(f).length, h = Object.entries(KEL.hasil).map(([k, v]) => `${v} ${k}`), m = kelPetiMasalah(); KEL.hasil = {};
+  const F = Object.values(plots()).filter(q => !q.s), n = f => F.filter(f).length, h = Object.entries(KEL.hasil).map(([k, v]) => `${v} ${k === 'alk' ? 'ALK' : k}`), m = kelPetiMasalah(); KEL.hasil = {};
   const L = [F.length ? `Ada ${F.length} petak: ${n(q => q.c && !plotRipe(q))} sedang tumbuh, ${n(plotRipe)} siap panen, ${n(q => !q.c)} kosong.` : 'Kebunnya belum ada petak. Cangkul dulu tanah di sekitar rumah, nanti kuurus.', h.length ? `Yang masuk peti sejak laporan terakhir: ${h.join(', ')}.` : 'Belum ada yang masuk peti sejak laporan terakhir.'];
   if (m) L.push(m === 'penuh' ? 'Petinya penuh, jadi panennya kubiarkan di pohon dulu.' : 'Kita belum punya peti di rumah, jadi panennya belum kupetik.');
   else if (n(q => !q.c) && !Object.keys(CROP_SEED).some(petiPunya)) L.push('Petak kosongnya butuh biji. Taruh saja di peti, nanti kutanam.');
@@ -307,6 +363,7 @@ function kelSapa() {
   if (kelHujan()) L.push('Hujan begini tanaman menyiram dirinya sendiri. Hari libur yang turun dari langit.', 'Kalau hujan, aku di dalam saja. Kebunnya sudah diurus awan.');
   if (kelMalam()) L.push(...q.malam);
   if (G.hp < maxHP() * .5) L.push('Kamu berdarah di lantai. Duduk dulu, lalu tidur. Kasurnya bukan hiasan.');
+  if (KEL.anak) L.push(`${KEL.anak.nama} menyapu lantai yang sama tiga kali. Katanya itu "replikasi".`, `Tadi ${KEL.anak.nama} bertanya kamu kerja apa. Kubilang kamu memukul slime. Dia mau ikut.`);
   if (!L.length || Math.random() < .5) L.push(...(IST.di === 'luar' ? ['Awas, jangan diinjak. Yang itu baru kusiram.', 'Tanahnya bagus hari ini. Gembur, seperti kode yang baru dirapikan.'] : q.rumah), 'Pulang dengan selamat itu fitur favoritku darimu.');
   return kelAcak(L);
 }
@@ -314,6 +371,7 @@ function kelIstriBicara() {
   const q = kelIstri(); IST.face = G.p.x < IST.x ? -1 : 1; IST.tunggu = Math.max(IST.tunggu, 1);
   const P = [['Mengobrol', () => say(q.nama, q.topik.concat(q.rumah)[KEL.obrol++ % (q.topik.length + q.rumah.length)])], ['Kabar kebun', kelKabar]];
   if (KEL.istri === 'selena') P.push(['Minta bekal', kelBekal]);
+  if (!KEL.anak && KEL.tanya) P.push(['Soal anak', kelTanyaAnak]);
   P.push([KEL.libur ? 'Tolong urus kebun lagi' : 'Kebun biar aku saja', () => { KEL.libur = !KEL.libur; kelTugas = null; IST.aksi = IST.jalur = null; say(q.nama, KEL.libur ? 'Baik, kebunnya kuserahkan padamu. Aku istirahat dulu.' : 'Siap! Aku ambil gembornya.'); }], ['Sampai nanti', () => { }]);
   dialog([{ who: q.nama, text: kelSapa(), choices: P.map(p => p[0]), choose: i => P[i][1]() }]);
 }
@@ -322,9 +380,17 @@ function kelBekal() {
   if (sisa > 0) return say('Selena', `Bekalnya belum matang. Kembali sekitar ${minTxt(sisa)} lagi. Jangan mengintip panci.`);
   KEL.bekalT = G.playT; say('Selena', 'Ini, sudah kubungkus. Ada catatan di dalamnya, jangan dibaca di depan boss.', () => { addItem('Patch Kit'); addItem('ransum CPU'); chime(); toast('Bekal Selena', '+1 Patch Kit · +1 ransum CPU', 2400); });
 }
+function kelAnakBicara() {
+  const a = KEL.anak; ANK.face = G.p.x < ANK.x ? -1 : 1; ANK.tunggu = Math.max(ANK.tunggu, 1);
+  const L = kelMalam() ? ['Ayah, di bawah kasur ada bug. Bukan yang di kebun. Yang di kode.', 'Aku belum mengantuk. Aku cuma... mode hemat daya...'] : [
+    'Ayah, aku menemukan kaus kaki di balik kompor. Itu harta karun, kan?', 'Kata Ibu, kalau rajin menyapu nanti aku jadi ROOT. Ayah dulu menyapu berapa lama?', 'Aku menyapu dari kiri ke kanan. Kalau dari kanan ke kiri, debunya kembali.',
+    'Tadi aku main petak umpet sama Paman John. Dia menang. Dia bersembunyi tiga jam.', 'Kalau aku besar, aku mau jadi naga Kali. Atau dokter gigi naga Kali.', a.jk === 'l' ? 'Temanku bilang ayahnya bisa mengangkat batu. Kubilang ayahku mengangkat Bob.' : 'Aku sudah memberi label semua laci. Laci yang ini labelnya "laci".',
+    ...(PETI.list.length ? ['Petinya sudah kurapikan! Yang berat di bawah, yang lucu di atas.'] : ['Ayah, barang temuanku mau kutaruh di mana? Kita belum punya peti.'])];
+  say(a.nama, kelAcak(L));
+}
 EXT.on('inter', I => {
   if (W !== OW && !W.home) return;
-  I.push({ kind: 'worker', get x() { return kelAda(IST) ? IST.x : 1e9; }, get y() { return kelAda(IST) ? IST.y : 1e9; }, label: 'Bicara', r: 24, fn: kelIstriBicara });
+  for (const [ambil, fn] of [[() => IST, kelIstriBicara], [() => ANK, kelAnakBicara]]) I.push({ kind: 'worker', get x() { return kelAda(ambil()) ? ambil().x : 1e9; }, get y() { return kelAda(ambil()) ? ambil().y : 1e9; }, label: 'Bicara', r: 24, fn });
 });
 
 // ---------------- GAMBAR ----------------
@@ -335,19 +401,22 @@ EXT.on('lapis', (L, b, cx, cy) => {
     if (ADG.gapura) { const [x, y] = ADG.gapura; L.push({ y: y - .5, f: () => b.drawImage(SPR.kelGapura, Math.round(x - SPR.kelGapura.width / 2 - cx), Math.round(y + 3 - SPR.kelGapura.height - cy)) }); }
   }
   if (KEL.tahap !== 2) return;
-  if (!kelAda(IST)) return;
-  const E = IST, F0 = SPR.npcF['kel_' + KEL.istri], F = E.face < 0 ? kelBalik(F0) : F0, alat = E.aksi && (E.aksi.j === 'siram' ? 'can' : E.aksi.j === 'tanam' ? CROPS[Object.keys(CROPS)[0]].sIcon : null);
-  const fr = E.moving ? FR_WALK + Math.floor(E.anim * 8) % 4 : E.aksi ? FR_ATK + Math.floor(G.t * 4) % 2 : Math.floor(G.t * 1.6) % 2;
-  L.push({ y: E.y + .2, f: () => {
-    sosok(F, fr, E.x, E.y, 14); if (!alat || !SPR.item[alat]) return;
-    b.save(); b.translate(Math.round(E.x + E.face * 8 - cx), Math.round(E.y - 9 - cy)); b.scale(E.face, 1); b.rotate(alat === 'can' ? .5 : 0); b.drawImage(SPR.item[alat], -7, -5, 14, 14); b.restore();
-  } });
+  for (const E of [IST, ANK]) {
+    if (!kelAda(E)) continue;
+    const F0 = E === IST ? SPR.npcF['kel_' + KEL.istri] : SPR.kelAnak[KEL.istri][KEL.anak.jk], F = E.face < 0 ? kelBalik(F0) : F0, alat = E === IST ? E.aksi && (E.aksi.j === 'siram' ? 'can' : E.aksi.j === 'tanam' ? CROPS[Object.keys(CROPS)[0]].sIcon : null) : E.sapu && E.tunggu > 0 ? 'sapu' : null;
+    const fr = E.moving ? FR_WALK + Math.floor(E.anim * 8) % 4 : (E === IST ? E.aksi : alat) ? FR_ATK + Math.floor(G.t * 4) % 2 : Math.floor(G.t * 1.6) % 2;
+    L.push({ y: E.y + .2, f: () => {
+      sosok(F, fr, E.x, E.y, E === IST ? 14 : 10); if (!alat || !SPR.item[alat]) return;
+      b.save(); b.translate(Math.round(E.x + E.face * 8 - cx), Math.round(E.y - 9 - cy)); b.scale(alat === 'sapu' ? -E.face : E.face, 1); b.rotate(alat === 'sapu' ? Math.sin(G.t * 8) * .25 : alat === 'can' ? .5 : 0); b.drawImage(SPR.item[alat], -7, -5, 14, 14); b.restore();
+    } });
+  }
 });
 EXT.on('labels', (cx, cy) => {
   const nama = (t, x, y, h, col) => { if (Math.hypot(x - G.p.x, y - G.p.y) < 70 && G.mode === 'play') txt(t, (x - cx) * S, (y - h - cy) * S, col, 8); };
   if (W === OW && KEL.tahap === 1) for (const n of OW.npcs) if (n.id.startsWith('kel_')) nama(n.name, n.x * TS + 8, n.y * TS + 14, 34, '#ffb0c8');
   if (KEL.tahap !== 2) return;
   if (kelAda(IST)) nama(kelIstri().nama, IST.x, IST.y, 34, '#ffb0c8');
+  if (kelAda(ANK)) nama(KEL.anak.nama, ANK.x, ANK.y, 26, C.y);
 });
 EXT.on('mini', (g, ox, oy) => { if (W === OW && kelAda(IST)) mapIcon(g, 'npc', IST.x / TS * MK - ox, (IST.y / TS - .5) * MK - oy); });
 
@@ -356,10 +425,11 @@ EXT.store('keluarga', () => ({ ...KEL }), s => {
   if (!s || typeof s !== 'object') return;
   const bil = v => Number.isFinite(v) ? Math.max(0, Math.min(v, 1e9)) : 0, waktu = v => Math.min(bil(v), G.playT);
   KEL.istri = KEL_ID.includes(s.istri) ? s.istri : null; KEL.tahap = KEL.istri ? 2 : s.tahap === 1 ? 1 : 0;
-  for (const k of ['tunda', 'hint', 'libur']) KEL[k] = s[k] === true;
-  for (const k of ['nikahT', 'bekalT', 'novaT']) KEL[k] = waktu(s[k]);
+  for (const k of ['tunda', 'hint', 'tanya', 'libur']) KEL[k] = s[k] === true;
+  for (const k of ['nikahT', 'bekalT', 'anakT', 'novaT']) KEL[k] = waktu(s[k]);
   KEL.kenal = {}; for (const k of KEL_ID) if (s.kenal && s.kenal[k] > 0) KEL.kenal[k] = Math.floor(bil(s.kenal[k]));
-  KEL.hasil = {}; for (const n of Object.keys(s.hasil || {})) if (Object.prototype.hasOwnProperty.call(ITEMS, n)) KEL.hasil[n] = Math.floor(bil(s.hasil[n]));
+  KEL.anak = KEL.istri && s.anak && KEL_ANAK[s.anak.jk] ? { jk: s.anak.jk, nama: KEL_ANAK[s.anak.jk].nama } : null;
+  KEL.hasil = {}; for (const n of Object.keys(s.hasil || {})) if (n === 'alk' || Object.prototype.hasOwnProperty.call(ITEMS, n)) KEL.hasil[n] = Math.floor(bil(s.hasil[n]));
   KEL.obrol = Math.floor(bil(s.obrol));
 });
 EXT.on('start', () => { kelReset(); if (KEL.tahap === 1) kelCalonPasang(); });
