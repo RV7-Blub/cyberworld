@@ -19,7 +19,7 @@ const CALON = {
     terima: ['Kamu serius? ...Serius ya.', 'Aku mau. Tapi aku ikut bawa cangkul, dan kamu tidak boleh protes soal tanah di lantai.'],
     janji: 'Aku janji menjaga kebun kita, juga orang yang sering lupa makan di dalamnya.',
     malam: ['Kebunnya sudah tidur. Kamu juga harusnya.', 'Dengar jangkrik itu? Di kampung, itu artinya build malam sudah hijau.'],
-    rumah: ['Aku memindahkan pot di pojok tiga sentimeter. Rasanya jauh lebih benar.', 'Sambal ada di meja. Labelnya "aman". Labelnya bohong.'],
+    rumah: ['Aku memindahkan pot di pojok tiga sentimeter. Rasanya jauh lebih benar.', 'Sambal ada di meja. Labelnya "aman". Labelnya bohong.', 'Kalau kamu masak Sambal Overclock, panggil aku. Takaranku bikin pedasnya tahan lebih lama.'],
   },
   selena: {
     nama: 'Selena', asal: 'Kerajaan Cipher', kerja: 'pustakawan', bonus: 'Menyiapkan bekal pemulih untukmu tiap 5 menit.',
