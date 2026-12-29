@@ -19,6 +19,7 @@ MANDOR_SHOP.sell.push({ item: 'Jeli Slime', price: 8, cur: 'alk' }, { item: 'Pah
 const K_ = 'Kentang Chip', T_ = 'Tomat Token', C_ = 'Cabai Overclock', J_ = 'Jagung Kernel', P_ = 'Padi Paket', W_ = 'Wortel Vektor', B_ = 'Bumbu Dasar', S_J = 'Jeli Slime', S_K = 'Paha Kodok';
 // hp / cpu = bagian dari maksimal. buff = [jenis, nilai, lama (detik waktu main), keterangan]. khas = istri yang membuatnya tahan 1,5x lebih lama
 const MASAKAN = {
+  'Kentang Bakar Chip': { icon: 'm1', bahan: { [K_]: 2 }, hp: .25, desc: 'Dibakar sampai suhu CPU ideal. Renyah di luar, dingin di benchmark.' },
 };
 const MASAK_ID = Object.keys(MASAKAN);
 const persen = v => Math.round(v * 100) + '%';
@@ -137,6 +138,7 @@ function masakSprites() {
   buat('c_padi', A => { for (const [x, d] of [[5, -1], [8, 0], [11, 1]]) { A.limb([[8, 15], [x, 8], [x + d * 2, 3]], .8, .6, ramp5('#8a9a3c')); for (let i = 0; i < 4; i++) { A.p(x + d * (3 - i) * .6 - 1, 3 + i * 2, 1, 2, '#f0c850'); A.p(x + d * (3 - i) * .6 + 1, 2 + i * 2, 1, 2, '#d8a030'); } } A.p(6, 11, 5, 1, C.r); });
   buat('c_wortel', A => { for (const [x, y] of [[10, 0], [13, 1], [14, 4]]) A.limb([[11, 5], [x, y]], 1.1, .8, ramp5(L[3])); A.poly([[8, 3], [13, 8], [2, 15]], ramp5('#f08030')); A.on(8, 7, 2, 1, '#b04c18'); A.on(6, 10, 2, 1, '#b04c18'); A.on(8, 5, 1, 2, '#ffd0a0'); });
   // makanan
+  buat('m1', A => { piring(A); const K = ramp5('#c4925a'); A.ell(6, 9, 4, 3, K, { rot: -.2 }); A.ell(10.6, 7.6, 3.8, 3, K, { rot: .3 }); titik(A, [[4, 8], [6, 10], [9, 7], [12, 8]], '#5c3a1c'); A.on(5, 7, 3, 1, '#fff0a8'); uap(A); });
 
   // tanaman 5 tahap, kanvas 30x44, tanah di y = 41
   const GY = 41, tahap = fn => [0, 1, 2, 3, 4].map(s => art(30, 44, A => fn(A, s)));
