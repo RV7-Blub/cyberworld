@@ -280,7 +280,7 @@ function sysSembunyi() { SYS.hal = null; SYS.tumpuk = []; $('sysMenu').hidden = 
 function sysTutup() { sysSembunyi(); if (G.mode === 'pause') { G.mode = 'play'; G.press = false; keys.Mouse0 = false; } }
 // Pause hanya dari mode play. Tidak saat Bob tumbang: dialog & cutscene-nya sudah terjadwal.
 function sysJeda() {
-  if (G.mode !== 'play' || SYS.hal || (W.arena && (G.flags.bobDown || W.mons.some(m => m.dying)))) return false;
+  if (G.mode !== 'play' || SYS.hal || (W.arena && ((G.flags.bobDown && !W.rekaman) || W.mons.some(m => m.dying)))) return false;
   G.mode = 'pause'; G.shake = 0; G.press = false; for (const k in keys) keys[k] = false;
   sysBuka('menu'); return true;
 }

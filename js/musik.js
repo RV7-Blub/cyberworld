@@ -152,7 +152,7 @@ function musLangkah(ac, X, P) {
 // tema yang cocok dengan keadaan sekarang. undefined = biarkan yang sedang main, null = hening
 function musTema() {
   if (G.mode === 'title') return 'judul';
-  if (W.arena) { if (G.flags.bobDown || W.mons.some(m => m.type === 'author' && (m.dying || m.dead))) return null; return G.bossM || W.mons.some(m => m.fight) ? 'akhir' : 'dun4'; }
+  if (W.arena) { if ((G.flags.bobDown && !W.rekaman) || W.mons.some(m => m.type === 'author' && (m.dying || m.dead))) return null; return G.bossM || W.mons.some(m => m.fight) ? 'akhir' : 'dun4'; }
   if (G.bossM && !G.bossM.dead) return 'mini';
   if (W.home) return W.takhta && MUS_LAGU.takhta ? 'takhta' : 'desa';
   if (G.dun) return 'dun' + Math.max(1, Math.min(4, W.theme.region));

@@ -1978,7 +1978,7 @@ function killMon(m) {
   floatText(m.x, m.y - 34, `+${exp} EXP`, C.y);
   gainExp(exp);
   addCoin('alk', Math.round((3 + m.lv * 2) * (.8 + Math.random() * .4) * (def.boss ? 10 : def.mini ? 8 : m.minion ? .5 : 1) * cuBonus(m) * (1 + masakBuff('rezeki'))), m.x, m.y - 34);
-  const btc = def.final ? 10 : def.boss ? 3 : def.mini ? 1 : m.lv >= 15 && Math.random() < .04 + (m.lv - 15) * .004 ? 1 : 0;
+  const btc = def.final ? W.rekaman ? 1 : 10 : def.boss ? 3 : def.mini ? 1 : m.lv >= 15 && Math.random() < .04 + (m.lv - 15) * .004 ? 1 : 0;
   if (btc) { addCoin('btc', btc, m.x, m.y - 42); if (!def.mini) { toast(`+${btc} Botcoin!`, `${def.name} menyimpan dompet kripto.`, 2200); chime(); } }
   if (def.mini) return bossKilled(m);
   if (def.boss) return wardenKalah(m);
@@ -2392,7 +2392,7 @@ function bossKilled(m) {
   killCam(m);
   EXT.emit('boss', m);
   if (MON[m.type].wil) return wilKalah(m);
-  if (W.arena) return bobDefeated(m);
+  if (W.arena) return W.rekaman ? bobRekaman(m) : bobDefeated(m);
   dState(G.dun.id).boss = G.playT; W.epic.locked = false; G.bossM = null; G.eshots = [];
   for (const x of W.mons) if (x.minion && !x.dead) { x.dead = true; burst(x.x, x.y - 8, [C.w, C.pu], 10, 50); }
   G.shake = .5; burst(m.x, m.y - 16, [C.y, C.lvio, C.w, C.r], 44, 130);
@@ -2604,7 +2604,7 @@ function drawHazards(b, cx, cy, L, lights) {
 }
 // ---- sinematik: intro boss, ganti fase, kill cam ----
 function bossCine(m, after) {
-  G.cine = { t: 0, dur: 2.6, m, after, name: MON[m.type].name.toUpperCase(), sub: `${BOSS_TITLE[m.type] || 'Penjaga'} · Lv ${m.lv}` };
+  G.cine = { t: 0, dur: 2.6, m, after, name: (m.realName || MON[m.type].name).toUpperCase(), sub: `${BOSS_TITLE[m.type] || 'Penjaga'} · Lv ${m.lv}` };
   G.zf = m; G.zt = 1.45; G.shake = .35;
   beep(110, .4, 'sawtooth', .05); setTimeout(() => beep(82, .5, 'sawtooth', .05), 250); setTimeout(() => beep(55, .9, 'sawtooth', .05), 900);
 }
@@ -2665,16 +2665,16 @@ function drawCineOverlay() {
 // ---------------- RUANG ROOT & LAST BOSS ----------------
 const ARENA_D = { id: 'arena', x: THRONE.x, y: THRONE.y, name: 'Ruang Root', lv: [34, 34] };
 function thronePrompt() {
-  if (G.flags.bobDown) return say('Konsol Root', '> status: idle\nKonsol ini sudah sunyi. Hanya tersisa satu baris log: "bob logged out".');
+  if (G.flags.bobDown) return bobKonsol(); // tanding ulang (bob.js)
   if (!G.flags.kali) return say('Konsol Root', 'ACCESS DENIED.\nPortal ini hanya terbuka untuk pemegang Lencana Kali.');
   if (pecahanN() < WIL_N) return say('Konsol Root', `ACCESS DENIED.\nRiwayat dunia tidak lengkap: ${pecahanN()}/${WIL_N} Pecahan Commit.\nMasih ada boss wilayah yang menyimpan sisanya.`);
   dialog([{ who: 'Konsol Root', text: 'Portal ungu berdenyut pelan. Dari dalam terdengar suara berat:\n"Masuklah, NPC kecil. Sang Author menunggumu."\nLast Boss · Lv 34',
     choices: ['Masuk', 'Nanti dulu'], choose: i => { if (i === 0) enterArena(); } }]);
 }
-function enterArena() {
+function enterArena(rekaman) { // rekaman = tanding ulang setelah tamat
   MW = AW; MH = AH;
-  const N = genArena(); bakeWorld(N);
-  for (const m of N.mons) initMon(m);
+  const N = genArena(); N.rekaman = !!rekaman; bakeWorld(N);
+  for (const m of N.mons) { initMon(m); if (rekaman) m.realName = 'Rekaman Bob'; }
   G.dun = ARENA_D; switchWorld(N);
   G.p.x = N.start[0] * TS + 8; G.p.y = N.start[1] * TS + 10; G.p.dir = 'down'; G.p.inv = 1;
   G.cam.x = G.p.x - VW / 2; G.cam.y = G.p.y - VH / 2; G.dark = N.theme.dark;
@@ -2683,9 +2683,9 @@ function enterArena() {
   beep(180, .3, 'triangle', .05); setTimeout(() => beep(120, .5, 'triangle', .05), 220);
 }
 function finalIntro(m) {
-  banner('LAST BOSS', `Author? · Lv ${m.lv}`, ATHEME.col); G.shake = .5;
+  banner(W.rekaman ? 'REKAMAN' : 'LAST BOSS', `${m.realName || 'Author?'} · Lv ${m.lv}`, ATHEME.col); G.shake = .5;
   beep(90, .5, 'sawtooth', .05); setTimeout(() => beep(70, .6, 'sawtooth', .05), 300);
-  const lines = G.flags.metAuthor ? [{ who: 'Author?', text: 'Kembali lagi? Save file-mu tidak akan selamat kali ini.' }] : [
+  const lines = W.rekaman ? [{ who: 'SYSTEM', text: '> replay ruang_root.log\nIni hanya rekaman. Sakitnya tetap asli.' }] : G.flags.metAuthor ? [{ who: 'Author?', text: 'Kembali lagi? Save file-mu tidak akan selamat kali ini.' }] : [
     { who: 'Author?', text: 'Jadi kau... karakter kecil yang berani naik sampai ke konsolku.' },
     { who: 'Author?', text: 'Aku adalah wakil Sang Author di dunia ini. Kehendaknya adalah kodeku.\nMalware, kekacauan, semua itu update yang ia inginkan.' },
     { who: 'Author?', text: 'Karakter yang sadar dirinya ada di dalam game itu bug.\nDan bug... harus dihapus.' },
@@ -3683,7 +3683,7 @@ function drawLabels(cx, cy) {
     const w = Math.min(460, innerWidth * .5), x = innerWidth / 2 - w / 2, f = Math.max(0, bm.hp / bm.maxhp);
     let y = 40; // taruh di bawah panel HUD yang menutupi area bar
     for (const id of ['stat', 'wallet', 'party', 'region', 'mini']) { const r = $(id).getBoundingClientRect(); if (r.width && r.right > x && r.left < x + w && r.top < innerHeight / 2) y = Math.max(y, r.bottom + 26); }
-    txt(`${MON[bm.type].name}  ·  Lv ${bm.lv}` + (bm.raged ? '  ·  ENRAGE' : ''), innerWidth / 2, y - 8, bm.raged ? C.o : C.r, 10);
+    txt(`${bm.realName || MON[bm.type].name}  ·  Lv ${bm.lv}` + (bm.raged ? '  ·  ENRAGE' : ''), innerWidth / 2, y - 8, bm.raged ? C.o : C.r, 10);
     sctx.fillStyle = C.k; sctx.fillRect(x - 3, y - 3, w + 6, 14); sctx.fillStyle = '#3a1020'; sctx.fillRect(x, y, w, 8);
     sctx.fillStyle = bm.raged ? C.o : C.r; sctx.fillRect(x, y, w * f, 8); sctx.fillStyle = 'rgba(255,255,255,.3)'; sctx.fillRect(x, y, w * f, 2);
   }

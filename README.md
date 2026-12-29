@@ -28,7 +28,7 @@ Dibuat dengan **HTML5 Canvas + JavaScript murni**, tanpa library dan tanpa file 
 - **Lencana Kali:** di Lv 30 (semua 10 tools terbuka), naga Kali (naga Eropa biru: 4 kaki, sayap, tanduk, ekor) terbang menghampiri karakter utama dan bicara, lalu menyatu menjadi lencana yang **terpasang otomatis di slot LENCANA Profile**. Locked Box tetap dibuka dengan memilih tool sendiri. Saat melawan last boss, lencana ini bangkit menjadi naga yang memakai semua skill tools bergiliran.
 - **Gerbang Kernel Citadel** terbuka untuk Lv 30 yang memegang Lencana Kali (periksa gerbangnya dengan E). Di dalamnya ada dua dungeon dan portal ke **Ruang Root**.
 - **Last boss "Author?"** di Ruang Root: raja penyihir berjubah ungu seukuran naga Kali (mahkota emas, wajah gelap bermata ungu, tongkat ber-orb) yang mengaku wakil Sang Author. Setelah kalah, nama aslinya terungkap (Bob), lalu cutscene *15 hari kemudian* dan Author asli datang ke desa. Sejak itu **naga Kali tinggal di Localhost Village**: dia jalan-jalan di desa, bisa diajak bicara (E), dan menyerang malware yang masuk ke dalam desa.
-- **Jurus khas last boss:** `rm -rf lantai` (blok lantai hilang), `git revert` (HP-nya pulih kalau tidak digagalkan), `remap tombol` (arah jalan terbalik, mulai fase 2), dan `merge conflict` (separuh arena meledak bergantian, fase 3).
+- **Jurus khas last boss:** `rm -rf lantai` (blok lantai hilang), `git revert` (HP-nya pulih kalau tidak digagalkan), `remap tombol` (arah jalan terbalik, mulai fase 2), dan `merge conflict` (separuh arena meledak bergantian, fase 3). Setelah tamat, dia bisa dilawan lagi lewat **Putar ulang log** di Konsol Root (hadiah 1 BTC, jeda 15 menit waktu main).
 - **Profile:** stat, perkembangan rank, dan daftar skill beserta fungsi aslinya.
 - **Misi:** 18 misi utama menuntunmu dari tutorial sampai Ruang Root, ditambah 31 misi sampingan: 15 dari warga Localhost Village, 6 dari cerita boss wilayah, 4 di Kampung Open Source, dan 6 di Kerajaan Cipher. Dialognya menjelaskan phishing, Trojan, hash vs enkripsi, port scanning, SQL injection, backup 3-2-1, dan least privilege. Mulai Lv 5, papan petunjuk menawarkan 4 buruan yang terisi lagi setelah 20 menit waktu main.
 - **6 boss wilayah sebelum last boss:** tiap daerah punya boss yang menyusahkan warganya: Baron Spam (Lv 8), Raja Tiruan (Lv 13), Laba-laba Keylogger (Lv 16), Buaya DROP TABLE (Lv 21), Si Tengah (Lv 25), dan Jenderal Botnet (Lv 28). Warga korban memberi misi utama, boss-nya muncul di sarangnya setelah anak buahnya dibersihkan, dan tiap boss punya jurus khas. Masing-masing menyimpan satu **Pecahan Commit**; enam pecahan membuka portal Ruang Root. Boss kembali 15 menit setelah dikalahkan.
@@ -92,7 +92,7 @@ python -m http.server 5230
 - `js/patung.js`: Patung Migrasi, Relik Migrasi, dan teleport
 - `js/peta.js`: zoom, geser, dan klik di peta besar
 - `js/boswilayah.js`: pertarungan 6 boss wilayah (muncul, jurus khas, zona serangan)
-- `js/bob.js`: jurus khas last boss
+- `js/bob.js`: jurus khas last boss dan tanding ulang setelah tamat
 - `js/musuh.js`: gaya serang tiap malware dan boss Firewall Warden
 - `js/sistem.js`: autosave, menu pause, pengaturan, cadangan, dan ekspor/impor save
 - `js/musik.js`: musik chiptune dan efek suara

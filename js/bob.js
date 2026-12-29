@@ -1,8 +1,8 @@
 // ============================================================
 //  CYBERWORLD - bob.js
-//  Jurus khas last boss "Author?" di Ruang Root.
+//  Jurus khas last boss "Author?" di Ruang Root, dan tanding ulang setelah tamat.
 //  Dimuat setelah game.js dan boswilayah.js. Memakai mesin mini boss yang sudah ada (updBoss, BOSS_ACT).
-//  game.js memanggil bobPilih dan bobKena.
+//  game.js memanggil bobPilih, bobKena, bobKonsol, dan bobRekaman.
 //  Nama "Bob" tidak boleh tampil sebelum dia kalah: semua teks di sini memakai nama jurusnya saja.
 // ============================================================
 
@@ -192,3 +192,16 @@ EXT.on('labels', (cx, cy) => { // nama tiap sisi saat merge conflict
   const y = innerHeight * .64, x = (A.x - cx) * S;
   txt(A.kiri ? '<<<<<<< BAHAYA' : '<<<<<<< AMAN', x - 90, y, A.kiri ? C.r : C.lg, 12); txt(A.kiri ? 'AMAN >>>>>>>' : 'BAHAYA >>>>>>>', x + 90, y, A.kiri ? C.lg : C.r, 12);
 });
+
+// ---------------- TANDING ULANG ----------------
+const BOB_ID = 'rekaman'; // id timer 15 menit di G.dst
+function bobKonsol() {
+  if (bossDown(BOB_ID)) return say('Konsol Root', `> status: idle\nLog pertarungan terakhir masih ditulis ulang. Siap diputar lagi dalam ${mmss(bossLeft(BOB_ID))}.`);
+  dialog([{ who: 'Konsol Root', text: '> status: idle\nKonsol ini sudah sunyi. Baris log terakhir: "bob logged out".\nRekaman pertarungannya masih tersimpan. Putar ulang? Hadiah: 1 BTC.',
+    choices: ['Putar ulang log', 'Biarkan'], choose: i => { if (i === 0) enterArena(true); } }]);
+}
+function bobRekaman(m) { // rekaman kalah: tanpa epilog
+  dState(BOB_ID).boss = G.playT; G.bossM = null; G.eshots = []; bobBersih();
+  for (const x of W.mons) if (x.minion && !x.dead) { x.dead = true; burst(x.x, x.y - 8, [C.w, C.pu], 10, 50); }
+  setTimeout(() => { if (W.arena) kaliLeave(); banner('REKAMAN SELESAI', 'Log bisa diputar lagi dalam 15 menit', ATHEME.col); chime(); }, 1600);
+}
