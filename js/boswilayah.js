@@ -57,8 +57,8 @@ function wilKalah(m) {
   dState(k).boss = G.playT; m.fight = false; m.act = null; G.bossM = null; G.shake = .5;
   burst(m.x, m.y - 16, [C.y, C.lvio, C.w, C.r], 44, 130);
   setTimeout(() => { banner(`${MON[k].name.toUpperCase()} TUMBANG!`, baru ? 'Pecahan Commit didapat' : 'Dia kembali dalam 15 menit', TIERS.epic.col); chime(); }, 300);
-  if (!baru) return;
-  G.flags['pc_' + k] = true; addItem('Pecahan Commit'); misiSegar.t = 0;
+  if (!baru) return fragNaik(k); // fragmen armor naik level
+  G.flags['pc_' + k] = true; fragBaru(k); addItem('Pecahan Commit'); misiSegar.t = 0;
   whenPlay(() => {
     const q = WIL[k], n = pecahanN(), L = [{ who: 'Pecahan Commit', text: `Dari sisa-sisa ${MON[k].name}, kamu memungut kertas sobek:\ncommit ${q.hash}\nAuthor: ${G.flags.bobDown ? 'bob' : '█████ (sobek)'}\n"${q.pesan}"` }];
     if (n === WIL_N && !G.flags.bobDown) L.push({ who: 'Pecahan Commit', text: 'Keenam pecahan melayang dan menyatu. Kertasnya bergetar, menunjuk ke Kernel Citadel.\nPortal Ruang Root sekarang mengenalimu.' });

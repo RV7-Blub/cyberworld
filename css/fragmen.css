@@ -1,0 +1,13 @@
+/* Fragmen boss di armor (js/fragmen.js) */
+.hs .fdot{position:absolute;right:4px;bottom:4px;width:8px;height:8px;border:2px solid #fff;box-shadow:0 0 0 1px #0d0b16}
+.fragl{display:flex;flex-direction:column;gap:4px;margin-top:8px}
+.fragb{display:flex;align-items:center;gap:8px;padding:5px 7px;border:2px solid #333c57;background:#141a33;cursor:pointer}
+.fragb.sel{border-color:#ffcd75;background:#1f2a50}
+.fragb.kunci{opacity:.5;cursor:default}
+.fragb canvas{width:32px;height:32px;flex:none;image-rendering:pixelated}
+.fragb b{display:block;font-weight:400;font-size:18px;line-height:1.1;color:#f4f4f4}
+.fragb span{display:block;font-size:16px;line-height:1.1;color:#a7f070}
+.fragb.kunci span{color:#94b0c2}
+.fragt{margin:8px 0;padding:7px 9px;border:2px solid #38b764;background:#12301f;color:#a7f070;font-size:18px;line-height:1.1;cursor:pointer}
+.fragt:hover{background:#1c4a30}
+.fragt.kunci{border-color:#333c57;background:none;color:#94b0c2;cursor:default}

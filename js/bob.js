@@ -201,7 +201,7 @@ function bobKonsol() {
     choices: ['Putar ulang log', 'Biarkan'], choose: i => { if (i === 0) enterArena(true); } }]);
 }
 function bobRekaman(m) { // rekaman kalah: tanpa epilog
-  dState(BOB_ID).boss = G.playT; G.bossM = null; G.eshots = []; bobBersih();
+  dState(BOB_ID).boss = G.playT; G.bossM = null; G.eshots = []; bobBersih(); fragNaik('bob');
   for (const x of W.mons) if (x.minion && !x.dead) { x.dead = true; burst(x.x, x.y - 8, [C.w, C.pu], 10, 50); }
   setTimeout(() => { if (W.arena) kaliLeave(); banner('REKAMAN SELESAI', 'Log bisa diputar lagi dalam 15 menit', ATHEME.col); chime(); }, 1600);
 }

@@ -149,7 +149,7 @@ for (const [n, slot, set, def, cd, fx] of ARMOR_LIST) {
   ARMOR[n] = { slot, set, def, cd, fx, tier: ARMOR_SETS[set].tier, icon: `arm_${set}_${slot}` };
 }
 const EQ_NAME = Object.fromEntries(EQ_SLOTS);
-const playerSpr = () => { const e = G.equip, st = n => n && ARMOR[n].set; return playerLook(st(e.helm), st(e.badan), st(e.celana)); };
+const playerSpr = () => { const e = G.equip, st = k => fragTema(k) || (e[k] && ARMOR[e[k]].set); return playerLook(st('helm'), st('badan'), st('celana')); }; // fragmen boss mengganti tampilannya
 function refreshAvatar() { const c = $('avaCv'); if (!c) return; const g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height); g.drawImage(playerSpr().down[0], 0, 0); } // kanvas 24x24: potret kepala & badan
 const armorDef = () => Object.values(G.equip).reduce((s, n) => s + (n && ARMOR[n].def || 0), 0);
 function setBonus() { // set lengkap = helm, badan, celana dari set yang sama
@@ -369,6 +369,7 @@ function updateBars() {
   if (masakHud()) b.push(masakHud());
   if (G.shield > 0) b.push(`🛡 Perisai Firewall: ${Math.ceil(G.shield)} dtk`);
   for (const k in STATUS) if (G.ps[k] > 0) b.push(`${STATUS[k].ic} ${STATUS[k].name}: ${STATUS[k].info} (${Math.ceil(G.ps[k])} dtk)`);
+  b.push(...fragHud());
   if ((G.cds['@dodge'] || 0) > 0) b.push(`💨 Dodge [Q]: ${G.cds['@dodge'].toFixed(1)} dtk`);
   if (G.equip.shield) b.push(G.shieldCd > 0 ? `🔰 ${G.equip.shield}: siap dalam ${Math.ceil(G.shieldCd)} dtk` : `🔰 ${G.equip.shield}: SIAP`);
   const bt = b.join('\n'); if ($('buffs').textContent !== bt) { $('buffs').textContent = bt; $('buffs').style.whiteSpace = 'pre'; }
@@ -800,7 +801,7 @@ function invList() {
   return l;
 }
 function openInv() { G.mode = 'inv'; G.invSel = 0; $('inv').hidden = false; renderInv(); beep(600, .04); }
-function closeInv() { DRAG.on = false; $('dragGhost').hidden = true; document.body.classList.remove('dragging'); $('inv').hidden = true; G.mode = 'play'; }
+function closeInv() { FRAG.buka = null; DRAG.on = false; $('dragGhost').hidden = true; document.body.classList.remove('dragging'); $('inv').hidden = true; G.mode = 'play'; }
 function renderInv() {
   const list = invList(), grid = $('invGrid'); grid.innerHTML = '';
   const iw = $('invWallet'); iw.innerHTML = '';
@@ -818,7 +819,7 @@ function renderInv() {
     if (name) {
       s.classList.add('has'); s.onpointerdown = e => dragStart(e, name, -1, s);
       const def = ITEMS[name] || { icon: 'txt' };
-      const c = mkCanvas(16, 16); c.getContext('2d').drawImage(SPR.item[def.icon], 0, 0); s.appendChild(c);
+      const c = mkCanvas(16, 16); c.getContext('2d').drawImage(SPR.item[ARMOR[name] ? fragIkonItem(name) : def.icon], 0, 0); s.appendChild(c);
       if (G.inv[name] > 1) { const n = document.createElement('span'); n.className = 'cnt'; n.textContent = 'x' + G.inv[name]; s.appendChild(n); }
       if (def.party) s.classList.add('party');
       const tr = tierOf(name); if (tr) s.classList.add('t-' + tr);
@@ -847,7 +848,8 @@ function renderInv() {
     add('dstat', a.cd ? `Blok penuh 1 serangan · jeda ${String(a.cd).replace('.', ',')} dtk` + (shTxt[a.fx] || '') : `Damage masuk -${Math.round(a.def * 100)}%\nBonus ${S.name} lengkap: +${S.hp} Integrity maks` + (S.pas ? `\nPASIF ${SET_PAS[S.pas]}` : ''));
     add('dt', on ? `Terpasang di slot ${EQ_NAME[a.slot]}` : `Belum dipasang (slot ${EQ_NAME[a.slot]})`);
     add('da', on ? '[E] / [X] lepas' : `[E] pasang ke slot ${EQ_NAME[a.slot]}`);
-  }
+    if (fragDetail(d, name, add)) return;
+  } else FRAG.buka = null;
   if (def.use) add('da', '[E] ' + def.act);
   if (name === 'John the Ripper') {
     const w = G.johnWeapon;
@@ -893,7 +895,8 @@ function renderInvEquip() {
   for (const [k, label] of EQ_SLOTS) {
     const n = G.equip[k], d = document.createElement('div');
     d.className = 'hs eqs ' + (n ? 'has' : 'empty'); d.dataset.eq = k; d.title = n || `Slot ${label} kosong`;
-    const c = mkCanvas(16, 16); c.getContext('2d').drawImage(SPR.item[n ? ITEMS[n].icon : 'arm_av_' + k], 0, 0); d.appendChild(c);
+    const c = mkCanvas(16, 16); c.getContext('2d').drawImage(SPR.item[n ? fragIkonItem(n) : 'arm_av_' + k], 0, 0); d.appendChild(c);
+    d.insertAdjacentHTML('beforeend', fragTitik(k));
     d.insertAdjacentHTML('beforeend', `<span class="key">${label}</span>`);
     if (n && ARMOR[n].tier !== 'common') d.insertAdjacentHTML('beforeend', `<b class="tbar t-${ARMOR[n].tier}"></b>`);
     if (n && k === 'shield' && G.shieldCd > 0) d.insertAdjacentHTML('beforeend', `<i class="scd" style="height:${G.shieldCd / ARMOR[n].cd * 100}%"></i>`);
@@ -902,7 +905,7 @@ function renderInvEquip() {
     el.appendChild(d);
   }
   const sb = setBonus(), def = armorDef();
-  $('eqInfo').textContent = (def ? `armor: damage -${Math.round(def * 100)}%` : 'belum memakai armor') + (sb ? ` · ${sb.name}: +${sb.hp} Integrity` + (sb.pas ? ` · ${sb.pas === 'thorns' ? 'DURI' : 'REGEN'}` : '') : '');
+  $('eqInfo').textContent = (def ? `armor: damage -${Math.round(def * 100)}%` : 'belum memakai armor') + (sb ? ` · ${sb.name}: +${sb.hp} Integrity` + (sb.pas ? ` · ${sb.pas === 'thorns' ? 'DURI' : 'REGEN'}` : '') : '') + fragRingkas();
 }
 function equipArmor(name) {
   const a = ARMOR[name]; if (!a || !(G.inv[name] > 0)) return;
@@ -996,6 +999,7 @@ function useItem() {
   updateBars();
 }
 function invKey(code) {
+  if (fragKey(code)) return; // daftar fragmen boss (fragmen.js)
   const n = invList().length;
   if (code === 'KeyI' || code === 'Escape') return closeInv();
   if (code === 'KeyE' || code === 'Enter' || code === 'Space') return useItem();
@@ -1599,10 +1603,11 @@ function useGear(n) {
   if (n !== 'ping') floatText(p.x, p.y - 36, n, s.col);
   switch (s.kind) {
     case 'proj': { // busur Mythic melepas beberapa panah menyebar; tiap panah punya peluang CRITICAL sendiri
-      const cnt = s.multi || 1, a0 = Math.atan2(dy, dx), tier = s.tier || 'common';
+      const spam = n === 'ping' ? fragNilai('spambaron') : 0; // fragmen Baron Spam: 3 paket
+      const cnt = spam ? 3 : s.multi || 1, a0 = Math.atan2(dy, dx), tier = s.tier || 'common';
       for (let i = 0; i < cnt; i++) {
         const an = a0 + (i - (cnt - 1) / 2) * .2, vx = Math.cos(an), vy = Math.sin(an);
-        G.shots.push({ x: ox + vx * 6, y: oy + vy * 6, vx: vx * s.spd, vy: vy * s.spd, left: s.range, dmg: s.dmg, col: s.col, size: s.size || 3, tool: n, arrow: s.arrow, noKb: s.noKb,
+        G.shots.push({ x: ox + vx * 6, y: oy + vy * 6, vx: vx * s.spd, vy: vy * s.spd, left: s.range, dmg: s.dmg * (spam || 1), col: s.col, size: s.size || 3, tool: n, arrow: s.arrow, noKb: s.noKb,
           tier: s.bow ? tier : null, crit: !!(s.crit && Math.random() < s.crit), pierce: s.pierce || 0, cpuHit: s.cpuHit || 0, hits: s.pierce ? [] : null });
       }
       addFx({ k: 'muzzle', x: ox + dx * 12, y: oy + dy * 12, a: a0, col: s.col, dur: .14 });
@@ -1824,7 +1829,7 @@ function hurt(m, mult, tool, crit2, noKb, from) {
   if ((def.wil || def.kembar) && !wilIzin(m, tool)) return false; // boss wilayah (boswilayah.js)
   let d = atk() * mult * (.85 + Math.random() * .3), tag = '';
   const gt = GEAR[tool], wk = gt && gt.sword ? 'Pedang Byte' : gt && gt.bow ? 'Panah Paket' : tool; // kelemahan pedang & busur berlaku untuk semua tier
-  if (!from) { d *= 1 + masakBuff('atk'); if (gt && !crit2 && Math.random() < masakBuff('crit')) crit2 = true; } // buff makanan, tidak berlaku untuk John
+  if (!from) { d *= 1 + masakBuff('atk'); if (gt && !crit2 && Math.random() < masakBuff('crit')) crit2 = true; if (fragCrit(tool)) crit2 = true; d *= fragBarisan(tool); } // buff makanan & fragmen boss, tidak berlaku untuk John
   if (def.weak === wk) { d *= 2; tag = 'WEAK '; }
   if (crit2) { d *= 2; tag += 'CRIT '; }
   if (m.scan > 0) d *= 1.3;
@@ -2006,6 +2011,7 @@ function dropBox(m) {
 }
 function damagePlayer(n, from) {
   const p = G.p; if (p.inv > 0 || p.roll || G.mode !== 'play') return;
+  if (fragTiruan()) return;
   if (G.equip.shield && G.shieldCd <= 0) { // shield otomatis: blok penuh satu serangan, lalu cooldown
     G.shieldCd = ARMOR[G.equip.shield].cd; p.inv = .5; G.domeT = .4;
     floatText(p.x + 8, p.y - 42, 'BLOCK', C.c);
@@ -2031,7 +2037,7 @@ function damagePlayer(n, from) {
     const dx = p.x - from.x, dy = p.y - from.y, d = Math.hypot(dx, dy) || 1;
     for (let k = 0; k < 8; k++) { tryMove(p, dx / d * 2, 0, hitP); tryMove(p, 0, dy / d * 2, hitP); }
   }
-  if (G.hp <= 0) { crash(); return; }
+  if (G.hp <= 0 && !fragRevert()) { crash(); return; }
   if (G.flags.john && G.hp < maxHP() * .3 && G.t > G.lowClueAt) { G.lowClueAt = G.t + 90; setTimeout(() => { if (G.mode === 'play') johnClue(CLUES.low); }, 250); }
   updateBars();
 }
@@ -2494,7 +2500,7 @@ function dotPlayer(n, col) { // damage berkala (racun, api): tidak memicu shield
   if (G.mode !== 'play') return;
   n = Math.max(1, Math.round(n * (1 - armorDef()))); G.hp -= n; G.sinceHit = 0;
   floatText(G.p.x + (Math.random() - .5) * 10, G.p.y - 36, '-' + n, col);
-  if (G.hp <= 0) crash();
+  if (G.hp <= 0 && !fragRevert()) crash();
 }
 function hzActivate(h) {
   if (h.k === 'zap') { G.shake = Math.max(G.shake, .12); beep(1800 + Math.random() * 300, .12, 'square', .03); for (let i = 0; i < 10; i++) { const k = Math.random(); burst(h.x0 + (h.x1 - h.x0) * k, h.y0 + (h.y1 - h.y0) * k, [C.c, C.w], 2, 50); } }
@@ -2758,7 +2764,7 @@ function authorArrives() {
     { who: 'Author', text: 'Akses Bob sudah kucabut. Sisanya biar aku yang bereskan.\nTerima kasih sudah menjaga duniaku, ROOT.' },
   ], () => {
     G.flags.authorTalked = true; save();
-    banner('CYBERWORLD AMAN', 'Terima kasih sudah bermain · dunia tetap terbuka untuk dijelajahi', '#a7f070'); chime();
+    banner('CYBERWORLD AMAN', 'Terima kasih sudah bermain · dunia tetap terbuka untuk dijelajahi', '#a7f070'); chime(); fragBaru('bob');
   });
 }
 
@@ -3108,7 +3114,7 @@ function dodge() {
   if (G.ps.balik > 0) { ix = -ix; iy = -iy; }
   if (!ix && !iy) [ix, iy] = DIRV[p.dir];
   const l = Math.hypot(ix, iy); p.roll = { t: 0, dur: .3, dx: ix / l, dy: iy / l, trail: [] };
-  G.cds['@dodge'] = 1.2; beep(520, .06, 'triangle', .03); setTimeout(() => beep(380, .06, 'triangle', .02), 60);
+  G.cds['@dodge'] = 1.2; fragGuling(); beep(520, .06, 'triangle', .03); setTimeout(() => beep(380, .06, 'triangle', .02), 60);
   burst(p.x, p.y - 2, [C.lgr, C.w], 8, 40);
 }
 function combat(dt) {
@@ -3159,7 +3165,7 @@ function combat(dt) {
   for (const s of G.eshots) {
     s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
     if (blocked(s.x, s.y + 6)) { s.life = 0; burst(s.x, s.y, [s.col], 4, 30); continue; }
-    if (Math.abs(s.x - G.p.x) < 6 && Math.abs(s.y - (G.p.y - 7)) < 8) { s.life = 0; burst(s.x, s.y, [s.col, C.w], 6, 40); damagePlayer(s.dmg); }
+    if (Math.abs(s.x - G.p.x) < 6 && Math.abs(s.y - (G.p.y - 7)) < 8) { s.life = 0; burst(s.x, s.y, [s.col, C.w], 6, 40); if (!fragPantul(s)) damagePlayer(s.dmg); }
     else if (JF && !JF.out && Math.abs(s.x - JF.x) < 6 && Math.abs(s.y - (JF.y - 7)) < 8) { s.life = 0; damageJohn(s.dmg); }
   }
   G.eshots = G.eshots.filter(s => s.life > 0);

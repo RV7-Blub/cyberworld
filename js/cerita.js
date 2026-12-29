@@ -36,7 +36,7 @@ function pecahanBaca() {
   dialog(L);
 }
 Object.assign(MAT_ITEMS, {
-  'Pecahan Commit': { icon: 'pecahan', type: 'Key item', act: 'Baca', desc: 'Potongan riwayat perubahan dunia, disimpan boss tiap wilayah. Isinya kode jahat, tapi nama pengirimnya sobek. Enam pecahan membuka portal Ruang Root.', use: () => { closeInv(); pecahanBaca(); return false; } },
+  'Pecahan Commit': { icon: 'pecahan', type: 'Key item', act: 'Baca', desc: 'Potongan riwayat perubahan dunia, disimpan boss tiap wilayah. Isinya kode jahat, tapi nama pengirimnya sobek. Enam pecahan membuka portal Ruang Root. Tiap pecahan juga jadi fragmen yang bisa ditempel ke armor yang dipakai [F].', use: () => { closeInv(); pecahanBaca(); return false; } },
 });
 
 // ---------------- SPRITE ----------------
