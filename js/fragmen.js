@@ -1,6 +1,7 @@
 // ============================================================
 //  CYBERWORLD - fragmen.js
 //  Fragmen boss yang ditempel ke armor: tiap helm, badan, dan celana memuat satu fragmen dan mendapat pasif boss itu.
+//  Fragmen yang sama boleh dipasang di ketiganya (satu set penuh), tapi pasifnya tetap dihitung sekali.
 //  Dimuat setelah cerita.js dan sebelum game.js. game.js, boswilayah.js, dan bob.js memanggil fungsi di sini.
 //  Gambar armornya ada di js/fragmenseni.js. Data disimpan lewat EXT.store('fragmen').
 // ============================================================
@@ -28,7 +29,6 @@ const fragIkonItem = n => { const a = ARMOR[n], k = a && a.slot !== 'shield' && 
 
 function fragPasang(slot, k) {
   if (k && !fragPunya(k)) { beep(140, .08); return; }
-  const dari = k && FRAG_SLOT.find(s => s !== slot && FRAG.pasang[s] === k); if (dari) FRAG.pasang[dari] = null; // satu fragmen hanya di satu tempat
   FRAG.pasang[slot] = k; if (!fragNilai('keylogger')) FRAG.siap = false;
   refreshAvatar(); updateBars(); if (k) chime(); else beep(400, .04);
   toast(k ? `Fragmen ${FRAGMEN[k].nama} terpasang di ${EQ_NAME[slot]}` : `Fragmen ${EQ_NAME[slot]} dilepas`, k ? FRAGMEN[k].txt(FRAGMEN[k].v[fragLv(k) - 1]) : '', 2400);
@@ -92,11 +92,11 @@ function fragDetail(d, name, add) { // true = daftar fragmen menggantikan detail
   d.innerHTML = ''; add('dn', `Fragmen · ${EQ_NAME[a.slot]}`); add('dd', `Satu fragmen untuk ${name}. Tampilan armornya ikut berubah.`);
   const box = document.createElement('div'); box.className = 'fragl'; d.appendChild(box);
   [...FRAG_ID, null].forEach((k, i) => {
-    const e = document.createElement('div'), lv = k ? fragLv(k) : 0, di = k && FRAG_SLOT.find(s => FRAG.pasang[s] === k);
+    const e = document.createElement('div'), lv = k ? fragLv(k) : 0, di = k ? FRAG_SLOT.filter(s => FRAG.pasang[s] === k) : [];
     e.className = 'fragb' + (i === FRAG.sel ? ' sel' : '') + (k && !lv ? ' kunci' : ''); e.dataset.i = i;
     if (k && lv) { const c = mkCanvas(16, 16); c.getContext('2d').drawImage(SPR.item[fragIkon(k, a.slot)], 0, 0); e.appendChild(c); }
     const t = document.createElement('div'), n = document.createElement('b'), s = document.createElement('span');
-    n.textContent = !k ? 'Kosongkan slot' : lv ? `${FRAGMEN[k].nama} · Lv ${lv}` + (di ? ` · ${di === a.slot ? 'terpasang di sini' : 'di ' + EQ_NAME[di]}` : '') : '???';
+    n.textContent = !k ? 'Kosongkan slot' : lv ? `${FRAGMEN[k].nama} · Lv ${lv}` + (di.length ? ` · ${di.includes(a.slot) ? 'terpasang di sini' : 'di ' + di.map(s => EQ_NAME[s]).join(' & ')}` : '') : '???';
     s.textContent = !k ? 'Armor kembali ke tampilan aslinya' : lv ? FRAGMEN[k].txt(FRAGMEN[k].v[lv - 1]) : 'Belum didapat';
     t.append(n, s); e.appendChild(t); e.onclick = () => { FRAG.sel = i; fragPilih(); }; box.appendChild(e);
   });
@@ -125,12 +125,12 @@ function fragKey(code) { // true = tombol sudah dipakai daftar fragmen
   return true;
 }
 const fragTitik = slot => { const k = fragDi(slot); return k && G.equip[slot] ? `<i class="fdot" style="background:${FRAG_PAL[k].l};border-color:${FRAG_PAL[k].h}" title="Fragmen ${FRAGMEN[k].nama}"></i>` : ''; };
-const fragRingkas = () => { const L = FRAG_SLOT.map(s => G.equip[s] && fragDi(s)).filter(Boolean).map(k => FRAGMEN[k].pas); return L.length ? ' · ' + L.join(' + ') : ''; };
+const fragRingkas = () => { const L = [...new Set(FRAG_SLOT.map(s => G.equip[s] && fragDi(s)).filter(Boolean))].map(k => FRAGMEN[k].pas); return L.length ? ' · ' + L.join(' + ') : ''; };
 
 // ---------------- SAVE ----------------
 EXT.store('fragmen', () => ({ pasang: FRAG.pasang, lv: FRAG.lv, revertAt: FRAG.revertAt }), s => {
-  const o = s && typeof s === 'object' ? s : {}, P = o.pasang && typeof o.pasang === 'object' ? o.pasang : {}, L = o.lv && typeof o.lv === 'object' ? o.lv : {}, ada = new Set();
-  for (const q of FRAG_SLOT) { const k = FRAG_ID.includes(P[q]) && !ada.has(P[q]) ? P[q] : null; if (k) ada.add(k); FRAG.pasang[q] = k; }
+  const o = s && typeof s === 'object' ? s : {}, P = o.pasang && typeof o.pasang === 'object' ? o.pasang : {}, L = o.lv && typeof o.lv === 'object' ? o.lv : {};
+  for (const q of FRAG_SLOT) FRAG.pasang[q] = FRAG_ID.includes(P[q]) ? P[q] : null;
   FRAG.lv = {}; for (const k of FRAG_ID) if (Number.isInteger(L[k])) FRAG.lv[k] = Math.max(1, Math.min(FRAG_MAKS, L[k]));
   FRAG.revertAt = Number.isFinite(o.revertAt) ? Math.min(o.revertAt, G.playT + FRAG_JEDA) : 0; FRAG.siap = false; FRAG.rekamCd = 0; FRAG.buka = null;
 });
