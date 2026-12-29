@@ -37,7 +37,7 @@ const CALON = {
     terima: ['Tunggu, tunggu. Ulangi. Aku mau merekamnya buat nada dering.', 'Iya! Aku mau! Tapi garasinya punyaku. Kita tidak punya garasi? Nanti kubuat.'],
     janji: 'Aku janji memperbaiki apa saja yang rusak di rumah kita, termasuk yang kurusak sendiri.',
     malam: ['Jangan kaget kalau ada bunyi "bzzt". Kaget kalau bunyinya berhenti.', 'Aku baru tidur kalau semua lampu indikator hijau. Punyamu masih kuning.'],
-    rumah: ['Kompornya sekarang punya Bluetooth. Jangan tanya untuk apa.', 'Ada tiga sekrup sisa setelah aku membongkar pintu. Pintunya baik-baik saja. Mungkin.'],
+    rumah: ['Kompornya sekarang punya Bluetooth. Jangan tanya untuk apa.', 'Ada tiga sekrup sisa setelah aku membongkar pintu. Pintunya baik-baik saja. Mungkin.', 'Popcorn Cache itu keahlianku. Rahasianya di voltase kompor. Jangan ditiru.'],
   },
 };
 const kelIstri = () => CALON[KEL.istri];
