@@ -12,6 +12,8 @@ const CROPS = {
   'Kentang Chip': { icon: 'c_kentang', seed: 'Biji Kentang', sIcon: 's_kentang', t: 180, n: [2, 3], price: 12, seedPrice: 15, hp: 15, cpu: 0, col: '#d3a56f', desc: 'Kentang yang tumbuh sudah berbentuk chip. Sayangnya bukan chip silikon.' },
   'Tomat Token': { icon: 'c_tomat', seed: 'Biji Tomat', sIcon: 's_tomat', t: 300, n: [2, 4], price: 18, seedPrice: 25, hp: 35, cpu: 0, col: C.r, desc: 'Tomat merah segar. Token-nya tidak pernah kedaluwarsa, tomatnya iya.' },
   'Cabai Overclock': { icon: 'c_cabai', seed: 'Biji Cabai', sIcon: 's_cabai', t: 420, n: [2, 4], price: 26, seedPrice: 40, hp: 0, cpu: 35, col: C.o, desc: 'Pedasnya menaikkan clock speed. Siapkan pendingin.' },
+  'Padi Paket': { icon: 'c_padi', seed: 'Biji Padi', sIcon: 's_padi', t: 240, n: [3, 4], price: 9, seedPrice: 18, hp: 5, cpu: 0, col: '#f0c850', desc: 'Tiap bulirnya satu paket data. Bisa dimakan mentah, tapi untuk apa?' },
+  'Wortel Vektor': { icon: 'c_wortel', seed: 'Biji Wortel', sIcon: 's_wortel', t: 240, n: [2, 3], price: 15, seedPrice: 22, hp: 10, cpu: 15, col: '#f08030', desc: 'Punya panjang dan arah. Baik untuk mata, apalagi yang menatap layar semalaman.' },
   'Jagung Kernel': { icon: 'c_jagung', seed: 'Biji Jagung', sIcon: 's_jagung', t: 600, n: [3, 4], price: 38, seedPrice: 70, hp: 40, cpu: 40, col: C.y, desc: 'Satu tongkol berisi ratusan kernel, semuanya stabil.' },
 };
 const CROP_SEED = Object.fromEntries(Object.entries(CROPS).map(([n, c]) => [c.seed, n]));

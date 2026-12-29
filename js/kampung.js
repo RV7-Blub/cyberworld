@@ -538,8 +538,9 @@ function kamWarungMenu() {
     if (!spendCoin('alk', h)) return say('Mpok Cache', `Duitnya kurang, Say. Butuh ${h} ALK. Sana cari malware dulu, yang dompetnya tebal.`);
     G.hp = maxHP(); G.cpu = maxCPU(); updateBars(); chime(); fn();
   };
-  dialog([{ who: 'Warung Cache', text: `Uangmu ${fmt(G.alk)} ALK. Mau yang mana?`, choices: [`Sup Cache (${a} ALK): Integrity dan CPU pulih`, `Menginap (${b} ALK): pulih, simpan, bangun di sini`, 'Tidak jadi'], choose: i => {
+  dialog([{ who: 'Warung Cache', text: `Uangmu ${fmt(G.alk)} ALK. Mau yang mana?`, choices: [`Sup Cache (${a} ALK): Integrity dan CPU pulih`, `Menginap (${b} ALK): pulih, simpan, bangun di sini`, `Bumbu Dasar x${BUMBU_N} (${BUMBU_HARGA} ALK): bahan masak`, 'Tidak jadi'], choose: i => {
     if (i === 0) beli(a, () => say('Mpok Cache', 'Nih, sup hangat. Resepnya sama dari tadi pagi, makanya cepat keluarnya. Itu gunanya cache.'));
+    if (i === 2) { if (!spendCoin('alk', BUMBU_HARGA)) return say('Mpok Cache', `Bumbunya ${BUMBU_HARGA} ALK, Say. Duitnya belum cukup.`); addItem(B_, BUMBU_N); chime(); return say('Mpok Cache', 'Nih, bumbu racikan sendiri. Garamnya beda-beda tiap bungkus, biar resepnya susah ditebak orang.', kamWarungMenu); }
     if (i === 1) beli(b, () => { G.flags.cp = [38, 190]; const ok = save(); flash(); say('Warung Cache', ok ? 'Kamu tidur nyenyak di kamar atas. Integrity dan CPU penuh, progres tersimpan.\nKalau crash, kamu bangun di depan warung ini.' : 'Kamu tidur nyenyak, tapi penyimpanan browser tidak tersedia.'); });
   } }]);
 }

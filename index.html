@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="css/misi.css">
 <link rel="stylesheet" href="css/hacking.css">
 <link rel="stylesheet" href="css/keluarga.css">
+<link rel="stylesheet" href="css/masak.css">
 </head>
 <body>
 <canvas id="screen"></canvas>
@@ -112,6 +113,17 @@
   </div>
 </div>
 
+<div id="masak" hidden>
+  <div class="panel invwin masakwin">
+    <div class="ihead">KOMPOR <span>[Esc] tutup · [Tab] ganti tab · panah pilih · [E] masak 1 · [X] masak sebanyaknya (maks 10)</span></div>
+    <div class="stabs" id="masakTabs"></div>
+    <div class="ibody">
+      <div class="slist" id="masakList"></div>
+      <div class="detail" id="masakDetail"></div>
+    </div>
+  </div>
+</div>
+
 <div id="jurnal" hidden>
   <div class="panel invwin jurwin">
     <div class="ihead">JURNAL MISI <span>[J] tutup · [Tab] ganti tab · panah pilih · [L] lacak · [E] aksi</span></div>
@@ -178,6 +190,7 @@
 <script src="js/rumah.js"></script>
 <script src="js/kebun.js"></script>
 <script src="js/peti.js"></script>
+<script src="js/masak.js"></script>
 <script src="js/selatan.js"></script>
 <script src="js/kampung.js"></script>
 <script src="js/kerajaan.js"></script>

@@ -1,0 +1,17 @@
+/* CYBERWORLD - layar memasak di kompor rumah */
+#masak{position:fixed;inset:0;background:rgba(5,4,10,.7);display:flex;align-items:center;justify-content:center;padding:16px}
+#masak[hidden]{display:none}
+.masakwin{width:min(860px,100%);max-height:calc(100vh - 32px);overflow-y:auto;border-color:#ef7d57}
+.masakwin .ihead{color:#ffcd75}
+.masakwin .slist{scrollbar-width:thin;scrollbar-color:#566c86 #0d0b16}
+.masakwin .mefek{font-size:16px;color:#a7f070;margin-top:3px}
+.masakwin .mefek.buff{color:#ffcd75}
+.masakwin .mjml{font-size:16px;color:#a7f070;white-space:nowrap}
+.masakwin .srow.no .mjml{color:#ef7d57}
+.masakwin .mbahan{display:flex;align-items:center;gap:8px;font-size:19px;color:#a7f070;margin-top:4px}
+.masakwin .mbahan canvas{width:24px;height:24px;image-rendering:pixelated}
+.masakwin .mbahan b{margin-left:auto;font-weight:normal}
+.masakwin .mbahan.kurang{color:#ff8a7a}
+.masakwin .detail .dt{margin-top:8px}
+.masakwin .detail button.da{display:block;background:none;border:0;padding:0;text-align:left;cursor:pointer}
+.masakwin .detail button.da:hover:not(.no){color:#ffcd75}

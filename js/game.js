@@ -5,7 +5,7 @@
 //  skill tools, inventory, party John the Ripper + clue, Locked Box.
 // ============================================================
 
-buildSprites(); homeSprites(); farmSprites(); petiSprites(); kampungSprites(); kerajaanSprites(); ceritaSprites(); patungSprites(); warmFx();
+buildSprites(); homeSprites(); farmSprites(); petiSprites(); masakSprites(); kampungSprites(); kerajaanSprites(); ceritaSprites(); patungSprites(); warmFx();
 buildTiles();
 let W = genWorld(); // dunia aktif: overworld, dungeon, atau rumah yang sedang dimasuki
 homeSetup(W); ceritaPasang(W); patungPasang(W);
@@ -37,7 +37,7 @@ const G = {
   p: { x: VIL.x * TS + 8, y: (VIL.y + 3) * TS + 10, dir: 'down', moving: false, anim: 0, inv: 0, atkT: 0 },
 };
 const expNeed = lv => 40 + lv * 20 + lv * lv * 2; // satu dungeon penuh = sekitar 2-5 level
-const maxHP = () => 90 + G.lv * 10 + (setBonus() ? setBonus().hp : 0), maxCPU = () => 45 + G.lv * 5;
+const maxHP = () => Math.round((90 + G.lv * 10 + (setBonus() ? setBonus().hp : 0)) * (1 + masakBuff('hp'))), maxCPU = () => 45 + G.lv * 5;
 const atk = () => 8 + G.lv * 2;
 const rankOf = lv => lv < 5 ? 'Script Kiddie' : lv < 12 ? 'Pentester' : lv < 18 ? 'Red Teamer' : lv < 25 ? 'Exploit Dev' : lv < 30 ? 'Elite Hacker' : 'ROOT';
 const hasTool = n => { const t = TOOLS.find(t => t.n === n); return (t && G.lv >= t.lv) || G.borrowed === n; };
@@ -366,6 +366,7 @@ function updateBars() {
   const b = [];
   if (G.crit) b.push('⚡ exploit.py: serangan berikutnya CRIT');
   if (G.stealth > 0) b.push(`🕶 proxy chain: ${Math.ceil(G.stealth)} dtk`);
+  if (masakHud()) b.push(masakHud());
   if (G.shield > 0) b.push(`🛡 Perisai Firewall: ${Math.ceil(G.shield)} dtk`);
   for (const k in STATUS) if (G.ps[k] > 0) b.push(`${STATUS[k].ic} ${STATUS[k].name}: ${STATUS[k].info} (${Math.ceil(G.ps[k])} dtk)`);
   if ((G.cds['@dodge'] || 0) > 0) b.push(`💨 Dodge [Q]: ${G.cds['@dodge'].toFixed(1)} dtk`);
@@ -788,7 +789,8 @@ function addItem(name, n = 1, front = false) {
   G.inv[name] = (G.inv[name] || 0) + n;
   if (n > 0 && !markNew.mute) EXT.emit('item', name, n);
   if (GEAR[name]) {
-    if (!G.hot.includes(name)) { const e = G.hot.indexOf(null); if (e >= 0) G.hot[e] = name; }
+    if (!G.hot.includes(name) && !GEAR[name].makan) { const e = G.hot.indexOf(null); // makanan dipasang sendiri, supaya hotbar tidak penuh
+      if (e >= 0) G.hot[e] = name; }
     buildHotbar();
   }
 }
@@ -1822,6 +1824,7 @@ function hurt(m, mult, tool, crit2, noKb, from) {
   if ((def.wil || def.kembar) && !wilIzin(m, tool)) return false; // boss wilayah (boswilayah.js)
   let d = atk() * mult * (.85 + Math.random() * .3), tag = '';
   const gt = GEAR[tool], wk = gt && gt.sword ? 'Pedang Byte' : gt && gt.bow ? 'Panah Paket' : tool; // kelemahan pedang & busur berlaku untuk semua tier
+  if (!from) { d *= 1 + masakBuff('atk'); if (gt && !crit2 && Math.random() < masakBuff('crit')) crit2 = true; } // buff makanan, tidak berlaku untuk John
   if (def.weak === wk) { d *= 2; tag = 'WEAK '; }
   if (crit2) { d *= 2; tag += 'CRIT '; }
   if (m.scan > 0) d *= 1.3;
@@ -1970,10 +1973,10 @@ function killMon(m) {
   if (!m.kecil) EXT.emit('kill', m); // worm hasil belahan tidak dihitung misi
   belahWorm(m); m.g = null; m.gcd = null; m.call = 0;
   beep(180, .15, 'square', .04); setTimeout(() => beep(90, .2, 'square', .04), 80);
-  const exp = Math.max(1, Math.round((5 + m.lv * 3) * Math.max(.3, Math.min(1.6, 1 + (m.lv - G.lv) * .1)) * (def.mini || def.boss ? 8 : m.minion ? .5 : 1) * cuBonus(m))); // cuBonus: +15% di malam hari (cuaca.js)
+  const exp = Math.max(1, Math.round((5 + m.lv * 3) * Math.max(.3, Math.min(1.6, 1 + (m.lv - G.lv) * .1)) * (def.mini || def.boss ? 8 : m.minion ? .5 : 1) * cuBonus(m) * (1 + masakBuff('rezeki')))); // cuBonus: +15% di malam hari (cuaca.js)
   floatText(m.x, m.y - 34, `+${exp} EXP`, C.y);
   gainExp(exp);
-  addCoin('alk', Math.round((3 + m.lv * 2) * (.8 + Math.random() * .4) * (def.boss ? 10 : def.mini ? 8 : m.minion ? .5 : 1) * cuBonus(m)), m.x, m.y - 34);
+  addCoin('alk', Math.round((3 + m.lv * 2) * (.8 + Math.random() * .4) * (def.boss ? 10 : def.mini ? 8 : m.minion ? .5 : 1) * cuBonus(m) * (1 + masakBuff('rezeki'))), m.x, m.y - 34);
   const btc = def.final ? 10 : def.boss ? 3 : def.mini ? 1 : m.lv >= 15 && Math.random() < .04 + (m.lv - 15) * .004 ? 1 : 0;
   if (btc) { addCoin('btc', btc, m.x, m.y - 42); if (!def.mini) { toast(`+${btc} Botcoin!`, `${def.name} menyimpan dompet kripto.`, 2200); chime(); } }
   if (def.mini) return bossKilled(m);
@@ -2015,7 +2018,7 @@ function damagePlayer(n, from) {
     }
     return;
   }
-  const ad = armorDef(); if (ad > 0) n = Math.max(1, Math.round(n * (1 - ad)));
+  const ad = 1 - (1 - armorDef()) * (1 - masakBuff('tahan')); if (ad > 0) n = Math.max(1, Math.round(n * (1 - ad)));
   const sb = setBonus();
   if (sb && sb.pas === 'thorns' && from && from.type && !from.dead) { const r = Math.max(1, Math.round(n * .3)); hurt(from, r / atk(), 'duri', false, true); } // pasif DURI Set Honeypot
   if (G.shield > 0) { n = Math.max(1, Math.round(n * .25)); floatText(p.x + 8, p.y - 42, 'BLOCK', C.lg); }
@@ -3075,7 +3078,7 @@ function movePlayer(dt) {
   const p = G.p; let ix = 0, iy = 0;
   if (down('ArrowLeft', 'KeyA')) ix--; if (down('ArrowRight', 'KeyD')) ix++;
   if (down('ArrowUp', 'KeyW')) iy--; if (down('ArrowDown', 'KeyS')) iy++;
-  const run = down('ShiftLeft', 'ShiftRight'), sp = (run ? 108 : 68) * (G.ps.frost > 0 ? .5 : G.ps.web > 0 ? .55 : 1);
+  const run = down('ShiftLeft', 'ShiftRight'), sp = (run ? 108 : 68) * (G.ps.frost > 0 ? .5 : G.ps.web > 0 ? .55 : 1) * (1 + masakBuff('lari'));
   if (p.roll) { // dodge roll: meluncur cepat, kebal sesaat
     const R = p.roll; R.t += dt;
     const v = 260 * (1 - R.t / R.dur * .55) * dt; tryMove(p, R.dx * v, 0, hitP); tryMove(p, 0, R.dy * v, hitP);
@@ -3127,7 +3130,7 @@ function combat(dt) {
   if (G.shieldCd > 0 && (G.shieldCd -= dt) <= 0 && G.equip.shield) { floatText(G.p.x, G.p.y - 42, 'SHIELD SIAP', C.c); beep(1000, .05, 'square', .02); }
   G.sinceHit += dt;
   if (G.stealth > 0) G.stealth -= dt;
-  G.cpu = Math.min(maxCPU(), G.cpu + 5 * dt);
+  G.cpu = Math.min(maxCPU(), G.cpu + 5 * (1 + masakBuff('cpu')) * dt);
   if (G.sinceHit > 5) G.hp = Math.min(maxHP(), G.hp + 2 * dt);
   const ms = liveMons();
   for (const s of G.shots) {

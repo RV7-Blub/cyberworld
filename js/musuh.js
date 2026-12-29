@@ -95,7 +95,7 @@ function belahWorm(m) {
 // Ransomware Golem mengenkripsi satu item hotbar. Item penyembuh tidak pernah kena, dan selalu tersisa item lain.
 function kunciSlot(m) {
   if (G.kunci || m.gcd > 0) return;
-  const c = [...new Set(G.hot.filter(n => n && GEAR[n] && GEAR[n].kind !== 'heal' && GEAR[n].kind !== 'farm' && hasGear(n)))];
+  const c = [...new Set(G.hot.filter(n => n && GEAR[n] && GEAR[n].kind !== 'heal' && GEAR[n].kind !== 'farm' && GEAR[n].kind !== 'peti' && hasGear(n)))];
   if (c.length < 2) return;
   m.gcd = 4 + Math.random() * 3;
   G.kunci = { n: c[(Math.random() * c.length) | 0], t: KUNCI_DUR };
