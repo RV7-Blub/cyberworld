@@ -28,6 +28,7 @@ const MASAKAN = {
   'Nasi Goreng Root': { icon: 'm7', bahan: { [P_]: 2, [C_]: 1, [T_]: 1, [B_]: 1 }, hp: .7, cpu: .5, desc: 'Digoreng dengan hak akses penuh. sudo pakai telur, tapi telurnya habis.' },
   'Sambal Overclock': { icon: 'm8', bahan: { [C_]: 3, [T_]: 1, [B_]: 1 }, buff: ['atk', .2, 180, 'Damage +20%'], khas: 'ruby', desc: 'Pedasnya melewati batas pabrik. Garansi hangus.' },
   'Bubur Firewall': { icon: 'm9', bahan: { [P_]: 2, [K_]: 2, [B_]: 1 }, buff: ['tahan', .15, 180, 'Damage masuk -15%'], desc: 'Tebal, lembut, dan menolak semua koneksi yang tidak dikenal.' },
+  'Kari Kernel': { icon: 'm10', bahan: { [K_]: 2, [W_]: 2, [C_]: 1, [B_]: 1 }, buff: ['hp', .2, 240, 'Integrity maksimal +20%'], desc: 'Dimasak pelan di ring 0. Kuahnya punya akses ke segalanya.' },
 };
 const MASAK_ID = Object.keys(MASAKAN);
 const persen = v => Math.round(v * 100) + '%';
@@ -155,6 +156,7 @@ function masakSprites() {
   buat('m7', A => { piring(A); A.ell(8, 8, 5.6, 3.8, ramp5('#d08a3c')); titik(A, [[5, 8], [7, 6], [11, 8], [9, 9]], C.r); titik(A, [[6, 9], [10, 6], [4, 9]], L[4]); A.ell(8, 5, 2.8, 1.6, PT); A.p(7, 4, 2, 2, C.y); });
   buat('m8', A => { A.poly([[2, 8], [14, 8], [12, 13.6], [4, 13.6]], STONE); A.ell(8, 8, 6, 2.6, ramp5('#e03a2c')); titik(A, [[5, 8], [9, 7], [11, 8]], '#ffcd75'); A.limb([[10, 7], [14, 1]], 1.2, 1.4, STONE); A.on(5, 7, 2, 1, '#ffa08a'); });
   buat('m9', A => { mangkuk(A, '#c4583a', '#f0e4c0'); A.p(7, 7, 2, 1, C.y); titik(A, [[4, 8], [11, 7]], L[3]); A.on(7, 11, 2, 2, C.y); uap(A); });
+  buat('m10', A => { piring(A); A.ell(5, 9, 3.4, 2.8, PT); A.ell(10.6, 9, 4, 2.6, ramp5('#c87a28')); A.p(9, 8, 2, 2, '#f08030'); A.p(12, 8, 2, 1, '#ffd866'); titik(A, [[11, 10]], C.r); uap(A); });
 
   // tanaman 5 tahap, kanvas 30x44, tanah di y = 41
   const GY = 41, tahap = fn => [0, 1, 2, 3, 4].map(s => art(30, 44, A => fn(A, s)));
