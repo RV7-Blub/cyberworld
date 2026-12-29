@@ -1832,6 +1832,7 @@ function hurt(m, mult, tool, crit2, noKb, from) {
   if (!from) G.dangerT = 0; // pemain sedang bertarung
   else m.jAggro = 3; // malware yang dipukul John balas mengejarnya
   d = Math.max(1, Math.round(d)); m.hp -= d; m.hit = .1; m.stun = Math.max(m.stun, .15);
+  if (def.final) bobKena(m, d, tool, from); // pukulan pemain bisa menggagalkan git revert (bob.js)
   hitSpark(m, gt, tool, tag.includes('CRIT'), from);
   m.lastPas = (gt && gt.pas) || null; // dipakai Overflow: hanya kalau pukulan terakhir dari pedang berpasif itu
   if (gt && gt.pas && m.hp > 0) applyPassive(m, gt.pas, mult, from);
@@ -2378,7 +2379,7 @@ function updBoss(m, dt) {
     if (d > 18 && !stunned) { const sp = def.spd * (rage ? 1.3 : 1) * slowK(m) * dt; tryMove(m, dx / d * sp, 0, hitM); tryMove(m, 0, dy / d * sp, hitM); }
     m.face = dx < 0 ? -1 : 1;
     if ((m.next -= dt) <= 0) {
-      const k = def.atks[(Math.random() * def.atks.length) | 0];
+      const k = def.final ? bobPilih(m) : def.atks[(Math.random() * def.atks.length) | 0]; // jurus khas last boss: bob.js
       m.act = { k, t: 0, dur: BOSS_ACT[k].dur, fired: {} };
       m.next = (m.phase === 3 ? 1.15 : rage ? 1.5 : 2.4) + Math.random() * .8;
     }
@@ -3078,6 +3079,7 @@ function movePlayer(dt) {
   const p = G.p; let ix = 0, iy = 0;
   if (down('ArrowLeft', 'KeyA')) ix--; if (down('ArrowRight', 'KeyD')) ix++;
   if (down('ArrowUp', 'KeyW')) iy--; if (down('ArrowDown', 'KeyS')) iy++;
+  if (G.ps.balik > 0) { ix = -ix; iy = -iy; } // remap tombol (bob.js)
   const run = down('ShiftLeft', 'ShiftRight'), sp = (run ? 108 : 68) * (G.ps.frost > 0 ? .5 : G.ps.web > 0 ? .55 : 1) * (1 + masakBuff('lari'));
   if (p.roll) { // dodge roll: meluncur cepat, kebal sesaat
     const R = p.roll; R.t += dt;
@@ -3103,6 +3105,7 @@ function movePlayer(dt) {
 function dodge() {
   const p = G.p; if (p.roll || (G.cds['@dodge'] || 0) > 0) return;
   let ix = (down('ArrowRight', 'KeyD') ? 1 : 0) - (down('ArrowLeft', 'KeyA') ? 1 : 0), iy = (down('ArrowDown', 'KeyS') ? 1 : 0) - (down('ArrowUp', 'KeyW') ? 1 : 0);
+  if (G.ps.balik > 0) { ix = -ix; iy = -iy; }
   if (!ix && !iy) [ix, iy] = DIRV[p.dir];
   const l = Math.hypot(ix, iy); p.roll = { t: 0, dur: .3, dx: ix / l, dy: iy / l, trail: [] };
   G.cds['@dodge'] = 1.2; beep(520, .06, 'triangle', .03); setTimeout(() => beep(380, .06, 'triangle', .02), 60);
