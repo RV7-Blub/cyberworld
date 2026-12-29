@@ -20,6 +20,7 @@ const K_ = 'Kentang Chip', T_ = 'Tomat Token', C_ = 'Cabai Overclock', J_ = 'Jag
 // hp / cpu = bagian dari maksimal. buff = [jenis, nilai, lama (detik waktu main), keterangan]. khas = istri yang membuatnya tahan 1,5x lebih lama
 const MASAKAN = {
   'Kentang Bakar Chip': { icon: 'm1', bahan: { [K_]: 2 }, hp: .25, desc: 'Dibakar sampai suhu CPU ideal. Renyah di luar, dingin di benchmark.' },
+  'Jagung Bakar Kernel': { icon: 'm2', bahan: { [J_]: 2 }, cpu: .4, desc: 'Kernel-nya dipanggang, bukan panic.' },
 };
 const MASAK_ID = Object.keys(MASAKAN);
 const persen = v => Math.round(v * 100) + '%';
@@ -139,6 +140,7 @@ function masakSprites() {
   buat('c_wortel', A => { for (const [x, y] of [[10, 0], [13, 1], [14, 4]]) A.limb([[11, 5], [x, y]], 1.1, .8, ramp5(L[3])); A.poly([[8, 3], [13, 8], [2, 15]], ramp5('#f08030')); A.on(8, 7, 2, 1, '#b04c18'); A.on(6, 10, 2, 1, '#b04c18'); A.on(8, 5, 1, 2, '#ffd0a0'); });
   // makanan
   buat('m1', A => { piring(A); const K = ramp5('#c4925a'); A.ell(6, 9, 4, 3, K, { rot: -.2 }); A.ell(10.6, 7.6, 3.8, 3, K, { rot: .3 }); titik(A, [[4, 8], [6, 10], [9, 7], [12, 8]], '#5c3a1c'); A.on(5, 7, 3, 1, '#fff0a8'); uap(A); });
+  buat('m2', A => { piring(A); const J = ramp5('#f0b52c'); A.ell(8, 7.6, 6.4, 3, J, { rot: -.3 }); for (let x = 3; x < 14; x += 2) A.on(x, 9 - x * .28, 1, 3, J[1]); titik(A, [[5, 8], [8, 7], [11, 6]], '#5c3a1c'); A.p(13, 4, 3, 1, C.lbr); });
 
   // tanaman 5 tahap, kanvas 30x44, tanah di y = 41
   const GY = 41, tahap = fn => [0, 1, 2, 3, 4].map(s => art(30, 44, A => fn(A, s)));
