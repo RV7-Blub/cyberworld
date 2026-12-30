@@ -3754,6 +3754,7 @@ function frame(now) {
 
 // ---------------- MULAI ----------------
 function startGame(cont) {
+  if (document.readyState === 'loading') return; // skrip setelah game.js belum lengkap: menu kesulitan terlewat dan game bisa beku
   if (cont) load();
   $('titleScr').hidden = true; $('hud').hidden = false;
   G.hp = maxHP(); G.cpu = maxCPU();
@@ -3773,4 +3774,6 @@ $('btnNew').onclick = () => startGame(false);
 $('btnLoad').onclick = () => startGame(true);
 $('btnLoad').disabled = !hasSave();
 G.cam.x = G.p.x - VW / 2; G.cam.y = G.p.y - VH / 2;
+// Layar judul terkunci (inert di index.html) sampai semua skrip termuat
+addEventListener('DOMContentLoaded', () => { $('titleScr').inert = false; });
 requestAnimationFrame(frame);

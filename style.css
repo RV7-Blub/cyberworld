@@ -120,6 +120,7 @@ body{font-family:'VT323',ui-monospace,Consolas,monospace;font-size:20px;user-sel
 
 /* Title */
 #titleScr{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,rgba(20,12,40,.55),rgba(5,4,10,.95));z-index:5;padding:16px;text-align:center}
+#titleScr[inert] button{opacity:.35}
 .tbg{position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(115,239,247,.04) 0 2px,transparent 2px 4px);pointer-events:none}
 .glitch{position:relative;font-family:'Press Start 2P',monospace;font-size:clamp(28px,7vw,72px);margin:0;color:#73eff7;text-shadow:4px 4px 0 #29366f,0 0 30px rgba(115,239,247,.5)}
 .glitch::before,.glitch::after{content:attr(data-t);position:absolute;inset:0;overflow:hidden}
