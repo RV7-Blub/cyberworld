@@ -1826,6 +1826,9 @@ function hurt(m, mult, tool, crit2, noKb, from) {
   if (m.disguised) revealTrojan(m);
   if (m.type === 'warden' && !wardenIzin(m, tool)) return false; // aturan firewall (musuh.js)
   const def = MON[m.type];
+  if ((def.mini || def.boss) && !m.fight && m.room && !inRoom(m, G.p.x, G.p.y)) { // tidak bisa dicicil dari luar arena
+    if (!(m.infoT > G.t)) { m.infoT = G.t + .5; floatText(m.x, m.y - 46, 'DI LUAR ARENA', C.lgr); } return false;
+  }
   if ((def.wil || def.kembar) && !wilIzin(m, tool)) return false; // boss wilayah (boswilayah.js)
   let d = atk() * mult * (.85 + Math.random() * .3), tag = '';
   const gt = GEAR[tool], wk = gt && gt.sword ? 'Pedang Byte' : gt && gt.bow ? 'Panah Paket' : tool; // kelemahan pedang & busur berlaku untuk semua tier
@@ -2361,12 +2364,19 @@ const BOSS_ACT = {
     if (rage) for (let i = 0; i < 8; i++) eshot(m, i / 8 * Math.PI * 2 + .2, 90);
   } },
 };
+// Pemain yang baru keluar arena masih dikejar dan diserang sebentar, jadi keluar masuk di tepinya tidak menghapus serangan boss
+const LUAR_MAKS = 3, LUAR_DEKAT = 60; // detik, dan jarak dari tepi arena (pixel)
+const dekatRoom = (m, x, y) => { const r = m.room; return x > r.x0 - LUAR_DEKAT && x < r.x1 + LUAR_DEKAT && y > r.y0 - LUAR_DEKAT && y < r.y1 + LUAR_DEKAT; };
 function updBoss(m, dt) {
   const p = G.p, def = MON[m.type], dx = p.x - m.x, dy = p.y - m.y, d = Math.hypot(dx, dy) || 1;
   if (m.stun > .4) m.stun = .4; // mini boss tahan stun
-  if (!inRoom(m, p.x, p.y)) { // pemain keluar ruangan: boss pulang dan pulih pelan-pelan
-    if (m.fight) { m.fight = false; m.act = null; m.away = 0; if (G.bossM === m) G.bossM = null; }
+  if (inRoom(m, p.x, p.y)) m.away = 0;
+  else {
+    if (m.fight && !m.away && m.type !== 'warden') floatText(p.x, p.y - 46, 'KEMBALI KE ARENA!', C.o); // Warden punya pesannya sendiri (musuh.js)
     m.away = (m.away || 0) + dt;
+  }
+  if (m.away && !(m.fight && m.away < LUAR_MAKS && dekatRoom(m, p.x, p.y))) { // pemain benar-benar pergi: boss pulang dan pulih pelan-pelan
+    if (m.fight) { m.fight = false; m.act = null; if (G.bossM === m) G.bossM = null; }
     if (m.away > 4) m.hp = Math.min(m.maxhp, m.hp + m.maxhp * .15 * dt);
     const hx = m.hx - m.x, hy = m.hy - m.y, hd = Math.hypot(hx, hy);
     if (hd > 4) { tryMove(m, hx / hd * def.spd * dt, 0, hitM); tryMove(m, 0, hy / hd * def.spd * dt, hitM); m.face = hx < 0 ? -1 : 1; }
