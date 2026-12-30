@@ -775,8 +775,8 @@ const ITEMS = {
   'Busur Terabit': { icon: 'bowT', type: 'Serang · item hotbar', desc: 'Busur legendaris dari backbone internet. Konon hanya muncul di Locked Box Kernel Citadel, itu pun jarang sekali. Sekali tarik melepas 3 panah menyebar yang menembus, dan setiap panah yang kena mengisi CPU-mu.' },
   'Bom Logika': { icon: 'bomb', type: 'Serang · item hotbar', desc: 'Dilempar ke target lalu meledak, mengenai semua malware di sekitarnya. Rootkit Shade yang kena jadi terlihat dan lebih rentan.\n22 CPU · jeda 4 dtk.' },
   'Perisai Firewall': { icon: 'shield', type: 'Bertahan · item hotbar', desc: 'Pasang firewall sementara selama 3,5 detik. Damage yang masuk berkurang 75%.\n15 CPU · jeda 9 dtk.' },
-  'Patch Kit': { icon: 'patch', type: 'Bertahan · item hotbar', act: 'Pakai', desc: 'Menambal celah keamanan. Memulihkan 50 Integrity.',
-    use: () => { if (G.hp >= maxHP()) { toast('Integrity sudah penuh'); return false; } G.hp = Math.min(maxHP(), G.hp + 50); floatText(G.p.x, G.p.y - 34, '+50', C.lg); return true; } },
+  'Patch Kit': { icon: 'patch', type: 'Bertahan · item hotbar', act: 'Pakai', desc: 'Menambal celah keamanan. Memulihkan 50 atau 20% Integrity, mana yang lebih besar.',
+    use: () => { if (G.hp >= maxHP()) { toast('Integrity sudah penuh'); return false; } const k = Math.max(50, Math.round(maxHP() * .2)); G.hp = Math.min(maxHP(), G.hp + k); floatText(G.p.x, G.p.y - 34, `+${k}`, C.lg); return true; } },
 };
 // item armor & shield dibuat dari ARMOR_LIST (lihat PERLENGKAPAN)
 for (const [n, slot, set, , , , desc] of ARMOR_LIST) {
