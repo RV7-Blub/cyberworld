@@ -174,7 +174,7 @@ function swordFound(n, from) {
 }
 const DIRV = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 
-function initMon(m) { const d = MON[m.type]; m.maxhp = Math.round((20 + m.lv * 12) * (d.hpm || 1)); m.hp = m.maxhp; m.cd = 0; m.hit = 0; m.scan = 0; m.dead = false; }
+function initMon(m) { const d = MON[m.type]; m.mk = modeHp(m); m.maxhp = Math.round((20 + m.lv * 12) * (d.hpm || 1) * m.mk); m.hp = m.maxhp; m.cd = 0; m.hit = 0; m.scan = 0; m.dead = false; }
 for (const m of W.mons) initMon(m);
 
 // ---------------- AUDIO ----------------
@@ -1830,7 +1830,7 @@ function hurt(m, mult, tool, crit2, noKb, from) {
   let d = atk() * mult * (.85 + Math.random() * .3), tag = '';
   const gt = GEAR[tool], wk = gt && gt.sword ? 'Pedang Byte' : gt && gt.bow ? 'Panah Paket' : tool; // kelemahan pedang & busur berlaku untuk semua tier
   if (!from) { d *= 1 + masakBuff('atk'); if (gt && !crit2 && Math.random() < masakBuff('crit')) crit2 = true; if (fragCrit(tool)) crit2 = true; d *= fragBarisan(tool); } // buff makanan & fragmen boss, tidak berlaku untuk John
-  if (def.weak === wk) { d *= 2; tag = 'WEAK '; }
+  if (def.weak === wk) { d *= modeLemah(def); tag = 'WEAK '; }
   if (crit2) { d *= 2; tag += 'CRIT '; }
   if (m.scan > 0) d *= 1.3;
   if (G.crit && !from) { d *= 3; G.crit = false; tag += 'CRIT '; G.shake = .2; }
@@ -2012,6 +2012,7 @@ function dropBox(m) {
 function damagePlayer(n, from) {
   const p = G.p; if (p.inv > 0 || p.roll || G.mode !== 'play') return;
   if (fragTiruan()) return;
+  n = modeDmg(n);
   if (G.equip.shield && G.shieldCd <= 0) { // shield otomatis: blok penuh satu serangan, lalu cooldown
     G.shieldCd = ARMOR[G.equip.shield].cd; p.inv = .5; G.domeT = .4;
     floatText(p.x + 8, p.y - 42, 'BLOCK', C.c);
@@ -2387,7 +2388,7 @@ function updBoss(m, dt) {
     if ((m.next -= dt) <= 0) {
       const k = def.final ? bobPilih(m) : def.atks[(Math.random() * def.atks.length) | 0]; // jurus khas last boss: bob.js
       m.act = { k, t: 0, dur: BOSS_ACT[k].dur, fired: {} };
-      m.next = (m.phase === 3 ? 1.15 : rage ? 1.5 : 2.4) + Math.random() * .8;
+      m.next = ((m.phase === 3 ? 1.15 : rage ? 1.5 : 2.4) + Math.random() * .8) * modeJeda();
     }
   }
   const cr = def.sz > 32 ? 26 : 20; // jarak sentuh (last boss lebih besar)
@@ -2498,7 +2499,7 @@ function setStatus(k, t, dps) {
 }
 function dotPlayer(n, col) { // damage berkala (racun, api): tidak memicu shield & tidak mendorong
   if (G.mode !== 'play') return;
-  n = Math.max(1, Math.round(n * (1 - armorDef()))); G.hp -= n; G.sinceHit = 0;
+  n = Math.max(1, Math.round(modeDmg(n) * (1 - armorDef()))); G.hp -= n; G.sinceHit = 0;
   floatText(G.p.x + (Math.random() - .5) * 10, G.p.y - 36, '-' + n, col);
   if (G.hp <= 0 && !fragRevert()) crash();
 }

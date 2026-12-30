@@ -11,6 +11,7 @@ Dibuat dengan **HTML5 Canvas + JavaScript murni**, tanpa library dan tanpa file 
 - **Combat real-time** dengan auto-lock ke malware terdekat. Ada 8 jenis monster (Spam Slime, Worm, Trojan Horse, Rootkit Shade, Botnet Bug, Phish Frog, Ransomware Golem, Firewall Warden), masing-masing punya kelemahan.
 - **Gaya serang malware:** Spam Slime meludahkan peluru, Worm bisa membelah diri saat mati, Trojan Horse menerjang, Rootkit Shade muncul di belakangmu, Botnet Bug memanggil bug lain, Phish Frog melempar item palsu beracun, dan pukulan Ransomware Golem mengunci satu item hotbar selama 5 detik.
 - **Boss Firewall Warden:** lawan opsional di balik gerbang Kernel Citadel (E → Tantang). Dia hanya menerima satu jenis senjata sesuai aturan firewall yang berganti-ganti (pedang, panah, atau bom), menyapu arena dengan tembok api, dan kembali 15 menit setelah dikalahkan. Skill metasploit selalu tembus. Hadiahnya 3 BTC.
+- **Tingkat kesulitan:** Easy, Medium, atau Hard, dipilih saat MULAI BARU dan bisa diganti di menu pause (kecuali saat melawan boss). Easy memakai angka asli. Di Medium HP boss lebih tebal dan bonus kelemahan boss turun dari 2x jadi 1,5x. Di Hard semua malware lebih tebal, damage yang masuk +25%, dan boss lebih sering menyerang. Save lama otomatis memakai Easy.
 - **Hotbar ala Minecraft:** 10 slot item (ping, Pedang Byte, Panah Paket, Bom Logika, Perisai Firewall, Patch Kit). Ganti item dengan scroll atau angka, dan atur isinya dari inventory. Inventory punya grid 8 kolom yang bisa di-scroll dan baris hotbar di bawahnya: **seret item ke slot** untuk memasang, seret antarslot untuk menukar, dan seret keluar untuk melepas. Karakter memegang dan memakai itemnya, lengkap dengan animasi.
 - **Slot skill:** pasang satu tool dari Profile untuk serangan unik, misalnya naga 7 kepala (hydra), radar (nmap), kucing GPU berantai (hashcat), DROP TABLE (sqlmap), dan sinar exploit (metasploit). Cooldown tiap skill sesuai bobotnya.
 - **Locked Box:** pilih sendiri tool yang cocok dengan gemboknya (PASSWORD, HASH, PORT, DATABASE). Tool yang salah gagal dan ada penjelasan kenapa, supaya pemain belajar.
@@ -96,6 +97,7 @@ python -m http.server 5230
 - `js/bob.js`: jurus khas last boss dan tanding ulang setelah tamat
 - `js/fragmen.js`: fragmen boss di armor (pasif, level, menu, save)
 - `js/fragmenseni.js`: gambar armor bertema tujuh boss
+- `js/mode.js`: tingkat kesulitan dan pengali HP tiap boss
 - `js/musuh.js`: gaya serang tiap malware dan boss Firewall Warden
 - `js/sistem.js`: autosave, menu pause, pengaturan, cadangan, dan ekspor/impor save
 - `js/musik.js`: musik chiptune dan efek suara

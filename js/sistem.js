@@ -214,16 +214,22 @@ const SYS_KONTROL = [
 ];
 const sysSaklar = (k, teks) => ({ teks, nilai: SYS_SET[k] ? '[ON]' : '[OFF]', on: SYS_SET[k], aksi: () => sysSetel(k, !SYS_SET[k]), geser: () => sysSetel(k, !SYS_SET[k]) });
 const sysGeser = (k, teks) => ({ teks, vol: SYS_SET[k], isi: n => sysSetel(k, n), geser: d => sysSetel(k, Math.max(0, Math.min(10, SYS_SET[k] + d))) });
+const sysMode = (aksi, kini) => MODE_ID.map(k => ({ teks: MODE[k].nama + (k === kini ? ' (dipakai)' : ''), nilai: MODE[k].ket, aksi: () => aksi(k) }));
 const SYS_HAL = {
   menu: () => ({ judul: 'SISTEM DIJEDA', ket: '[Esc] lanjut', info: [['Karakter', `Lv ${G.lv} · ${rankOf(G.lv)}`], ['Waktu main', sysDurasi(G.playT)]], baris: [
     { teks: 'Lanjut', aksi: sysTutup },
     { teks: 'Simpan', aksi: () => { const ok = sysSimpan(); if (ok) chime(); sysPesan(ok ? 'Progres tersimpan.' : sysAlasan(), !ok); } },
+    { teks: 'Tingkat kesulitan', nilai: mode().nama, aksi: () => sysKeMode('mode', MODE_S.k) },
     { teks: 'Pengaturan', aksi: () => sysKe('setelan') }, { teks: 'Kontrol', aksi: () => sysKe('kontrol') }, { teks: 'Data', aksi: () => sysKe('data') },
     { teks: 'Kembali ke judul', aksi: sysKeJudul },
   ] }),
   judul: () => ({ judul: 'PENGATURAN & DATA', ket: '[Esc] tutup', baris: [
     { teks: 'Pengaturan', aksi: () => sysKe('setelan') }, { teks: 'Kontrol', aksi: () => sysKe('kontrol') }, { teks: 'Data', aksi: () => sysKe('data') }, { teks: 'Tutup', aksi: sysTutup },
   ] }),
+  mode: () => ({ judul: 'TINGKAT KESULITAN', ket: '[Esc] kembali', info: ['Bisa diganti kapan saja, kecuali saat melawan boss.'], baris: [
+    ...sysMode(k => { if (!modeBisa()) return sysPesan('Selesaikan dulu pertarungan boss-nya.', true); modeSetel(k); sysMinta(); sysGambar(); sysPesan(`Tingkat kesulitan: ${mode().nama}.`); }, MODE_S.k), { teks: 'Kembali', aksi: sysMundur },
+  ] }),
+  modeBaru: () => ({ judul: 'PILIH KESULITAN', ket: '[Esc] batal', info: ['Bisa diganti nanti di menu Esc.'], baris: [...sysMode(sysMulai), { teks: 'Batal', aksi: sysMundur }] }),
   setelan: () => ({ judul: 'PENGATURAN', ket: '[Esc] kembali · kiri/kanan ubah', baris: [
     sysGeser('musik', 'Volume musik'), sysGeser('efek', 'Volume efek'), sysSaklar('bisu', 'Bisu'), sysSaklar('getar', 'Getaran layar'), sysSaklar('tes', 'Mode tes (cheat ` dan F9)'), { teks: 'Kembali', aksi: sysMundur },
   ] }),
@@ -269,6 +275,7 @@ function sysGambar(pesan) {
 const sysTandai = () => [...$('sysIsi').children].forEach((r, i) => { r.classList.toggle('sel', i === SYS.pilih); if (i === SYS.pilih) r.scrollIntoView({ block: 'nearest' }); });
 function sysPesan(t, buruk) { const el = $('sysPesan'); el.textContent = t; el.className = buruk ? 'bad' : ''; }
 function sysKe(hal) { SYS.tumpuk.push([SYS.hal, SYS.pilih]); SYS.hal = hal; SYS.pilih = 0; sysGambar(); $('sysInfo').scrollTop = 0; }
+function sysKeMode(hal, k) { if (SYS.hal) sysKe(hal); else sysBuka(hal); SYS.pilih = MODE_ID.indexOf(k); sysTandai(); }
 function sysMundur() { const p = SYS.tumpuk.pop(); if (!p || !p[0]) return sysTutup(); [SYS.hal, SYS.pilih] = p; sysGambar(); }
 function sysTanya(judul, info, ya, aksi) { SYS.tanya = { judul, info, ya, aksi }; if (SYS.hal) sysKe('tanya'); else sysBuka('tanya'); }
 function sysBuka(hal) {
@@ -318,13 +325,14 @@ EXT.on('key', (code, e) => {
 const sysLanjut = () => { if (G.mode === 'title') startGame(true); };
 function sysBaru() {
   if (G.mode !== 'title') return;
-  if (!hasSave()) return startGame(false);
+  if (!hasSave()) return sysKeMode('modeBaru', 'medium');
   const raw = sysBaca(SAVE_KEY), r = sysRingkas(raw);
   sysTanya('MULAI BARU?', [...(r ? [['Level', r.lv], ['Rank', r.rank], ['Waktu main', r.main]] : [['Save lama', 'rusak, tidak bisa dibaca']]),
-    'Save lama dipindah ke cadangan. Kamu bisa memulihkannya lewat Pengaturan & Data > Data.'], 'Mulai Baru', () => {
-    if (!sysCadangkan(raw)) return sysPesan('Gagal membuat cadangan (penyimpanan penuh). Save lama tidak diubah.', true);
-    sysSembunyi(); startGame(false);
-  });
+    'Save lama dipindah ke cadangan. Kamu bisa memulihkannya lewat Pengaturan & Data > Data.'], 'Mulai Baru', () => sysKeMode('modeBaru', 'medium'));
+}
+function sysMulai(k) { // dari halaman PILIH KESULITAN
+  if (hasSave() && !sysCadangkan(sysBaca(SAVE_KEY))) return sysPesan('Gagal membuat cadangan (penyimpanan penuh). Save lama tidak diubah.', true);
+  sysSembunyi(); modeSetel(k); startGame(false);
 }
 function sysJudul() {
   const r = sysRingkas(sysBaca(SAVE_KEY)), b = $('btnLoad'); b.disabled = !r;
