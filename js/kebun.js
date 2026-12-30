@@ -162,7 +162,7 @@ const ponds = () => G.home.pond || (G.home.pond = {}); // { 'x,y': petak asal },
 const inZone = (x, y) => HOME.x != null && x >= HOME.x - ZONE && x <= HOME.x + 2 + ZONE && y >= HOME.y - ZONE && y <= HOME.y + 1 + ZONE;
 const plotRipe = q => !!q && !!q.c && q.g >= 1;
 const isWet = q => q.wet > G.playT;
-const farmHeld = () => { const n = G.hot[G.sel]; return n && FARM_GEAR[n] && FARM_GEAR[n].kind === 'farm' && G.inv[n] > 0 ? n : null; };
+const farmHeld = () => { const n = G.hot[G.sel]; return n && FARM_GEAR[n] && FARM_GEAR[n].kind === 'farm' && FARM_GEAR[n].job !== 'pancing' && G.inv[n] > 0 ? n : null; };
 
 // '' = petak boleh dicangkul
 function landTill(x, y, B) {
@@ -222,6 +222,7 @@ function farmBlock(n, x, y, B) {
   return q.wet - G.playT > WET / 2 ? 'Tanahnya masih basah' : canLeft() < 1 ? 'Gembor kosong' : '';
 }
 function farmUse(n, s) {
+  if (s.job === 'pancing') return pcgPakai(); // mancing.js
   const p = G.p, [x, y] = farmTarget(), X = x * TS + 8, Y = y * TS + 8, now = G.playT;
   G.cds[n] = s.cd;
   const why = farmBlock(n, x, y, landBlocks());

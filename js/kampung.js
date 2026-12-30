@@ -625,7 +625,7 @@ function kamObrol(id, lanjut) {
   dialog(kotak(n === 0 ? awal : giliran ? giliran[(n - 1) % giliran.length] : ['Mau makan atau mau tidur?']), lanjut);
 }
 EXT.on('data misi', () => { // dipanggil misi.js sebelum datanya diolah; NPC_TALK dan MISI sudah ada
-  for (const id in KAM_OBROL) NPC_TALK['kam_' + id] = () => kamObrol(id, id === 'cache' ? kamWarungMenu : null);
+  for (const id in KAM_OBROL) NPC_TALK['kam_' + id] = () => kamObrol(id, id === 'cache' ? kamWarungMenu : id === 'pull' ? pcgPull : null);
   NPC_TALK.kam_patch = kamBengkelBuka;
   NPC_TALK.kam_kucing = () => { const q = KAM_JALAN.find(q => q.k === 'kucing'); q.diam = 4; burst(q.x, q.y - 12, ['#ff8fb0', '#ffd8e4'], 8, 22); say('Titik Koma', ['Meong; (Dia menutup kalimatnya dengan benar.)', 'Prrr... Dia menggosokkan kepala ke kakimu. Review disetujui.', 'Titik Koma menatap keyboard-mu dengan niat yang jelas.'][(G.flags.kam_kucing = (G.flags.kam_kucing || 0) + 1) % 3]); };
   Object.assign(MISI_NPC, {

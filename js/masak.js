@@ -1,7 +1,7 @@
 'use strict';
 // ============================================================
 //  CYBERWORLD - masak.js
-//  Memasak di kompor rumah dari hasil kebun, jatuhan malware, dan bumbu Warung Cache.
+//  Memasak di kompor rumah dari hasil kebun, jatuhan malware, ikan (mancing.js), dan bumbu Warung Cache.
 //  Ada makanan pemulih dan makanan buff. Hanya satu buff makanan yang aktif, sisa waktunya ikut tersimpan.
 //  Dimuat setelah peti.js dan sebelum game.js. game.js membaca buff lewat masakBuff().
 // ============================================================
@@ -34,6 +34,9 @@ const MASAKAN = {
   'Kodok Goreng Phish': { icon: 'm13', bahan: { [S_K]: 2, [C_]: 1, [B_]: 1 }, buff: ['crit', .1, 180, 'Peluang CRITICAL +10%'], desc: 'Selamat! Anda memenangkan lauk! Yang ini sungguhan.' },
   'Sop Regenerasi': { icon: 'm14', bahan: { [S_J]: 2, [W_]: 1, [K_]: 1, [B_]: 1 }, buff: ['regen', .01, 120, 'Integrity pulih 1% per detik'], khas: 'selena', desc: 'Resep dari jilid ketujuh. Lukamu dipulihkan dari cadangan, sedikit demi sedikit.' },
   'Bento Keluarga': { icon: 'm15', bahan: { [P_]: 2, [S_K]: 1, [W_]: 1, [T_]: 1 }, buff: ['rezeki', .15, 300, 'EXP dan ALK dari malware +15%'], desc: 'Ada catatan kecil di dalamnya: "Hati-hati di jalan. Jangan lupa commit."' },
+  'Nasi Teri Ping': { icon: 'm16', bahan: { 'Teri Ping': 2, [P_]: 2 }, hp: .35, cpu: .25, desc: 'Terinya dikirim, terinya kembali, terinya habis. Packet loss 100%.' },
+  'Pepes Mujair Merge': { icon: 'm17', bahan: { 'Mujair Merge': 2, [T_]: 1, [B_]: 1 }, hp: .55, cpu: .3, desc: 'Dibungkus daun, dikukus tanpa konflik. Bukanya satu lapis saja, bukan force push.' },
+  'Bandeng Presto Cipher': { icon: 'm18', bahan: { 'Bandeng Base64': 2, [C_]: 1, [B_]: 1 }, buff: ['tahan', .15, 180, 'Damage masuk -15%'], desc: 'Dipresto sampai durinya lunak. Yang keras sekarang pertahananmu.' },
 };
 const MASAK_ID = Object.keys(MASAKAN);
 const persen = v => Math.round(v * 100) + '%';
@@ -167,6 +170,10 @@ function masakSprites() {
   buat('m13', A => { piring(A); const F = ramp5('#c87830'); for (const [x, y, r] of [[5, 8, .6], [11, 7, -.6]]) { A.ell(x, y, 3.6, 2.6, F, { rot: r }); A.p(x + (r > 0 ? 3 : -4), y + 2, 2, 1, '#ffffff'); } titik(A, [[4, 7], [10, 6], [12, 8]], '#ffd890'); A.p(7, 10, 3, 1, L[4]); });
   buat('m14', A => { mangkuk(A, '#6a4a9a', '#7ad890'); A.p(5, 7, 2, 1, '#f08030'); A.p(9, 8, 2, 1, '#e8c890'); A.p(8, 2, 1, 4, C.lg); A.p(7, 3, 3, 1, C.lg); });
   buat('m15', A => { A.box(1, 4, 14, 10, ramp5('#a8342c')); A.p(2, 5, 6, 8, '#f4f8fc'); A.p(4, 8, 2, 2, C.r); A.p(9, 5, 5, 3, '#c87830'); A.p(9, 9, 2, 4, '#f08030'); A.p(12, 9, 2, 4, '#d8353c'); A.p(9, 8, 5, 1, L[3]); A.p(8, 5, 1, 8, '#6a1c1c'); });
+  buat('m16', A => { piring(A); A.ell(8, 8, 5.4, 3.6, PT); for (const [x, y] of [[4, 6], [8, 5], [6, 8], [10, 8]]) { A.p(x, y, 4, 1, '#7a9cb4'); A.p(x, y + 1, 3, 1, '#b8d4e4'); A.p(x, y, 1, 1, C.k); } titik(A, [[12, 7], [5, 10]], C.r); });
+  buat('m17', A => { A.poly([[1, 10], [4, 5], [13, 4], [15, 9], [12, 13], [3, 14]], ramp5(L[2])); A.ell(8, 9, 4.6, 2.6, ramp5('#c48a5a')); titik(A, [[6, 8], [9, 9], [11, 8]], C.r); titik(A, [[7, 10], [10, 7]], L[4]); A.ln(2, 11, 5, 12, L[4]); uap(A); });
+  buat('m18', A => { piring(A); const F = ramp5('#c89048'); A.poly([[10, 8], [15, 4], [14, 8], [15, 11]], F); A.ell(7, 8, 5.4, 2.7, F); for (const x of [5, 7, 9]) A.on(x, 6, 1, 4, '#7a4a20'); A.p(3, 7, 1, 1, C.k); titik(A, [[6, 11], [8, 11]], C.r); A.p(10, 11, 2, 1, L[4]); });
+  pcgSprites(); // mancing.js
 
   // tanaman 5 tahap, kanvas 30x44, tanah di y = 41
   const GY = 41, tahap = fn => [0, 1, 2, 3, 4].map(s => art(30, 44, A => fn(A, s)));
