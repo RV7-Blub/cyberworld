@@ -215,6 +215,7 @@ function drawShot(b, s, cx, cy, lights) { // panah, paket ping, dan gelombang te
   b.globalAlpha = 1; const r = s.size > 2 ? 3.4 : 2.6; pdisc(b, x, y, r + 1, rp[0]); pdisc(b, x, y, r, rp[1]); px1(b, x - 1, y - 1, 2, 2, C.w); pring(b, x, y, r + 2 + Math.floor(G.t * 20) % 2, 1, rp[2]); lights.push([s.x, s.y, 'cyan']);
 }
 function drawEshot(b, s, cx, cy, lights) { // peluru boss: bola energi berekor
+  if (s.panah) return drawPanahMusuh(b, s, cx, cy, lights);
   const l = Math.hypot(s.vx, s.vy) || 1, x = s.x - cx, y = s.y - cy, rp = fxRamp(s.col), p = Math.floor(G.t * 16) % 2;
   for (let i = 4; i; i--) { b.globalAlpha = .65 - i * .13; pdisc(b, x - s.vx / l * i * 4, y - s.vy / l * i * 4, 4 - i * .7, rp[1]); }
   b.globalAlpha = 1; pdisc(b, x, y, 5, C.k); pdisc(b, x, y, 4, rp[1]); pdisc(b, x - .5, y - .5, 2.4 + p * .5, rp[2]); px1(b, x - 1, y - 2, 2, 2, C.w); lights.push([s.x, s.y, s.light]);

@@ -8,7 +8,9 @@ Dibuat dengan **HTML5 Canvas + JavaScript murni**, tanpa library dan tanpa file 
 - **Dunia terbuka 180×220 tile** dengan 7 region: Localhost Village, Packet Plains, Hash Caverns, SQL Swamp, Kernel Citadel, serta Wilayah Selatan yang berisi Kampung Open Source dan Kerajaan Cipher (menyambung langsung di selatan desa, tanpa tembok pembatas).
 - **Kampung Open Source:** pemukiman tepi danau dengan 14 bangunan, Pohon Fork yang bercabang seperti git graph, papan kanban, kincir angin, ladang, dan dermaga. Warganya menjelaskan lisensi, fork dan pull request, laporan bug, dokumentasi, supply chain, dan versi semantik. **Bengkel Bersama** menukar material atau hasil kebun jadi barang, **Warung Cache** memulihkan Integrity dan CPU. 4 misi sampingan (Lv 6–17).
 - **Kerajaan Cipher:** kota bertembok dan berparit seluas 89×56 petak dengan 39 bangunan: istana, pasar, barak, katedral, akademi, taman labirin, dan permukiman. **Ruang Takhta** Ratu Asimetri bisa dimasuki. Penghuninya menjelaskan enkripsi simetris dan asimetris, tanda tangan digital, sertifikat, hash dan salt, 2FA, zero trust, sampai kriptografi pasca-kuantum. **Kantor Sandi** berisi puzzle acak 3 tingkat dengan hadiah ALK tiap 10 menit waktu main. 6 misi sampingan mulai Lv 10, dua di antaranya terbuka setelah cerita utama tamat.
-- **Combat real-time** dengan auto-lock ke malware terdekat. Ada 8 jenis monster (Spam Slime, Worm, Trojan Horse, Rootkit Shade, Botnet Bug, Phish Frog, Ransomware Golem, Firewall Warden), masing-masing punya kelemahan.
+- **Combat real-time** dengan auto-lock ke malware terdekat. Ada 10 jenis monster (Spam Slime, Worm, Trojan Horse, Rootkit Shade, Botnet Bug, Phish Frog, Ransomware Golem, Packet Sniper, Cipher Witch, Firewall Warden), masing-masing punya kelemahan.
+- **Malware jarak jauh:** Packet Sniper membidik dengan garis merah lalu memanah (di Hard dua panah), Cipher Witch menembakkan tiga bola sihir atau meledakkan lingkaran di kakimu, dan berpindah tempat kalau didekati. Keduanya menjaga jarak dan membalas kalau ditembak dari jauh.
+- **Kursor:** warna dan ukuran crosshair bisa dipilih di Esc > Pengaturan. Dialog dan clue juga bisa dilanjutkan dengan klik kiri.
 - **Gaya serang malware:** Spam Slime meludahkan peluru, Worm bisa membelah diri saat mati, Trojan Horse menerjang, Rootkit Shade muncul di belakangmu, Botnet Bug memanggil bug lain, Phish Frog melempar item palsu beracun, dan pukulan Ransomware Golem mengunci satu item hotbar selama 5 detik.
 - **Boss Firewall Warden:** lawan opsional di balik gerbang Kernel Citadel (E → Tantang). Dia hanya menerima satu jenis senjata sesuai aturan firewall yang berganti-ganti (pedang, panah, atau bom), menyapu arena dengan tembok api, dan kembali 15 menit setelah dikalahkan. Skill metasploit selalu tembus. Hadiahnya 3 BTC.
 - **Tingkat kesulitan:** Easy, Medium, atau Hard, dipilih saat MULAI BARU dan bisa diganti di menu pause (kecuali saat melawan boss). Easy memakai angka asli. Di Medium HP boss lebih tebal dan bonus kelemahan boss turun dari 2x jadi 1,5x. Di Hard semua malware lebih tebal, damage yang masuk +25%, dan boss lebih sering menyerang. Save lama otomatis memakai Easy.
@@ -101,6 +103,7 @@ python -m http.server 5230
 - `js/mancing.js`: memancing, 12 ikan, surat phishing, buku koleksi, dan misi Mang Pull
 - `js/mode.js`: tingkat kesulitan dan pengali HP tiap boss
 - `js/musuh.js`: gaya serang tiap malware dan boss Firewall Warden
+- `js/jarakjauh.js`: Packet Sniper dan Cipher Witch (perilaku, gambar serangan, penempatan)
 - `js/sistem.js`: autosave, menu pause, pengaturan, cadangan, dan ekspor/impor save
 - `js/musik.js`: musik chiptune dan efek suara
 - `js/misi.js`: data misi, papan buruan, jurnal, pelacak, dan penunjuk arah

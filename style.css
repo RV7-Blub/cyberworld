@@ -2,7 +2,8 @@
 [hidden]{display:none!important}
 html,body{margin:0;height:100%;overflow:hidden;background:#0d0b16;color:#f4f4f4}
 body{font-family:'VT323',ui-monospace,Consolas,monospace;font-size:20px;user-select:none}
-#screen{position:fixed;inset:0;width:100vw;height:100vh;image-rendering:pixelated;display:block;cursor:crosshair}
+#screen{position:fixed;inset:0;width:100vw;height:100vh;image-rendering:pixelated;display:block;cursor:var(--kursor,crosshair)}
+body{cursor:var(--kursor,auto)} /* --kursor diisi js/sistem.js dari Pengaturan */
 
 .panel{background:rgba(18,14,32,.9);border:3px solid #73eff7;box-shadow:0 0 0 3px #1a1c2c,4px 4px 0 3px rgba(0,0,0,.45);image-rendering:pixelated}
 .pix{font-family:'Press Start 2P',monospace}

@@ -16,6 +16,7 @@
 .sysrow{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:40px;padding:6px 10px;border:2px solid transparent;font-size:22px;line-height:1.05;color:#a7f070;cursor:pointer}
 .sysrow .st{flex:0 0 auto;max-width:100%}
 .sysrow .st::before{content:'>';margin-right:8px;opacity:0}
+.sysrow .skur{margin-left:auto}
 .sysrow.sel{background:#1a2c2a;border-color:#a7f070}
 .sysrow.sel .st::before{opacity:1}
 .sysrow.bahaya{color:#ef7d57}

@@ -70,6 +70,9 @@ const MON = {
   bug: { name: 'Botnet Bug', spd: 36, sz: 16, weak: 'Bom Logika', hpm: .8, dm: .9 },
   frog: { name: 'Phish Frog', spd: 28, sz: 16, weak: 'Panah Paket', hpm: 1, dm: 1 },
   golem: { name: 'Ransomware Golem', spd: 16, sz: 24, weak: 'Pedang Byte', hpm: 2, dm: 1.4 },
+  // jauh = menyerang dari jarak jauh, perilakunya di js/jarakjauh.js
+  sniper: { name: 'Packet Sniper', spd: 34, sz: 16, weak: 'Pedang Byte', hpm: .75, dm: 1, jauh: true },
+  witch: { name: 'Cipher Witch', spd: 26, sz: 16, weak: 'Panah Paket', hpm: .75, dm: 1.05, jauh: true },
   warden: { name: 'Firewall Warden', spd: 24, sz: 32, boss: true, weak: null, hpm: 18, dm: 1.5, atks: ['slam', 'ring', 'spread', 'wall', 'wall'] },
   // mini boss penjaga Kotak Epic di ruang terakhir dungeon. atks = daftar serangan khusus, minion = malware yang dipanggil
   wormking: { name: 'Worm King', spd: 34, sz: 32, mini: true, weak: 'Pedang Byte', hpm: 7, dm: 1.2, atks: ['dash', 'summon', 'spread', 'cables', 'cables'], minion: 'worm' },

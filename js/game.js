@@ -238,6 +238,16 @@ const mouse = { x: 0, y: 0, on: false };
 cvs.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.on = true; });
 cvs.addEventListener('mousedown', e => { if (e.button === 2 && G.mode === 'play') { mouse.x = e.clientX; mouse.y = e.clientY; mouse.on = true; if (G.place) placeStop(true); else useSkill(); } if (e.button === 0) { keys.Mouse0 = true; if (G.mode === 'play' && G.place) { mouse.x = e.clientX; mouse.y = e.clientY; mouse.on = true; keys.Mouse0 = false; placeMove(); return placeConfirm(); } if (G.mode === 'play') G.press = true; mouse.x = e.clientX; mouse.y = e.clientY; mouse.on = true; } });
 addEventListener('mouseup', e => { if (e.button === 0) keys.Mouse0 = false; });
+// Klik kiri di mana saja = lanjut dialog & clue. Pilihan jawaban tetap harus diklik tepat di tombolnya.
+const KLIK_JEDA = 300; // ms setelah kotak terbuka, supaya klik serangan yang beruntun tidak melewati teks pertama
+addEventListener('mousedown', e => {
+  if (e.button !== 0 || (G.mode !== 'dialog' && G.mode !== 'clue')) return;
+  keys.Mouse0 = false; G.press = false; // klik penutup dialog tidak ikut menyerang
+  const D = G.mode === 'dialog' ? DLG : CLUE; if (!D || !D.buka || performance.now() - D.buka < KLIK_JEDA) return;
+  if (G.mode === 'clue') return advanceClue();
+  const L = DLG.lines[DLG.i]; if (L.choices && DLG.shown >= L.text.length) return;
+  advanceDialog();
+});
 cvs.addEventListener('contextmenu', e => e.preventDefault());
 // scroll mouse = ganti slot hotbar (seperti Minecraft)
 let wheelT = 0;
@@ -424,7 +434,7 @@ function burst(x, y, cols, n = 14, sp = 60) {
 // ---------------- DIALOG ----------------
 let DLG = null;
 function dialog(lines, done) {
-  DLG = { lines, i: 0, shown: 0, done, sel: 0 }; G.mode = 'dialog';
+  DLG = { lines, i: 0, shown: 0, done, sel: 0, buka: performance.now() }; G.mode = 'dialog';
   $('dialog').hidden = false; renderDialog();
 }
 const say = (who, text, done) => dialog([{ who, text }], done);
@@ -478,7 +488,7 @@ function johnClue(lines, cb) {
 }
 function updClue(dt) {
   CLUE.t += dt;
-  if (CLUE.phase === 'in' && CLUE.t > .35) { CLUE.phase = 'talk'; CLUE.t = 0; $('clue').hidden = false; renderClue(); }
+  if (CLUE.phase === 'in' && CLUE.t > .35) { CLUE.phase = 'talk'; CLUE.t = 0; CLUE.buka = performance.now(); $('clue').hidden = false; renderClue(); }
   else if (CLUE.phase === 'talk') {
     const L = CLUE.lines[CLUE.i];
     if (CLUE.shown < L.length) { const b = Math.floor(CLUE.shown); CLUE.shown = Math.min(L.length, CLUE.shown + dt * 55); if (Math.floor(CLUE.shown) !== b && b % 3 === 0) beep(420 + Math.random() * 80, .025, 'square', .015); renderClue(); }
@@ -534,6 +544,8 @@ const CLUES = {
     bug: 'Botnet Bug selalu berkerumun. Bom Logika mengenai mereka sekaligus, dan dua kali lebih sakit.',
     frog: 'Phish Frog. Jangan sentuh umpan kuningnya! Serang dari jauh pakai Panah Paket.',
     golem: 'Ransomware Golem lambat tapi keras. Dekati dan tebas pakai Pedang Byte, pasang Perisai Firewall kalau dia membalas.',
+    sniper: 'Packet Sniper! Garis merah itu bidikannya. Geser ke samping atau dodge sebelum panahnya lepas, lalu kejar dan tebas pakai pedang.',
+    witch: 'Cipher Witch. Jangan diam di dalam lingkaran ungunya! Kalau didekati dia berpindah tempat, jadi habisi pakai busur.',
     wormking: 'Worm King, penjaga Kotak Epic! Kalau muncul garis merah, dia akan menerjang lurus. Menghindar ke samping, lalu tebas pakai pedang.',
     crystalroot: 'Crystal Rootkit bisa menghilang lalu muncul tepat di dekatmu, sambil menyebar pecahan kristal. Bom Logika paling ampuh melawannya.',
     phishqueen: 'Phish Queen menembakkan umpan beracun dan memanggil anak-anaknya. Jaga jarak dan pakai busur.',
@@ -2218,7 +2230,7 @@ function switchWorld(nw) {
 }
 function enterDungeon(D) {
   MW = DW; MH = DH;
-  const N = genDungeon(D); applyHarv(N); bakeWorld(N);
+  const N = genDungeon(D); jauhDungeon(N, D); applyHarv(N); bakeWorld(N);
   for (const m of N.mons) initMon(m);
   for (const c of N.chests) if (lootTaken(D.id, c.key)) c.opened = true;
   for (const b of N.boxes) if (lootTaken(D.id, b.dkey)) b.opened = true;
@@ -3201,6 +3213,7 @@ function updMonsters(dt) {
     if (m.disguised) { if (d < 26) revealTrojan(m); continue; }
     if (m.stun > 0) { m.stun -= dt; continue; }
     const def = MON[m.type];
+    if (def.jauh) { updJauh(m, dt); continue; } // musuh jarak jauh (jarakjauh.js)
     const nb = cuBonus(m), near = G.stealth <= 0 && Math.hypot(m.x - m.hx, m.y - m.hy) < 170, lihat = near && d < (nb > 1 ? 90 : 72);
     if (m.call > 0) m.call -= dt;
     const aggro = lihat || (m.call > 0 && G.stealth <= 0 && d < 300 && Math.hypot(m.x - m.hx, m.y - m.hy) < 260); // m.call: dipanggil Botnet Bug lain

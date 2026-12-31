@@ -37,12 +37,29 @@ function sysRingkas(teks) {
 }
 const sysBaris = r => r ? `Lv ${r.lv} · ${r.rank} · ${r.main}` : 'tidak bisa dibaca';
 
+// ---- kursor: crosshair bertepi hitam, warna dan ukurannya dipilih di Pengaturan ----
+const KURSOR = { kuning: ['Kuning neon', '#ffff2e'], putih: ['Putih', '#ffffff'], hijau: ['Hijau', '#39ff14'], cyan: ['Cyan', '#00f6ff'], magenta: ['Magenta', '#ff2ee6'], merah: ['Merah', '#ff2b2b'] };
+const KURSOR_UK = { kecil: ['Kecil', 3, 2], sedang: ['Sedang', 5, 3], besar: ['Besar', 7, 4] }; // panjang lengan, celah ke titik tengah (pixel layar)
+const kursorSisi = uk => 2 * (KURSOR_UK[uk][1] + KURSOR_UK[uk][2]) + 4; // 14, 20, 26 pixel
+function kursorGambar(warna, uk) { // garis 2 pixel, tepi hitam 1 pixel, titik bidik di tengah
+  const [, p, q] = KURSOR_UK[uk], n = kursorSisi(uk), t = n / 2 - 1, j = t + 2 + q, c = document.createElement('canvas'); c.width = c.height = n;
+  const g = c.getContext('2d'), isi = [[t, 1, 2, p], [t, j, 2, p], [1, t, p, 2], [j, t, p, 2], [t, t, 2, 2]];
+  g.fillStyle = '#000'; for (const [x, y, w, h] of isi) g.fillRect(x - 1, y - 1, w + 2, h + 2);
+  g.fillStyle = warna; for (const [x, y, w, h] of isi) g.fillRect(x, y, w, h);
+  return c.toDataURL();
+}
+function kursorTerap() {
+  const t = kursorSisi(SYS_SET.ukuran) / 2;
+  document.documentElement.style.setProperty('--kursor', `url("${kursorGambar(KURSOR[SYS_SET.kursor][1], SYS_SET.ukuran)}") ${t} ${t}, crosshair`);
+}
+
 // ---- pengaturan (disimpan terpisah dari save) ----
-const SYS_SET = { musik: 5, efek: 8, bisu: false, getar: true, tes: false }; // volume 0..10
+const SYS_SET = { musik: 5, efek: 8, bisu: false, getar: true, tes: false, kursor: 'kuning', ukuran: 'sedang' }; // volume 0..10
 (() => {
   try {
     const s = JSON.parse(sysBaca(SYS_SET_KEY)); if (!sysObj(s)) return;
     for (const k of ['musik', 'efek']) SYS_SET[k] = sysInt(s[k], 0, 10, SYS_SET[k]);
+    if (Object.hasOwn(KURSOR, s.kursor)) SYS_SET.kursor = s.kursor; if (Object.hasOwn(KURSOR_UK, s.ukuran)) SYS_SET.ukuran = s.ukuran;
     for (const k of ['bisu', 'getar', 'tes']) if (typeof s[k] === 'boolean') SYS_SET[k] = s[k];
   } catch (e) { }
 })();
@@ -51,8 +68,8 @@ function sysTerap() {
   G.noShake = !SYS_SET.getar; G.sfxVol = sysVol(SYS_SET.efek);
   if (SFX) SFX.gain.value = G.sfxVol;
 }
-function sysSetel(k, v) { SYS_SET[k] = v; sysTerap(); sysTulis(SYS_SET_KEY, JSON.stringify(SYS_SET)); beep(700, .04); sysGambar(); }
-sysTerap();
+function sysSetel(k, v) { SYS_SET[k] = v; sysTerap(); kursorTerap(); sysTulis(SYS_SET_KEY, JSON.stringify(SYS_SET)); beep(700, .04); sysGambar(); }
+sysTerap(); kursorTerap();
 
 // ---- cadangan: save lama sebelum MULAI BARU, impor, atau pemulihan ----
 function sysCadangan() {
@@ -209,11 +226,15 @@ function sysEkspor() {
 // ---------------- HALAMAN MENU ----------------
 const SYS_KONTROL = [
   ['WASD / panah', 'Jalan (tahan Shift: lari)'], ['Klik kiri', 'Pakai item yang dipegang'], ['Klik kanan / R', 'Pakai skill'], ['Scroll / 1–0', 'Ganti item yang dipegang'],
-  ['E / Enter / Spasi', 'Interaksi, lanjutkan dialog'], ['Q', 'Dodge (kebal sesaat)'], ['I', 'Inventory'], ['P', 'Profile & skill'], ['M', 'Peta'], ['Di peta', 'Scroll / + − zoom · seret atau WASD geser · 0 tampilan penuh · klik patung menyala untuk teleport'], ['J', 'Jurnal misi'], ['Esc', 'Menu pause, atau batal memilih lokasi rumah'],
+  ['E / Enter / Spasi', 'Interaksi, lanjutkan dialog'], ['Klik kiri saat dialog', 'Lanjutkan dialog, atau klik pilihan jawabannya'], ['Q', 'Dodge (kebal sesaat)'], ['I', 'Inventory'], ['P', 'Profile & skill'], ['M', 'Peta'], ['Di peta', 'Scroll / + − zoom · seret atau WASD geser · 0 tampilan penuh · klik patung menyala untuk teleport'], ['J', 'Jurnal misi'], ['Esc', 'Menu pause, atau batal memilih lokasi rumah'],
   ['Di Inventory', 'Panah pilih · E pakai/pasang · 1–0 pasang ke slot · X lepas · G beri pedang ke John'], ['Di Profile', 'Panah pilih · E pasang skill · X lepas'], ['Di toko', 'Tab / Q ganti tab · E beli/jual · X borong/jual semua · Esc tutup'],
 ];
 const sysSaklar = (k, teks) => ({ teks, nilai: SYS_SET[k] ? '[ON]' : '[OFF]', on: SYS_SET[k], aksi: () => sysSetel(k, !SYS_SET[k]), geser: () => sysSetel(k, !SYS_SET[k]) });
 const sysGeser = (k, teks) => ({ teks, vol: SYS_SET[k], isi: n => sysSetel(k, n), geser: d => sysSetel(k, Math.max(0, Math.min(10, SYS_SET[k] + d))) });
+const sysPilih = (k, teks, daftar) => { // baris dengan beberapa pilihan: klik = berikutnya, kiri/kanan = ganti
+  const id = Object.keys(daftar), ganti = d => sysSetel(k, id[(id.indexOf(SYS_SET[k]) + d + id.length) % id.length]);
+  return { teks, nilai: '< ' + daftar[SYS_SET[k]][0] + ' >', aksi: () => ganti(1), geser: ganti };
+};
 const sysMode = (aksi, kini) => MODE_ID.map(k => ({ teks: MODE[k].nama + (k === kini ? ' (dipakai)' : ''), nilai: MODE[k].ket, aksi: () => aksi(k) }));
 const SYS_HAL = {
   menu: () => ({ judul: 'SISTEM DIJEDA', ket: '[Esc] lanjut', info: [['Karakter', `Lv ${G.lv} · ${rankOf(G.lv)}`], ['Waktu main', sysDurasi(G.playT)]], baris: [
@@ -231,7 +252,8 @@ const SYS_HAL = {
   ] }),
   modeBaru: () => ({ judul: 'PILIH KESULITAN', ket: '[Esc] batal', info: ['Bisa diganti nanti di menu Esc.'], baris: [...sysMode(sysMulai), { teks: 'Batal', aksi: sysMundur }] }),
   setelan: () => ({ judul: 'PENGATURAN', ket: '[Esc] kembali · kiri/kanan ubah', baris: [
-    sysGeser('musik', 'Volume musik'), sysGeser('efek', 'Volume efek'), sysSaklar('bisu', 'Bisu'), sysSaklar('getar', 'Getaran layar'), sysSaklar('tes', 'Mode tes (cheat ` dan F9)'), { teks: 'Kembali', aksi: sysMundur },
+    sysGeser('musik', 'Volume musik'), sysGeser('efek', 'Volume efek'), sysSaklar('bisu', 'Bisu'), sysSaklar('getar', 'Getaran layar'),
+    { ...sysPilih('kursor', 'Warna kursor', KURSOR), gambar: () => kursorGambar(KURSOR[SYS_SET.kursor][1], SYS_SET.ukuran) }, sysPilih('ukuran', 'Ukuran kursor', KURSOR_UK), sysSaklar('tes', 'Mode tes (cheat ` dan F9)'), { teks: 'Kembali', aksi: sysMundur },
   ] }),
   kontrol: () => ({ judul: 'KONTROL', ket: '[Esc] kembali · panah gulir', gulir: true, info: [...SYS_KONTROL, ...(SYS_SET.tes ? [['` (backtick)', 'Mode tes: naik 1 level'], ['F9', 'Mode tes: semua item, Lencana Kali, Lv 30, John']] : [])], baris: [{ teks: 'Kembali', aksi: sysMundur }] }),
   data: () => {
@@ -266,6 +288,7 @@ function sysGambar(pesan) {
       for (let n = 1; n <= 10; n++) { const k = buat('i', n <= b.vol ? 'on' : ''); k.onclick = e => { e.stopPropagation(); SYS.pilih = i; b.isi(n === 1 && b.vol === 1 ? 0 : n); }; v.append(k); }
       v.append(buat('em', '', b.vol * 10 + '%')); r.append(v);
     } else if (b.nilai) r.append(buat('span', 'sv' + (b.on === undefined ? ' kecil' : b.on ? ' on' : ''), b.nilai));
+    if (b.gambar) { const im = buat('img', 'skur'); im.src = b.gambar(); im.alt = ''; r.insertBefore(im, r.lastChild); }
     r.onpointermove = () => { if (SYS.pilih !== i) { SYS.pilih = i; sysTandai(); } };
     r.onclick = () => { SYS.pilih = i; sysTandai(); if (b.aksi && !b.mati) { beep(600, .04); b.aksi(); } };
     return r;

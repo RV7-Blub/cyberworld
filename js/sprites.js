@@ -326,6 +326,29 @@ function frog(f) {
     const y = 7 + f % 2; A.p(18, y, 5, 4, C.o); A.p(18, y, 5, 1, C.y); A.p(19, y + 2, 1, 1, C.w); A.p(21, y + 2, 1, 1, C.w); // kartu kredensial
   });
 }
+function sniper(f) { // pemanah bertudung: visor merah, busur menyala, tabung panah di punggung
+  const K5 = ['#2a1410', '#5c2a1c', '#9a4a28', '#d07a3c', '#ffb870'], a = ph4(f), y = f % 2;
+  return art(24, 24, A => {
+    A.limb([[7, 10 + y], [4, 5 + y]], 1.7, 1.7, RP.wood); A.p(2, 3 + y, 1, 2, C.r); A.p(4, 2 + y, 1, 2, C.y); A.p(6, 3 + y, 1, 2, C.r);
+    A.limb([[10, 17], [9 + a, 21.5]], 1.6, 1.4, RP.boot); A.limb([[13, 17], [14 - a, 21.5]], 1.6, 1.4, RP.boot);
+    A.poly([[8, 9 + y], [15, 9 + y], [17, 18], [12, 19.6], [5 - a * .5, 18.6]], K5); A.p(8, 14 + y, 8, 1, RP.gold[3]);
+    A.ell(11.6, 7 + y, 4.8, 4.9, K5); A.poly([[7, 6 + y], [5, 1.6 + y], [12, 2.6 + y]], K5);
+    A.ell(13.2, 7.6 + y, 2.9, 2.9, ['#0a0610', '#0a0610', '#140c1c', '#1c1226', '#1c1226'], { sep: false }); A.p(12, 7 + y, 4, 1, C.r); A.p(14, 7 + y, 2, 1, '#ffd0a0');
+    A.limb([[17, 5 + y], [20.6, 8 + y], [21, 12 + y], [20.6, 16 + y], [17, 19 + y]], 1, .8, RP.gold); A.ln(17, 5 + y, 17, 19 + y, C.w);
+    A.limb([[13, 12 + y], [19.6, 12 + y]], 1.5, 1.2, K5, { lum: .08 }); A.ln(14, 11 + y, 22, 11 + y, C.lgr); A.p(22, 11 + y, 1, 1, C.r);
+  });
+}
+function witch(f) { // penyihir sandi: topi runcing, jubah biru tua, tongkat berkristal
+  const H5 = ['#2a0a30', '#561c58', '#8c3080', '#c850a0', '#ff9ad0'], J5 = ['#10142e', '#1e2854', '#34427c', '#5468a8', '#90a8e0'], a = ph4(f), y = f % 2;
+  return art(24, 24, A => {
+    A.poly([[8, 12 + y], [15, 12 + y], [18 + a * .6, 21], [15, 22.4], [12, 21.2], [8, 22.4], [4.6 + a * .6, 21]], J5); A.ln(11, 14 + y, 11, 20, C.lvio);
+    A.p(8, 18, 1, 1, C.c); A.p(14, 17, 1, 1, C.c); A.p(9, 15 + y, 1, 1, C.y);
+    A.ell(11.6, 10 + y, 3.9, 3.6, ['#4a7a6a', '#6aa88a', '#94d0a4', '#c0ecc0', '#e8ffe0']); A.p(12, 9 + y, 1, 2, C.k); A.p(14, 9 + y, 1, 2, C.k); A.p(7, 10 + y, 2, 4, H5[3]);
+    A.poly([[3, 8 + y], [11.6, 5.6 + y], [20, 8 + y], [11.6, 9.2 + y]], H5); A.poly([[7.4, 7 + y], [9, 2.6 + y], [5, .4], [11, .4 + y * .6], [15.4, 7 + y]], H5); A.on(7, 6 + y, 9, 1, C.y);
+    A.limb([[19.4, 9 + y], [19.4, 22]], .9, .9, RP.wood); A.limb([[14, 14 + y], [18.6, 14.6 + y]], 1.5, 1.2, J5, { lum: .08 });
+    A.ell(19.4, 6.4 + y, 2.6, 2.8, f % 2 ? ['#1a5a8a', '#3a9ad0', '#73eff7', '#c8ffff', '#ffffff'] : ['#5a2a8a', '#8a4ad0', '#c890f7', '#ecc8ff', '#ffffff']);
+  });
+}
 function trojan(f) {
   const W5 = RP.wood, y0 = f % 2, a = ph4(f);
   return art(24, 24, A => {
@@ -1488,7 +1511,7 @@ function buildSprites() {
   SPR.hydra = [hydraHead(false), hydraHead(true)];
 
   const mk = fn => { const a = [0, 1, 2, 3].map(fn); return { r: a, l: a.map(flipH) }; };
-  SPR.mon = { slime: mk(slime), worm: mk(worm), bug: mk(bug), shade: mk(shade), frog: mk(frog), trojan: mk(trojan), golem: mk(golem), warden: mk(warden),
+  SPR.mon = { slime: mk(slime), worm: mk(worm), bug: mk(bug), shade: mk(shade), frog: mk(frog), trojan: mk(trojan), golem: mk(golem), sniper: mk(sniper), witch: mk(witch), warden: mk(warden),
     wormking: mk(wormking), crystalroot: mk(crystalroot), phishqueen: mk(phishqueen), ransomlord: mk(ransomlord), author: mk(f => authorBoss(f >> 1)) };
   SPR.monW = {};
   for (const k in SPR.mon) SPR.monW[k] = { r: SPR.mon[k].r.map(whiteOf), l: SPR.mon[k].l.map(whiteOf) };
